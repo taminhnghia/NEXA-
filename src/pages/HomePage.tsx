@@ -81,24 +81,24 @@ export const HomePage: React.FC = () => {
     <div className="nexa-home">
       <div className="nexa-content mx-auto max-w-7xl px-4 sm:px-6">
         {/* Personalized Header + Voice/Text AI Search */}
-        <section className="pt-5 sm:pt-7">
-          <div className="mb-3.5 flex items-end justify-between gap-3 sm:mb-5">
+        <section className="pt-3.5 sm:pt-7">
+          <div className="mb-2.5 flex items-end justify-between gap-3 sm:mb-4">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#55627A]">
+              <p className="text-[11px] font-semibold text-[#55627A] sm:text-xs">
                 {user
                   ? en ? 'Welcome back' : 'Chào mừng trở lại'
                   : en ? 'One Touch. Smart Life.' : 'Một chạm · Sống thông minh'}
               </p>
-              <h1 className="mt-0.5 truncate text-[clamp(1.42rem,4vw,2.1rem)] font-extrabold leading-tight tracking-[-0.035em] text-[#0A1D4F]">
+              <h1 className="mt-0.5 truncate text-[clamp(1.25rem,4vw,2.05rem)] font-extrabold leading-tight tracking-[-0.03em] text-[#0A1D4F]">
                 {user ? user.name.replace(' (DEMO)', '') : en ? 'What do you need today?' : 'Hôm nay bạn cần gì?'}
               </h1>
             </div>
             <Link
               to="/rewards"
               ariaLabel={en ? 'Rewards & Referral' : 'Ưu đãi & Quyền lợi'}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-2xl border border-[#E4E8F0] bg-white px-3 text-xs font-semibold text-[#0A1D4F] shadow-[0_3px_10px_rgba(10,29,79,0.04)] transition hover:border-[#D6A532] active:scale-[0.97]"
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#E4E8F0] bg-white px-2.5 text-xs font-semibold text-[#0A1D4F] shadow-[0_3px_10px_rgba(10,29,79,0.04)] transition hover:border-[#D6A532] active:scale-[0.97] sm:h-11 sm:rounded-2xl sm:px-3"
             >
-              <Gift className="h-5 w-5 text-[#B88722]" />
+              <Gift className="h-4 w-4 text-[#B88722] sm:h-5 sm:w-5" />
               <span className="hidden sm:inline">{en ? 'Rewards' : 'Ưu đãi'}</span>
             </Link>
           </div>
@@ -114,17 +114,100 @@ export const HomePage: React.FC = () => {
           />
         </section>
 
-        {/* Hero Visual Banner — real studio essentials photo */}
+        {/* Compact Needs Shortcuts — immediately visible above the fold on mobile */}
+        <section className="mt-4 sm:mt-6">
+          <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3.5">
+            <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-[#0A1D4F] sm:text-lg">
+              {en ? 'Explore needs' : 'Nhu cầu hôm nay'}
+            </h2>
+            <Link to="/around-me" className="nexa-more">
+              <span>{en ? 'Around me' : 'Xung quanh'}</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-4 gap-x-2 gap-y-2.5 sm:grid-cols-8 sm:gap-4">
+            {entries.map(({ label, to, Icon, bg, color }) => (
+              <Link key={to} to={to} className="nexa-entry group !min-h-[68px] !gap-1.5 sm:!min-h-[82px] sm:!gap-2">
+                <span className="nexa-entry-icon !h-12 !w-12 !rounded-2xl sm:!h-[64px] sm:!w-[64px] sm:!rounded-[22px]" style={{ background: bg, color }}>
+                  <Icon className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.85} />
+                </span>
+                <span className="text-center text-[11px] font-semibold leading-tight text-[#0A1D4F] sm:text-xs">
+                  {label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Top 3 Tailored Suggestions — high-intent quick picks right near top on mobile */}
+        {featuredProducts.length > 0 && (
+          <section className="mt-4 sm:mt-6" aria-label={en ? '3 picks for you' : '3 gợi ý phù hợp cho bạn'}>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-[#0A1D4F] sm:text-lg">
+                {en ? '3 picks for you' : '3 gợi ý phù hợp'}
+              </h2>
+              <Link to="/smart-basket" className="nexa-more">
+                <span>{en ? 'Smart basket' : 'Giỏ thông minh'}</span>
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-4">
+              {featuredProducts.slice(0, 3).map((p) => {
+                const sku = p.skus[0];
+                if (!sku) return null;
+                const available = Math.max(0, sku.stockQty - sku.reservedQty) > 0;
+                const isJustAdded = justAddedId === sku.id;
+                return (
+                  <article
+                    key={`top-${p.id}`}
+                    className="nexa-card flex items-center gap-3 bg-white p-2.5 sm:p-3"
+                  >
+                    <Link
+                      to={`/products/${p.id}`}
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E4E8F0] sm:h-16 sm:w-16"
+                    >
+                      <ProductVisual product={p} className="h-full w-full" compact />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={`/products/${p.id}`}
+                        className="line-clamp-1 text-[13px] font-bold text-[#0A1D4F] hover:text-[#174A91] sm:text-sm"
+                      >
+                        {en ? p.nameEn : p.nameVi}
+                      </Link>
+                      <p className="mt-0.5 truncate text-[11px] text-[#55627A] tabular-nums">
+                        {sku.label} · <strong className="text-[#0A1D4F]">{formatVnd(sku.priceVnd, locale)}</strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickAdd(sku.id)}
+                      disabled={!available}
+                      aria-label={`${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`}
+                      className={`nexa-add-button flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${
+                        isJustAdded ? 'bg-[#168744]' : 'bg-[#0A1D4F] hover:bg-[#174A91]'
+                      }`}
+                    >
+                      {isJustAdded ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <Plus className="h-4 w-4" strokeWidth={2.4} />}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Slim Hero Visual Banner — compact on mobile, expressive on desktop */}
         <section
-          className="nexa-hero mt-4 overflow-hidden rounded-[24px] shadow-[0_10px_30px_rgba(10,29,79,0.06)] sm:mt-6 sm:rounded-[30px]"
+          className="nexa-hero mt-4 overflow-hidden rounded-[20px] shadow-[0_8px_24px_rgba(10,29,79,0.05)] sm:mt-6 sm:rounded-[30px]"
           aria-label={en ? 'Shop everyday essentials' : 'Mua sắm thiết yếu'}
         >
           <div className="nexa-hero-photo" aria-hidden="true" />
           <div className="nexa-hero-copy">
-            <p className="text-[11px] font-bold tracking-[0.04em] text-[#168744] sm:text-xs">
+            <p className="text-[10px] font-bold tracking-[0.04em] text-[#168744] sm:text-xs">
               {en ? 'Everyday essentials' : 'Thiết yếu mỗi ngày'}
             </p>
-            <h2 className="mt-1.5 text-[clamp(1.5rem,4.8vw,2.9rem)] font-extrabold leading-[1.09] tracking-[-0.035em] text-[#0A1D4F]">
+            <h2 className="mt-1 text-[clamp(1.05rem,4.5vw,2.75rem)] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#0A1D4F]">
               {en ? 'Shop smarter. Live simpler.' : <>Mua thông minh.<br className="hidden sm:block" /> Sống đơn giản.</>}
             </h2>
             <p className="mt-2 hidden max-w-[300px] text-sm leading-relaxed text-[#55627A] sm:block">
@@ -132,13 +215,13 @@ export const HomePage: React.FC = () => {
                 ? 'Choose essentials for your home and reorder in just a few taps.'
                 : 'Chọn đúng nhu cầu cho gia đình và mua lại chỉ với một chạm.'}
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-6">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
               <Link
                 to="/market"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0A1D4F] px-4 text-xs font-bold text-white transition hover:bg-[#174A91] active:scale-[0.97] sm:px-6 sm:text-sm whitespace-nowrap"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0A1D4F] px-3.5 text-xs font-bold text-white transition hover:bg-[#174A91] active:scale-[0.97] sm:min-h-[44px] sm:gap-2 sm:px-6 sm:text-sm whitespace-nowrap"
               >
                 <span>{en ? 'Shop now' : 'Mua ngay'}</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Link>
               {cartCount > 0 && (
                 <Link
@@ -149,29 +232,6 @@ export const HomePage: React.FC = () => {
                 </Link>
               )}
             </div>
-          </div>
-        </section>
-
-        {/* Quick 8-Touch Super App Shortcuts */}
-        <section className="nexa-section">
-          <div className="nexa-section-heading">
-            <h2>{en ? 'Explore services' : 'Bạn muốn làm gì?'}</h2>
-            <Link to="/around-me" className="nexa-more">
-              <span>{en ? 'Around me' : 'Xung quanh'}</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-8 sm:gap-4">
-            {entries.map(({ label, to, Icon, bg, color }) => (
-              <Link key={to} to={to} className="nexa-entry group">
-                <span className="nexa-entry-icon" style={{ background: bg, color }}>
-                  <Icon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.85} />
-                </span>
-                <span className="text-center text-[11px] font-semibold leading-tight text-[#0A1D4F] sm:text-xs">
-                  {label}
-                </span>
-              </Link>
-            ))}
           </div>
         </section>
 

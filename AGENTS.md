@@ -19,9 +19,12 @@
 
 ## Kiểm chứng tối thiểu trước khi hợp nhất
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run readiness
-npx esbuild 'api/[...path].ts' --bundle --platform=node --format=esm --packages=external --outfile=/tmp/check.mjs && rm -f /tmp/check.mjs
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build
+bun run readiness
+bunx esbuild 'api/[...path].ts' --bundle --platform=node --format=esm --packages=external --outfile=/tmp/check.mjs && rm -f /tmp/check.mjs
 ```
+
+- Tuyệt đối không để tệp prompt nội bộ trong `/public/` và không trả `costVnd` (giá vốn) cho khách hàng hoặc endpoint công khai.

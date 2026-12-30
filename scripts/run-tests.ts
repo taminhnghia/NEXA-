@@ -247,4 +247,19 @@ test('Cart quote respects voucher minimum and clamps quantity bounds', () => {
   assert.equal(Number.isInteger(clamped.totalVnd), true);
 });
 
+test('Demo sessions expire on TTL and are cleared during resetDemo()', () => {
+  const tok = store.createSession('usr-customer-a');
+  assert.ok(store.getUserByToken(tok)?.id === 'usr-customer-a');
+
+  const sess = store.state.sessions.get(tok)!;
+  assert.equal(sess.isDemoSession, true);
+  sess.expiresAt = Date.now() - 1000;
+  assert.equal(store.getUserByToken(tok), undefined);
+
+  const tok2 = store.createSession('usr-customer-a');
+  assert.ok(store.getUserByToken(tok2)?.id === 'usr-customer-a');
+  store.resetDemo();
+  assert.equal(store.getUserByToken(tok2), undefined);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

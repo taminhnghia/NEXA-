@@ -148,13 +148,13 @@
   position: relative;
   background: #F5F1E8;
   isolation: isolate;
-  min-height: 204px;
+  min-height: 112px;
   display: flex;
   align-items: center;
 }
 .nexa-hero-photo {
   position: absolute;
-  inset: 0 0 0 34%;
+  inset: 0 0 0 42%;
   background-image: url('/images/hero-essentials.webp');
   background-position: 70% center;
   background-size: cover;
@@ -164,11 +164,11 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #F5F1E8 0%, rgba(245, 241, 232, 0.88) 8%, rgba(245, 241, 232, 0) 36%);
+  background: linear-gradient(90deg, #F5F1E8 0%, rgba(245, 241, 232, 0.88) 12%, rgba(245, 241, 232, 0) 42%);
 }
 .nexa-hero-copy {
-  width: 64%;
-  padding: 22px 16px;
+  width: 68%;
+  padding: 12px 14px;
 }
 
 .nexa-entry {
@@ -235,7 +235,7 @@
 
 @media (max-width: 360px) {
   .nexa-brand-sm { width: 126px; }
-  .nexa-hero-copy { width: 66%; padding: 18px 12px; }
-  .nexa-hero-copy h2 { font-size: 1.42rem; }
+  .nexa-hero-copy { width: 70%; padding: 10px 12px; }
+  .nexa-hero-copy h2 { font-size: 1.05rem; }
   .nexa-entry-icon { height: 48px; width: 48px; border-radius: 16px; }
 }

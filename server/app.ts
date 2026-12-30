@@ -14,10 +14,28 @@ import {
   isProviderConfigured,
   verifyZaloWebhookSignature,
 } from './authProviders.ts';
-import type { OrderStatus, UserProfile, UserRole } from '../src/shared/types.ts';
+import type { Order, OrderStatus, Product, UserProfile, UserRole } from '../src/shared/types.ts';
 
 const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
 const isPublicDemoPersona = (user: UserProfile) => user.isDemo && !user.isOwnerBootstrap && PUBLIC_DEMO_IDS.has(user.id) && user.roles.every(role => role === 'customer' || role === 'creator');
+const canViewCostPrice = (user?: UserProfile): boolean =>
+  Boolean(user && store.hasRole(user, ['superadmin', 'admin', 'finance']));
+
+function sanitizeProductPublic(product: Product) {
+  return {
+    ...product,
+    skus: product.skus.map(({ costVnd: _costVnd, ...publicSku }) => publicSku),
+  };
+}
+
+function sanitizeOrderForUser(order: Order, user?: UserProfile) {
+  if (canViewCostPrice(user)) return order;
+  return {
+    ...order,
+    items: order.items.map(({ costVnd: _costVnd, ...publicItem }) => publicItem),
+  };
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -106,7 +124,7 @@ app.get('/api/bootstrap', (_req, res) => {
     flags: store.state.flags,
     categories: store.state.categories,
     brands: store.state.brands,
-    products: store.state.products,
+    products: store.state.products.map(sanitizeProductPublic),
     combos: store.state.combos,
     vouchers: store.state.vouchers,
     shops: approvedShops,
@@ -128,6 +146,30 @@ app.get('/api/bootstrap', (_req, res) => {
             }))
         : [],
   });
+});
+
+// Public Catalog Read & Search Endpoints (costVnd stripped)
+app.get('/api/products', (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const categorySlug = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+  const items = store.state.products.filter((p) => {
+    if (categorySlug && p.categorySlug !== categorySlug) return false;
+    if (!q) return true;
+    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary}`.toLowerCase();
+    return hay.includes(q);
+  });
+  return res.json({
+    products: items.map(sanitizeProductPublic),
+    total: items.length,
+  });
+});
+
+app.get('/api/products/:id', (req, res) => {
+  const product = store.state.products.find((p) => p.id === req.params.id || p.slug === req.params.id);
+  if (!product) {
+    return res.status(404).json({ error: 'PRODUCT_NOT_FOUND', message: 'Không tìm thấy sản phẩm.' });
+  }
+  return res.json({ product: sanitizeProductPublic(product) });
 });
 
 // ============================================================================
@@ -722,24 +764,28 @@ app.post('/api/orders', (req, res) => {
     });
   }
   store.recordAudit(user.id, user.name, user.activeRole, 'ORDER_CREATED', orderCode, 'SUCCESS', `Tổng tiền ${order.totalVnd} ₫`);
-  return res.status(201).json({ order });
+  return res.status(201).json({ order: sanitizeOrderForUser(order, user) });
 });
 
 app.get('/api/orders', (req, res) => {
   const user = requireAuth(req, res);
   if (!user) return;
   if (store.hasRole(user, ['superadmin', 'admin', 'warehouse', 'finance', 'support'])) {
-    return res.json({ orders: store.state.orders });
+    return res.json({ orders: store.state.orders.map((o) => sanitizeOrderForUser(o, user)) });
   }
   if (store.hasRole(user, ['nexa_shop'])) {
     const myShopSlugs = store.state.shops.filter((s) => s.ownerUserId === user.id).map((s) => s.slug);
     return res.json({
-      orders: store.state.orders.filter(
-        (o) => o.customerId === user.id || (o.shopSlug && myShopSlugs.includes(o.shopSlug)),
-      ),
+      orders: store.state.orders
+        .filter((o) => o.customerId === user.id || (o.shopSlug && myShopSlugs.includes(o.shopSlug)))
+        .map((o) => sanitizeOrderForUser(o, user)),
     });
   }
-  return res.json({ orders: store.state.orders.filter((o) => o.customerId === user.id) });
+  return res.json({
+    orders: store.state.orders
+      .filter((o) => o.customerId === user.id)
+      .map((o) => sanitizeOrderForUser(o, user)),
+  });
 });
 
 app.get('/api/orders/:id', (req, res) => {
@@ -752,7 +798,7 @@ app.get('/api/orders/:id', (req, res) => {
     store.hasRole(user, ['superadmin', 'admin', 'warehouse', 'finance', 'support']) ||
     (order.shopSlug && store.state.shops.some((s) => s.slug === order.shopSlug && s.ownerUserId === user.id));
   if (!canView) return res.status(403).json({ error: 'FORBIDDEN' });
-  return res.json({ order });
+  return res.json({ order: sanitizeOrderForUser(order, user) });
 });
 
 app.post('/api/orders/:id/pay', (req, res) => {
@@ -771,7 +817,7 @@ app.post('/api/orders/:id/pay', (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
 
   if (order.paymentIdempotencyKeys.includes(parsed.data.idempotencyKey)) {
-    return res.json({ order, replayed: true, message: 'Bỏ qua giao dịch trùng (idempotency replay guard).' });
+    return res.json({ order: sanitizeOrderForUser(order, user), replayed: true, message: 'Bỏ qua giao dịch trùng (idempotency replay guard).' });
   }
   if (order.paymentStatus === 'PAID_SIMULATED') {
     return res.status(409).json({ error: 'ALREADY_PAID', message: 'Đơn hàng đã thanh toán mô phỏng.' });
@@ -782,7 +828,7 @@ app.post('/api/orders/:id/pay', (req, res) => {
     order.paymentStatus = 'FAILED_SIMULATED';
     order.updatedAt = now;
     order.events.push({ at: now, status: order.status, note: 'Thanh toán mô phỏng THẤT BẠI (chưa trừ tiền thật)', actor: 'payment_simulator' });
-    return res.json({ order, replayed: false });
+    return res.json({ order: sanitizeOrderForUser(order, user), replayed: false });
   }
 
   order.paymentStatus = 'PAID_SIMULATED';
@@ -812,7 +858,7 @@ app.post('/api/orders/:id/pay', (req, res) => {
     });
   }
   store.recordAudit(user.id, user.name, user.activeRole, 'ORDER_PAID_SIM', order.orderCode, 'SUCCESS', 'Thanh toán mô phỏng idempotent');
-  return res.json({ order, replayed: false });
+  return res.json({ order: sanitizeOrderForUser(order, user), replayed: false });
 });
 
 app.post('/api/orders/:id/cancel', (req, res) => {
@@ -868,7 +914,7 @@ app.post('/api/orders/:id/cancel', (req, res) => {
   if (order.paymentStatus === 'PAID_SIMULATED') order.paymentStatus = 'REFUNDED_SIMULATED';
   order.updatedAt = now;
   order.events.push({ at: now, status: order.status, note: 'Hủy đơn & giải phóng tồn kho + đảo điểm mô phỏng', actor: user.id });
-  return res.json({ order });
+  return res.json({ order: sanitizeOrderForUser(order, user) });
 });
 
 app.post('/api/orders/:id/status', (req, res) => {
@@ -896,7 +942,7 @@ app.post('/api/orders/:id/status', (req, res) => {
     if (rw) rw.status = 'AVAILABLE';
   }
   order.events.push({ at: now, status: parsed.data.status, note: `Cập nhật trạng thái bởi ${user.name}`, actor: user.id });
-  return res.json({ order });
+  return res.json({ order: sanitizeOrderForUser(order, user) });
 });
 
 // ============================================================================
@@ -1232,10 +1278,11 @@ app.get('/api/supply/overview', (req, res) => {
     warehouses: store.state.warehouses,
     movements: store.state.movements.slice(0, 40),
     skus: store.state.products.flatMap((p) =>
-      p.skus.map((s) => ({
+      p.skus.map(({ costVnd, ...publicSku }) => ({
         productName: p.nameVi,
         supplierId: p.supplierId,
-        ...s,
+        ...publicSku,
+        ...(canViewCostPrice(user) ? { costVnd } : {}),
       })),
     ),
   });
@@ -1581,9 +1628,12 @@ app.all('/api/*', (_req, res) => {
 });
 
 // Error handler (no secret/stack leaks)
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({ error: 'INVALID_JSON', message: 'Dữ liệu JSON gửi lên không hợp lệ.' });
+  }
   console.error('[NEXA Server Error]', err.message);
-  res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại.' });
+  return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại.' });
 });
 
 

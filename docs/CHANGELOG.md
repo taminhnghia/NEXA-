@@ -1,5 +1,11 @@
 # NEXA — Nhật ký Thay đổi (Changelog)
 
+## V3.0 Runtime Closure (30/12/2026) — `PREVIEW_DEMO`
+- **Vercel API nhiều cấp**: Sửa `api/[...path].ts` (`normalizeVercelApiUrl`) và `vercel.json` (rewrite `/api/(.*)` → `/api/[...path]?__nexa_path=$1`) để bảo toàn path nhiều cấp và query string; thêm `GET /api/products`, `GET /api/products/:id` (che `costVnd`) và handler lỗi `400 INVALID_JSON`.
+- **Bảo mật & cô lập dữ liệu**: Xóa 2 tệp prompt nội bộ khỏi `public/assets/aistudio/`; che `costVnd` trên `/api/bootstrap`, `/api/products*`, toàn bộ `/api/orders*` và `/api/supply/overview` (chỉ mở cho `superadmin`/`admin`/`finance`); bổ sung TTL 24h + `isDemoSession` và xóa sạch phiên demo khi `resetDemo()`; thêm `supabase/migrations/003_rls_cost_isolation.sql` (RLS đầy đủ, thu hồi `SELECT cost_vnd` khỏi `anon`/`authenticated`, view `public_skus`).
+- **Bun frozen lock & CI**: Chuyển `.github/workflows/ci.yml` và `vercel.json` sang `bun install --frozen-lockfile` / `bun run build`, thêm bước kiểm tra không còn `public/assets/aistudio`.
+- **PWA modal & Mobile Home**: Render hộp hướng dẫn cài app qua `createPortal(..., document.body)` (hết cắt trên desktop) kèm phím `Escape` & khóa cuộn; thu nhỏ hero banner mobile và đưa cụm nhu cầu + **3 gợi ý phù hợp** lên ngay đầu màn hình.
+
 ## V3.0 (30/12/2026) — `PREVIEW_DEMO` (P0 Stabilization)
 - **P0.A Giỏ hàng & Thanh toán**: Vá lỗi mất dòng hàng khi `/api/cart/quote` lỗi/đang tải; bỏ hiển thị `0 ₫` giả; thêm guard chống response cũ ghi đè (`quoteReqRef`); khóa nút đặt hàng khi chưa có báo giá hợp lệ hoặc vượt tồn kho; bổ sung xác minh báo giá trực tiếp trên `CheckoutPage`.
 - **P0.B/C Readiness & Migration 002**: Phân biệt rõ `ENV_ONLY_UNVERIFIED` / `NOT_CONFIGURED` / `MEMORY_PREVIEW_ONLY` (`verifiedRead: false`, `verifiedWrite: false`); `/api/readiness` trả `503` khi `strict=true` hoặc ngoài chế độ `PREVIEW_DEMO`; gia cố `002_nexa_auth_connect.sql` với index `expires_at`, hàm `consume_oauth_pkce_state` atomic (`service_role`), trigger khóa sửa `nexa_id` và trigger chống giả mạo `zalo_oa_explicit_consent_at` / `policy_version`.

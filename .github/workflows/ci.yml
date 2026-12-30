@@ -9,34 +9,37 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      matrix:
-        node-version: [20]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
+          bun-version: latest
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
 
       - name: TypeScript typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Business-rule unit tests
-        run: npm test
+        run: bun run test
 
       - name: Production build (web + server)
-        run: npm run build
+        run: bun run build
 
       - name: Readiness report (fail-closed check)
-        run: npm run readiness
+        run: bun run readiness
 
       - name: Bundle Vercel serverless handler check
-        run: npx esbuild 'api/[...path].ts' --bundle --platform=node --format=esm --packages=external --outfile=/tmp/nexa-api-check.mjs && rm -f /tmp/nexa-api-check.mjs
+        run: bunx esbuild 'api/[...path].ts' --bundle --platform=node --format=esm --packages=external --outfile=/tmp/nexa-api-check.mjs && rm -f /tmp/nexa-api-check.mjs
+
+      - name: Verify no prompt files leaked in public/
+        run: |
+          if [ -d public/assets/aistudio ]; then
+            echo "ERROR: public/assets/aistudio must not exist in deployable build"
+            exit 1
+          fi

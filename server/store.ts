@@ -104,10 +104,14 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
 }
 
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
 export interface SessionRecord {
   token: string;
   userId: string;
+  isDemoSession: boolean;
   createdAt: number;
+  expiresAt: number;
 }
 
 export interface NexaState {
@@ -216,13 +220,13 @@ class NexaStore {
   resetDemo(): void {
     const existingSessions = new Map(this.state.sessions);
     this.state = createInitialState();
-    // Preserve active sessions if user still exists in seed
+    // Isolate demo sessions: NEVER preserve demo tokens across a demo reset
     for (const [tok, sess] of existingSessions.entries()) {
-      if (this.state.users.some((u) => u.id === sess.userId)) {
+      if (!sess.isDemoSession && sess.expiresAt > Date.now() && this.state.users.some((u) => u.id === sess.userId)) {
         this.state.sessions.set(tok, sess);
       }
     }
-    this.recordAudit('system', 'Reset Demo', 'system', 'DEMO_RESET', 'preview_sandbox', 'SUCCESS', 'Đã khôi phục toàn bộ dữ liệu DEMO về trạng thái ban đầu.');
+    this.recordAudit('system', 'Reset Demo', 'system', 'DEMO_RESET', 'preview_sandbox', 'SUCCESS', 'Đã khôi phục toàn bộ dữ liệu DEMO và cô lập/hủy các phiên demo cũ.');
   }
 
   getOwnerEmail(): string {
@@ -263,8 +267,16 @@ class NexaStore {
   }
 
   createSession(userId: string): string {
+    const user = this.state.users.find((u) => u.id === userId);
+    const now = Date.now();
     const token = crypto.randomBytes(24).toString('base64url');
-    this.state.sessions.set(token, { token, userId, createdAt: Date.now() });
+    this.state.sessions.set(token, {
+      token,
+      userId,
+      isDemoSession: Boolean(user?.isDemo),
+      createdAt: now,
+      expiresAt: now + SESSION_TTL_MS,
+    });
     return token;
   }
 
@@ -272,6 +284,14 @@ class NexaStore {
     if (!token) return undefined;
     const rec = this.state.sessions.get(token);
     if (!rec) return undefined;
+    if (rec.expiresAt <= Date.now()) {
+      this.state.sessions.delete(token);
+      return undefined;
+    }
+    if (rec.isDemoSession && this.state.appMode !== 'PREVIEW_DEMO') {
+      this.state.sessions.delete(token);
+      return undefined;
+    }
     return this.state.users.find((u) => u.id === rec.userId);
   }
 

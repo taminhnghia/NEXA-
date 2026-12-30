@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, MoreVertical, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall.ts';
 
@@ -13,6 +14,20 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 }) => {
   const { isInstalled, canPromptNative, platform, guideOpen, setGuideOpen, triggerInstall } = usePWAInstall();
 
+  useEffect(() => {
+    if (!guideOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGuideOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [guideOpen, setGuideOpen]);
+
   if (isInstalled) return null;
 
   const buttonText = label || (variant === 'header' ? 'Cài app' : 'Cài ứng dụng NEXA');
@@ -20,6 +35,95 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const handleClick = () => {
     void triggerInstall();
   };
+
+  const modalNode =
+    guideOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hướng dẫn cài ứng dụng NEXA"
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0A1D4F]/50 p-4 backdrop-blur-[2px] sm:items-center"
+            onClick={() => setGuideOpen(false)}
+          >
+            <div
+              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#174A91]">NEXA PWA</p>
+                  <h2 className="mt-0.5 text-lg font-extrabold text-[#0A1D4F]">Cài ứng dụng lên màn hình chính</h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Đóng hướng dẫn"
+                  onClick={() => setGuideOpen(false)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#55627A] hover:bg-[#F0F3F8]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {platform === 'ios' ? (
+                <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
+                    <span>
+                      Mở trang này bằng <strong>Safari</strong>, sau đó chạm nút <Share className="inline h-4 w-4 text-[#174A91]" /> <strong>Chia sẻ</strong> ở thanh dưới.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
+                    <span>Chọn <strong>“Thêm vào MH chính”</strong> (Add to Home Screen).</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">3</span>
+                    <span>Chạm <strong>Thêm</strong> — biểu tượng NEXA sẽ xuất hiện như ứng dụng gốc.</span>
+                  </li>
+                </ol>
+              ) : platform === 'android' ? (
+                <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
+                    <span>
+                      Chạm biểu tượng menu <MoreVertical className="inline h-4 w-4 text-[#174A91]" /> (góc trên bên phải của Chrome / Edge).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
+                    <span>Chọn <strong>“Cài đặt ứng dụng”</strong> hoặc <strong>“Thêm vào màn hình chính”</strong>.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">3</span>
+                    <span>Xác nhận <strong>Cài đặt</strong> để mở NEXA toàn màn hình.</span>
+                  </li>
+                </ol>
+              ) : (
+                <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
+                    <span>Trên Chrome hoặc Edge, nhìn biểu tượng <strong>Cài đặt</strong> ở cuối thanh địa chỉ.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
+                    <span>Hoặc mở menu trình duyệt <MoreVertical className="inline h-4 w-4 text-[#174A91]" /> → <strong>Cài đặt NEXA</strong>.</span>
+                  </li>
+                </ol>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                className="mt-5 min-h-[44px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white hover:bg-[#174A91]"
+              >
+                Đã hiểu
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <>
@@ -74,90 +178,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         </div>
       )}
 
-      {guideOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Hướng dẫn cài ứng dụng NEXA"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0A1D4F]/45 p-4 sm:items-center"
-          onClick={() => setGuideOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#174A91]">NEXA PWA</p>
-                <h2 className="mt-0.5 text-lg font-extrabold text-[#0A1D4F]">Cài ứng dụng lên màn hình chính</h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng hướng dẫn"
-                onClick={() => setGuideOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#55627A] hover:bg-[#F0F3F8]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {platform === 'ios' ? (
-              <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
-                  <span>
-                    Mở trang này bằng <strong>Safari</strong>, sau đó chạm nút <Share className="inline h-4 w-4 text-[#174A91]" /> <strong>Chia sẻ</strong> ở thanh dưới.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
-                  <span>Chọn <strong>“Thêm vào MH chính”</strong> (Add to Home Screen).</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">3</span>
-                  <span>Chạm <strong>Thêm</strong> — biểu tượng NEXA sẽ xuất hiện như ứng dụng gốc.</span>
-                </li>
-              </ol>
-            ) : platform === 'android' ? (
-              <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
-                  <span>
-                    Chạm biểu tượng menu <MoreVertical className="inline h-4 w-4 text-[#174A91]" /> (góc trên bên phải của Chrome / Edge).
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
-                  <span>Chọn <strong>“Cài đặt ứng dụng”</strong> hoặc <strong>“Thêm vào màn hình chính”</strong>.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">3</span>
-                  <span>Xác nhận <strong>Cài đặt</strong> để mở NEXA toàn màn hình.</span>
-                </li>
-              </ol>
-            ) : (
-              <ol className="mt-4 space-y-3 text-sm text-[#0F1C3A]">
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">1</span>
-                  <span>Trên Chrome hoặc Edge, nhìn biểu tượng <strong>Cài đặt</strong> ở cuối thanh địa chỉ.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E8EFFC] text-xs font-bold text-[#0A1D4F]">2</span>
-                  <span>Hoặc mở menu trình duyệt <MoreVertical className="inline h-4 w-4 text-[#174A91]" /> → <strong>Cài đặt NEXA</strong>.</span>
-                </li>
-              </ol>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setGuideOpen(false)}
-              className="mt-5 min-h-[44px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white hover:bg-[#174A91]"
-            >
-              Đã hiểu
-            </button>
-          </div>
-        </div>
-      )}
+      {modalNode}
     </>
   );
 };

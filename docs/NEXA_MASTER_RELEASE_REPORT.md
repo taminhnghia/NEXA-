@@ -1,6 +1,6 @@
 # NEXA MASTER RELEASE REPORT — V3.5 (Kế thừa V3.0–V3.4)
 
-**Ngày tổng hợp:** `2026-12-30` · **Phiên bản API:** `3.5.0-grocery-network` · **Môi trường:** `PREVIEW_DEMO` (`MEMORY_PREVIEW_ONLY`)
+**Ngày tổng hợp:** `2026-12-30` · **Phiên bản API:** `3.6.0-lifetime-affiliate` · **Môi trường:** `PREVIEW_DEMO` (`MEMORY_PREVIEW_ONLY`)
 **GitHub Commit SHA trong AIS workspace:** `LOCAL_NO_GIT` (không có `.git` trong container để push/pull trực tiếp)
 **CI / Production deployment:** `NOT RUN` từ AIS workspace (cần đồng bộ sang repo chính `https://github.com/taminhnghia/NEXA-` và kiểm chứng Vercel `https://nexalife-nine.vercel.app/`).
 
@@ -14,15 +14,16 @@
 | Distribution Network, Supplier Hub & PO nháp | `PASS` | PO tách biệt khỏi đơn bán lẻ, `sentToRealSupplier: false` |
 | Multi-Owner Inventory (`STORE_OWNED` / `HUB` / `NCC`) | `PASS` | Tách bạch 3 rổ, không cộng dồn, hỗ trợ `lotCode`/`expiryDate` |
 | Margin & Breakeven Engine (integer VND) | `PASS` | `PROJECTED_ESTIMATE_ONLY`, không tự bịa giá vốn/hoa hồng |
-| Marketing Toolkit & AI Business Assistant | `PASS` | Cục bộ miễn phí, `autoPublished: false`, `autoExecuted: false` |
+| Lifetime Affiliate (`F1_DIRECT` only, F2 `DISABLED`) | `PASS` | Gắn cấp tài khoản, chống ghi đè/tự giới thiệu, khiếu nại qua audit log |
+| Commission Ledger & Reward Final / Budget Engine | `PASS` | Append-only, idempotent, hoàn 1 phần/toàn phần, chặn âm ngân sách |
 | Network KPI Dashboard & Fair Platform Governance | `PASS` | Tách rõ số DEMO vs REAL (`null`), không dùng DEMO làm doanh thu thật |
 | Pagination (`/api/shops`, `/api/hub/products`) | `PASS` | Hỗ trợ `page`/`limit` và lọc theo quận/tỉnh/sản phẩm |
 | Multi-tenant 403 & che `costVnd` / Owner email | `PASS` | Chặn truy cập chéo gian hàng & audit log đầy đủ |
-| Kiểm thử tự động (`scripts/run-tests.ts`) | `PASS` | 44/44 business-rule tests pass |
+| Kiểm thử tự động (`scripts/run-tests.ts`) | `PASS` | 46/46 business-rule tests pass |
 | Synthetic Scalability Benchmark (1,000 stores) | `PASS` | 1.0x duplication, 0.003ms/store resolve (xem `SCALABILITY_TEST_REPORT.md`) |
 | Supabase DB bền vững & RLS đọc/ghi thật | `BLOCKED` | Chưa kết nối biến môi trường & chưa xác minh DB thật |
+| Thẩm định Nghị định 137/2026/NĐ-CP & thuế payout | `BLOCKED` | Giữ `payoutEnabled = false`, `f2Enabled = false`, `nexaCoinEnabled = false` |
 | Đăng nhập Google / Zalo OAuth v4 / OTP thật | `BLOCKED` | `NOT_CONFIGURED` (không giả lập) |
-| Cổng thanh toán thật / PO gửi NCC thật | `BLOCKED` | Giữ `false` chờ Owner duyệt |
 | Gỡ `/public/assets/aistudio/` trước deploy | `BLOCKED` | Thư mục đính kèm PDF/text tạm vẫn tồn tại trong workspace |
 
 ## 2. Kết luận

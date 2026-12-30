@@ -1162,4 +1162,116 @@ export interface StoreMarketingDraft {
   mode: 'RULE_BASED_DRAFT_ONLY';
 }
 
+// ============================================================================
+// V3.6 Lifetime Affiliate, Commission Ledger, Membership & Reward Budget Engine
+// ============================================================================
+export type AttributionChannel =
+  | 'website'
+  | 'pwa'
+  | 'zalo_mini_app'
+  | 'store_qr'
+  | 'product_link'
+  | 'store_link'
+  | 'affiliate_link'
+  | 'in_store_verified';
+
+export interface ReferralAttributionEdge {
+  childUserId: string;
+  parentUserId: string;
+  channel: AttributionChannel;
+  sourceStoreId?: string;
+  consentAccepted: true;
+  lockedAtAccountLevel: true; // Persists across devices/logins/repeat orders without cookies
+  createdAt: string;
+}
+
+export interface ReferralDisputeRecord {
+  id: string;
+  userId: string;
+  requestedParentCode: string;
+  reason: string;
+  status: 'PENDING_REVIEW' | 'RESOLVED_KEPT' | 'RESOLVED_UPDATED';
+  createdAt: string;
+}
+
+export type CommissionStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'AVAILABLE'
+  | 'REVERSED'
+  | 'CANCELLED'
+  | 'SETTLED';
+
+export interface CommissionRuleDraft {
+  id: string;
+  policyVersion: string;
+  scopeType: 'GLOBAL_DRAFT' | 'BRAND' | 'SUPPLIER' | 'SKU' | 'CHANNEL' | 'PARTNER_TYPE';
+  scopeId?: string;
+  ratePct: number; // Reference drafts: 5, 6, 8, 12 — NEVER official live policy until approved!
+  effectiveFrom: string;
+  effectiveTo?: string;
+  status: 'DRAFT_PENDING_APPROVAL';
+  noteVi: string;
+}
+
+export interface CommissionLedgerEntry {
+  id: string;
+  idempotencyKey: string;
+  orderId: string;
+  orderCode: string;
+  buyerUserId: string;
+  referrerUserId: string;
+  sellingStoreId?: string;
+  supplierId?: string;
+  fulfillmentOwner?: string;
+  attributionChannel: AttributionChannel;
+  tier: 'F1_DIRECT'; // F2 & multi-level STRICTLY disabled!
+  policyVersion: string;
+  ratePct: number;
+  eligibleNetSalesVnd: number;
+  commissionVnd: number; // Integer VND, server-computed only
+  direction: 'CREDIT' | 'DEBIT_REVERSAL';
+  status: CommissionStatus;
+  reasonVi: string;
+  isDemo: true;
+  createdAt: string;
+}
+
+export interface MembershipTierDraft {
+  tier: 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND' | 'SUPER_VIP';
+  labelVi: string;
+  thresholdVnd: number; // Reward Final reference: 0, 2M, 5M, 15M, 30M, 60M
+  benefitPct: number;   // Reward Final reference: 0, 2, 3, 5, 8, 12
+  status: 'DRAFT_PENDING_APPROVAL';
+}
+
+export interface RewardBudgetCalcInput {
+  skuId?: string;
+  netEligibleSalesVnd: number;
+  cogsVnd: number;
+  operatingCostVnd: number;
+  storeBenefitVnd: number;
+  membershipRatePct: number;
+  directAffiliateRatePct: number;
+  promotionVnd: number;
+  approvedSubsidyBudgetVnd?: number;
+}
+
+export interface RewardBudgetCalcResult {
+  mode: 'DRAFT_BUDGET_CHECK_ONLY';
+  netEligibleSalesVnd: number;
+  cogsVnd: number;
+  operatingCostVnd: number;
+  storeBenefitVnd: number;
+  membershipRewardVnd: number;
+  directAffiliateVnd: number;
+  promotionVnd: number;
+  totalProgramCostVnd: number;
+  remainingContributionMarginVnd: number;
+  negativeBudgetBlocked: boolean;
+  conflicts: string[];
+  disclaimerVi: string;
+}
+
+
 

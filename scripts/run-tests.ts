@@ -708,4 +708,117 @@ test('V3.4/V3.5 Multi-tenant isolation, live Hub inheritance, and locked respons
   assert.ok(biz.insights.length >= 2);
 });
 
+test('V3.6 Lifetime Affiliate locks account-level F1 direct only, blocks overwrite/self, and keeps F2/Coin/payout disabled', () => {
+  store.resetDemo();
+  const userA = store.state.users.find((u) => u.id === 'usr-customer-a')!;
+  const userB = store.state.users.find((u) => u.id === 'usr-customer-b')!;
+  userB.consents.referralAttribution = true;
+
+  // userB is already attributed to userA -> must NEVER auto-overwrite!
+  const overwrite = store.attributeReferral(userB.id, userA.referralCode, { channel: 'store_qr' });
+  assert.equal(overwrite.ok, false);
+  assert.ok(overwrite.error?.includes('không tự ghi đè'));
+
+  // Self-referral blocked
+  userA.consents.referralAttribution = true;
+  const selfRef = store.attributeReferral(userA.id, userA.referralCode);
+  assert.equal(selfRef.ok, false);
+
+  // Repeat purchases without cookies/links still credit direct F1 using account-level edge
+  const c1 = store.recordDirectF1CommissionDraft({
+    orderId: 'ord-v36-1',
+    orderCode: 'NX-V36-001',
+    buyerUserId: userB.id,
+    sellingStoreId: 'sh-02',
+    eligibleNetSalesVnd: 1000000,
+    ruleId: 'cr-f1-5',
+  });
+  assert.equal(c1.ok, true);
+  assert.equal(c1.entry!.tier, 'F1_DIRECT');
+  assert.equal(c1.entry!.commissionVnd, 50000);
+  assert.equal(c1.entry!.status, 'PENDING');
+
+  // Duplicate webhook / replay is idempotent (no double commission)
+  const c1Dup = store.recordDirectF1CommissionDraft({
+    orderId: 'ord-v36-1',
+    orderCode: 'NX-V36-001',
+    buyerUserId: userB.id,
+    sellingStoreId: 'sh-02',
+    eligibleNetSalesVnd: 1000000,
+    ruleId: 'cr-f1-5',
+  });
+  assert.equal(c1Dup.replayed, true);
+
+  // Repeat purchase through a different store still credits lifetime F1 referrer
+  const c2 = store.recordDirectF1CommissionDraft({
+    orderId: 'ord-v36-2',
+    orderCode: 'NX-V36-002',
+    buyerUserId: userB.id,
+    sellingStoreId: 'sh-01',
+    eligibleNetSalesVnd: 500000,
+    ruleId: 'cr-f1-8',
+  });
+  assert.equal(c2.ok, true);
+  assert.equal(c2.entry!.commissionVnd, 40000);
+
+  // Partial refund reversal appends DEBIT_REVERSAL without mutating original entry
+  const rev = store.reverseCommissionEntry('ord-v36-1', 400000, 'Khách trả 40% đơn', userA);
+  assert.equal(rev.ok, true);
+  assert.equal(rev.reversal!.commissionVnd, 20000);
+  assert.equal(store.state.commissionLedger.find((x) => x.id === c1.entry!.id)!.commissionVnd, 50000);
+
+  const dash = store.getAffiliateDashboard(userA.id);
+  assert.equal(dash.disabledGates.f2Enabled, false);
+  assert.equal(dash.disabledGates.multiLevelEnabled, false);
+  assert.equal(dash.disabledGates.payoutEnabled, false);
+  assert.equal(dash.disabledGates.nexaCoinEnabled, false);
+  assert.equal(dash.disabledGates.pointCashOutEnabled, false);
+  assert.equal(dash.summary.realPayoutVnd, 0);
+  assert.equal(dash.summary.repeatPurchaseRatePctDemo, 100);
+});
+
+test('V3.6 Reward Final Membership Draft & Reward Budget Engine enforce exact math and negative-budget block', () => {
+  const tiers = store.state.membershipTiersDraft;
+  assert.equal(tiers.length, 6);
+  assert.deepEqual(
+    tiers.map((t) => [t.thresholdVnd, t.benefitPct]),
+    [
+      [0, 0],
+      [2000000, 2],
+      [5000000, 3],
+      [15000000, 5],
+      [30000000, 8],
+      [60000000, 12],
+    ],
+  );
+  assert.ok(tiers.every((t) => t.status === 'DRAFT_PENDING_APPROVAL'));
+
+  const okBudget = store.calculateRewardBudget({
+    netEligibleSalesVnd: 1000000,
+    cogsVnd: 600000,
+    operatingCostVnd: 100000,
+    storeBenefitVnd: 50000,
+    membershipRatePct: 5,
+    directAffiliateRatePct: 8,
+    promotionVnd: 20000,
+  });
+  assert.equal(okBudget.membershipRewardVnd, 50000);
+  assert.equal(okBudget.directAffiliateVnd, 80000);
+  assert.equal(okBudget.remainingContributionMarginVnd, 100000);
+  assert.equal(okBudget.negativeBudgetBlocked, false);
+  assert.ok(okBudget.conflicts.some((c) => c.includes('Promotion + Affiliate')));
+
+  const negBudget = store.calculateRewardBudget({
+    netEligibleSalesVnd: 1000000,
+    cogsVnd: 800000,
+    operatingCostVnd: 150000,
+    storeBenefitVnd: 50000,
+    membershipRatePct: 8,
+    directAffiliateRatePct: 12,
+    promotionVnd: 0,
+  });
+  assert.equal(negBudget.negativeBudgetBlocked, true);
+  assert.equal(negBudget.remainingContributionMarginVnd, -200000);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

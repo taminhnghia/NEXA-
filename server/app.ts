@@ -112,7 +112,7 @@ app.get('/api/version', (_req, res) => {
   const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
   res.json({
     app: 'NEXA-LIFE',
-    version: '3.5.0-grocery-network',
+    version: '3.6.0-lifetime-affiliate',
     mode: store.state.appMode,
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
@@ -1194,11 +1194,79 @@ app.post('/api/rewards/simulate', (req, res) => {
 app.post('/api/referrals/attribute', (req, res) => {
   const user = requireAuth(req, res);
   if (!user) return;
-  const parsed = z.object({ referralCode: z.string().trim().min(3).max(40) }).safeParse(req.body);
+  const parsed = z
+    .object({
+      referralCode: z.string().trim().min(3).max(40),
+      channel: z
+        .enum([
+          'website',
+          'pwa',
+          'zalo_mini_app',
+          'store_qr',
+          'product_link',
+          'store_link',
+          'affiliate_link',
+          'in_store_verified',
+        ])
+        .optional(),
+      sourceStoreId: z.string().max(60).optional(),
+    })
+    .safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
-  const result = store.attributeReferral(user.id, parsed.data.referralCode);
+  const result = store.attributeReferral(user.id, parsed.data.referralCode, {
+    channel: parsed.data.channel,
+    sourceStoreId: parsed.data.sourceStoreId,
+  });
   if (!result.ok) return res.status(400).json({ error: 'ATTRIBUTION_REJECTED', message: result.error });
   return res.json(result);
+});
+
+// V3.6 Lifetime Affiliate Dashboard, Disputes & Reward Budget Check
+app.get('/api/affiliate/dashboard', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  return res.json(store.getAffiliateDashboard(user.id));
+});
+
+app.post('/api/referrals/disputes', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z
+    .object({
+      requestedParentCode: z.string().trim().min(3).max(40),
+      reason: z.string().trim().min(5).max(400),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_DISPUTE' });
+  const rec = {
+    id: `rdis-${crypto.randomUUID().slice(0, 8)}`,
+    userId: user.id,
+    requestedParentCode: parsed.data.requestedParentCode.toUpperCase(),
+    reason: parsed.data.reason,
+    status: 'PENDING_REVIEW' as const,
+    createdAt: new Date().toISOString(),
+  };
+  store.state.referralDisputes.unshift(rec);
+  store.recordAudit(user.id, user.name, user.activeRole, 'REFERRAL_DISPUTE_SUBMITTED', rec.id, 'SUCCESS', rec.requestedParentCode);
+  return res.status(201).json({ dispute: rec });
+});
+
+app.post('/api/rewards/budget-check', (req, res) => {
+  const parsed = z
+    .object({
+      skuId: z.string().optional(),
+      netEligibleSalesVnd: z.number().min(0).max(500000000),
+      cogsVnd: z.number().min(0).max(500000000),
+      operatingCostVnd: z.number().min(0).max(500000000),
+      storeBenefitVnd: z.number().min(0).max(500000000),
+      membershipRatePct: z.number().min(0).max(50),
+      directAffiliateRatePct: z.number().min(0).max(50),
+      promotionVnd: z.number().min(0).max(500000000),
+      approvedSubsidyBudgetVnd: z.number().min(0).max(500000000).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_BUDGET_INPUT' });
+  return res.json(store.calculateRewardBudget(parsed.data));
 });
 
 // ============================================================================

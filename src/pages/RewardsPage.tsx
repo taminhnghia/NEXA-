@@ -17,9 +17,24 @@ interface RewardResp {
   disclaimer: string;
 }
 
+interface AffiliateResp {
+  summary: {
+    totalDirectReferrals: number;
+    transactingCustomersDemo: number;
+    repeatPurchaseRatePctDemo: number;
+    pendingCommissionDemoVnd: number;
+    confirmedCommissionDemoVnd: number;
+    realPayoutVnd: number;
+  };
+  membershipTiersDraft: Array<{ tier: string; labelVi: string; thresholdVnd: number; benefitPct: number; status: string }>;
+  commissionRulesDraft: Array<{ id: string; policyVersion: string; ratePct: number; status: string; noteVi: string }>;
+  incomeGuaranteeDisclaimerVi: string;
+}
+
 export const RewardsPage: React.FC = () => {
   const { user, api, notify, locale } = useNexa();
   const [data, setData] = useState<RewardResp | null>(null);
+  const [affiliate, setAffiliate] = useState<AffiliateResp | null>(null);
   const [refCode, setRefCode] = useState('');
   const [simOrder, setSimOrder] = useState(500000);
   const [simConsumer, setSimConsumer] = useState(1);
@@ -31,6 +46,9 @@ export const RewardsPage: React.FC = () => {
     if (!user) return;
     void api<RewardResp>('/api/rewards/ledger').then((res) => {
       if (res.ok) setData(res.data);
+    });
+    void api<AffiliateResp>('/api/affiliate/dashboard').then((res) => {
+      if (res.ok) setAffiliate(res.data);
     });
   }, [user, api]);
 
@@ -133,13 +151,20 @@ export const RewardsPage: React.FC = () => {
             </div>
           </section>
 
-          {/* Referral F1/F2 Opt-in */}
+          {/* V3.6 Lifetime Affiliate (Direct F1 Only · F2 Disabled) */}
           <section className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="rounded-2xl border border-[#E4E8F0] bg-white p-6">
-              <h2 className="text-base font-bold text-[#0A1D4F]">Chia sẻ tự nguyện (Tối đa F1–F2)</h2>
+              <h2 className="text-base font-bold text-[#0A1D4F]">Lifetime Affiliate (Chỉ F1 trực tiếp · F2 DISABLED)</h2>
               <p className="mt-1 text-xs text-[#55627A]">
-                Không thưởng chỉ từ đăng ký hoặc tuyển người. Không có tầng F3–F9.
+                {affiliate?.incomeGuaranteeDisclaimerVi || 'Không thưởng tuyển người đơn thuần. F2, thưởng hệ thống và chi trả thật đều đang tắt.'}
               </p>
+              {affiliate && (
+                <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F7F8FA] p-3 text-center text-xs tabular-nums">
+                  <div><p className="text-[10px] text-[#55627A]">Giới thiệu F1</p><p className="font-bold text-[#0A1D4F]">{affiliate.summary.totalDirectReferrals}</p></div>
+                  <div><p className="text-[10px] text-[#55627A]">Chờ duyệt (DEMO)</p><p className="font-bold text-[#174A91]">{formatVnd(affiliate.summary.pendingCommissionDemoVnd, locale)}</p></div>
+                  <div><p className="text-[10px] text-[#55627A]">Chi trả thật</p><p className="font-bold text-[#ED2532]">0 ₫ (KHÓA)</p></div>
+                </div>
+              )}
               <div className="mt-4 flex flex-wrap items-center gap-5">
                 <DemoQrGraphic code={`ref:${user.referralCode}`} label={user.referralCode} size={112} />
                 <div className="space-y-3">
@@ -199,10 +224,42 @@ export const RewardsPage: React.FC = () => {
         </>
       )}
 
+      {/* V3.6 Reward Final Draft Table */}
+      {affiliate && (
+        <section className="mt-8 rounded-2xl border border-[#E4E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#0A1D4F]">Bảng tham chiếu Hạng thành viên (Reward Final · DRAFT_PENDING_APPROVAL)</h2>
+            <span className="rounded bg-[#ED2532]/10 px-2 py-0.5 text-[10px] font-bold text-[#ED2532]">CHƯA ÁP DỤNG</span>
+          </div>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[460px] text-left text-xs">
+              <thead className="border-b border-[#E4E8F0] bg-[#F7F8FA] text-[#55627A]">
+                <tr>
+                  <th className="px-3 py-2">Hạng</th>
+                  <th className="px-3 py-2 text-right">Ngưỡng tham chiếu</th>
+                  <th className="px-3 py-2 text-right">Tỷ lệ tham chiếu</th>
+                  <th className="px-3 py-2">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E8F0]">
+                {affiliate.membershipTiersDraft.map((m) => (
+                  <tr key={m.tier}>
+                    <td className="px-3 py-2 font-semibold text-[#0A1D4F]">{m.labelVi}</td>
+                    <td className="px-3 py-2 text-right font-mono-tabular">{formatVnd(m.thresholdVnd, locale)}</td>
+                    <td className="px-3 py-2 text-right font-mono-tabular font-bold text-[#174A91]">{m.benefitPct}%</td>
+                    <td className="px-3 py-2 text-[#55627A]">{m.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Locked Coin Notice */}
       <div className="mt-8 rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-5 text-xs text-[#55627A]">
-        <strong className="text-[#0A1D4F]">NEXA Coin & Rút tiền: ĐANG KHÓA (LOCKED).</strong>{' '}
-        Mọi tỷ lệ trong hồ sơ cũ (6%/2%, 8% F1, 4–15%, 35%/24 tháng) chỉ được lưu ở trạng thái tham khảo HISTORICAL — không cộng dồn và không có hiệu lực tài chính.
+        <strong className="text-[#0A1D4F]">NEXA Coin, F2 & Rút tiền: ĐANG KHÓA (DISABLED).</strong>{' '}
+        Mọi tỷ lệ trong hồ sơ cũ (5%/6%/8%/12% F1, Member→Super VIP) chỉ lưu ở trạng thái DRAFT_PENDING_APPROVAL — không cộng dồn và không có hiệu lực tài chính.
       </div>
     </div>
   );

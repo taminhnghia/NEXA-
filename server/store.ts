@@ -36,6 +36,7 @@ import { STORE_TEMPLATES, getStoreTemplateById, recommendEcosystemProductsForTem
 import type {
   AcademyCourse,
   AppMode,
+  AttributionChannel,
   AuditEvent,
   Brand,
   BusinessModeResponsibility,
@@ -43,6 +44,8 @@ import type {
   CartQuote,
   Category,
   ComboCampaign,
+  CommissionLedgerEntry,
+  CommissionRuleDraft,
   CommunicationPreferences,
   CommunityEvent,
   CommunityFundLedgerEntry,
@@ -56,6 +59,7 @@ import type {
   InventoryMovement,
   MarginCalcInput,
   MarginCalcResult,
+  MembershipTierDraft,
   NexaShop,
   NotificationLogEntry,
   Order,
@@ -64,7 +68,11 @@ import type {
   PurchaseOrder,
   PurchaseOrderLine,
   PurchaseOrderStatus,
+  ReferralAttributionEdge,
+  ReferralDisputeRecord,
   ResolvedStorefrontItem,
+  RewardBudgetCalcInput,
+  RewardBudgetCalcResult,
   RewardLedgerEntry,
   RewardPolicyDraft,
   ServiceBooking,
@@ -168,7 +176,7 @@ export interface NexaState {
   auditEvents: AuditEvent[];
   analyticsDedup: Set<string>;
   analyticsEvents: { key: string; name: string; userId?: string; at: string; meta?: Record<string, string | number | boolean> }[];
-  referralEdges: { childUserId: string; parentUserId: string; createdAt: string }[];
+  referralEdges: ReferralAttributionEdge[];
   sessions: Map<string, SessionRecord>;
   // V3.3 Zero-Cost Storefront & Ecosystem Product Hub
   storeTemplates: StoreTemplate[];
@@ -182,6 +190,11 @@ export interface NexaState {
   purchaseOrders: PurchaseOrder[];
   storeInventoryBuckets: StoreInventoryBucket[];
   businessModeResponsibilities: BusinessModeResponsibility[];
+  // V3.6 Lifetime Affiliate, Commission Ledger & Membership Draft
+  commissionRulesDraft: CommissionRuleDraft[];
+  commissionLedger: CommissionLedgerEntry[];
+  membershipTiersDraft: MembershipTierDraft[];
+  referralDisputes: ReferralDisputeRecord[];
 }
 
 const OWNER_EMAIL = (process.env.NEXA_OWNER_EMAIL || 'taminhnghia.com@gmail.com').toLowerCase();
@@ -239,7 +252,14 @@ function createInitialState(): NexaState {
     analyticsDedup: new Set<string>(),
     analyticsEvents: [],
     referralEdges: [
-      { childUserId: 'usr-customer-b', parentUserId: 'usr-customer-a', createdAt: '2026-11-18T08:00:00Z' },
+      {
+        childUserId: 'usr-customer-b',
+        parentUserId: 'usr-customer-a',
+        channel: 'affiliate_link',
+        consentAccepted: true,
+        lockedAtAccountLevel: true,
+        createdAt: '2026-11-18T08:00:00Z',
+      },
     ],
     sessions: new Map<string, SessionRecord>(),
     storeTemplates: clone(STORE_TEMPLATES),
@@ -365,6 +385,22 @@ function createInitialState(): NexaState {
         approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL',
       },
     ],
+    commissionRulesDraft: [
+      { id: 'cr-f1-5', policyVersion: 'DRAFT-F1-REF-01', scopeType: 'GLOBAL_DRAFT', ratePct: 5, effectiveFrom: '2026-12-30', status: 'DRAFT_PENDING_APPROVAL', noteVi: 'Mức tham chiếu F1 gốc 5% (KHÔNG phải chính sách thương mại đã duyệt).' },
+      { id: 'cr-f1-6', policyVersion: 'DRAFT-F1-REF-02', scopeType: 'BRAND', scopeId: 'br-roar', ratePct: 6, effectiveFrom: '2026-12-30', status: 'DRAFT_PENDING_APPROVAL', noteVi: 'Mức tham chiếu F1 gốc 6% chờ kiểm tra biên lợi nhuận & duyệt.' },
+      { id: 'cr-f1-8', policyVersion: 'DRAFT-F1-REF-03', scopeType: 'BRAND', scopeId: 'br-pure', ratePct: 8, effectiveFrom: '2026-12-30', status: 'DRAFT_PENDING_APPROVAL', noteVi: 'Mức tham chiếu F1 gốc 8% chờ duyệt bảng giá NCC.' },
+      { id: 'cr-f1-12', policyVersion: 'DRAFT-F1-REF-04', scopeType: 'PARTNER_TYPE', scopeId: 'campaign_approved', ratePct: 12, effectiveFrom: '2026-12-30', status: 'DRAFT_PENDING_APPROVAL', noteVi: 'Mức tham chiếu F1 gốc 12% chỉ áp dụng nếu có ngân sách chiến dịch được duyệt.' },
+    ],
+    commissionLedger: [],
+    membershipTiersDraft: [
+      { tier: 'MEMBER', labelVi: 'Member', thresholdVnd: 0, benefitPct: 0, status: 'DRAFT_PENDING_APPROVAL' },
+      { tier: 'SILVER', labelVi: 'Silver', thresholdVnd: 2000000, benefitPct: 2, status: 'DRAFT_PENDING_APPROVAL' },
+      { tier: 'GOLD', labelVi: 'Gold', thresholdVnd: 5000000, benefitPct: 3, status: 'DRAFT_PENDING_APPROVAL' },
+      { tier: 'PLATINUM', labelVi: 'Platinum', thresholdVnd: 15000000, benefitPct: 5, status: 'DRAFT_PENDING_APPROVAL' },
+      { tier: 'DIAMOND', labelVi: 'Diamond', thresholdVnd: 30000000, benefitPct: 8, status: 'DRAFT_PENDING_APPROVAL' },
+      { tier: 'SUPER_VIP', labelVi: 'Super VIP', thresholdVnd: 60000000, benefitPct: 12, status: 'DRAFT_PENDING_APPROVAL' },
+    ],
+    referralDisputes: [],
   };
 }
 
@@ -577,7 +613,11 @@ class NexaStore {
     return { allocated, committed, disbursed, released, available };
   }
 
-  attributeReferral(childUserId: string, referralCode: string): { ok: boolean; error?: string; depth?: number } {
+  attributeReferral(
+    childUserId: string,
+    referralCode: string,
+    options?: { channel?: AttributionChannel; sourceStoreId?: string },
+  ): { ok: boolean; error?: string; depth?: number; lockedAtAccountLevel?: boolean } {
     const code = referralCode.trim().toUpperCase();
     const child = this.state.users.find((u) => u.id === childUserId);
     if (!child) return { ok: false, error: 'Không tìm thấy người dùng.' };
@@ -602,16 +642,32 @@ class NexaStore {
       steps += 1;
     }
 
-    // Check existing attribution
+    // Never auto-overwrite existing lifetime account referrer!
     const existing = this.state.referralEdges.find((e) => e.childUserId === child.id);
     if (existing) {
-      return { ok: false, error: 'Tài khoản đã có nguồn giới thiệu; vui lòng gửi yêu cầu hỗ trợ để thay đổi theo chính sách.' };
+      return { ok: false, error: 'Tài khoản đã gắn người giới thiệu dài hạn; không tự ghi đè. Vui lòng gửi khiếu nại để xác minh.' };
     }
 
-    this.state.referralEdges.push({ childUserId: child.id, parentUserId: parent.id, createdAt: new Date().toISOString() });
+    this.state.referralEdges.push({
+      childUserId: child.id,
+      parentUserId: parent.id,
+      channel: options?.channel || 'affiliate_link',
+      sourceStoreId: options?.sourceStoreId,
+      consentAccepted: true,
+      lockedAtAccountLevel: true,
+      createdAt: new Date().toISOString(),
+    });
     child.referredByUserId = parent.id;
-    this.recordAudit(child.id, child.name, child.activeRole, 'REFERRAL_ATTRIBUTED', parent.referralCode, 'SUCCESS', 'Ghi nhận liên kết tự nguyện (giới hạn tối đa F1–F2, không thưởng đăng ký).');
-    return { ok: true, depth: Math.min(2, steps + 1) };
+    this.recordAudit(
+      child.id,
+      child.name,
+      child.activeRole,
+      'REFERRAL_ATTRIBUTED',
+      parent.referralCode,
+      'SUCCESS',
+      `Gắn liên kết Lifetime F1 trực tiếp (channel=${options?.channel || 'affiliate_link'}, F2/multi-level=DISABLED).`,
+    );
+    return { ok: true, depth: 1, lockedAtAccountLevel: true };
   }
 
   simulateTokenAction(
@@ -1891,6 +1947,212 @@ class NexaStore {
         'Trợ lý vận hành cục bộ miễn phí (không gọi AI trả phí, không tự tạo đơn PO, không tự đổi giá và không bịa doanh thu).',
       reply: `Tóm tắt nhanh cho "${shop.name}" dựa trên dữ liệu hiện tại của gian hàng (câu hỏi: "${rawQuery.trim() || 'tổng quan vận hành'}").`,
       insights,
+    };
+  }
+
+  // ==========================================================================
+  // V3.6 Lifetime Affiliate (Direct F1 Only), Commission Ledger & Budget Engine
+  // ==========================================================================
+  calculateRewardBudget(input: RewardBudgetCalcInput): RewardBudgetCalcResult {
+    const netEligibleSalesVnd = Math.max(0, Math.round(input.netEligibleSalesVnd));
+    const cogsVnd = Math.max(0, Math.round(input.cogsVnd));
+    const operatingCostVnd = Math.max(0, Math.round(input.operatingCostVnd));
+    const storeBenefitVnd = Math.max(0, Math.round(input.storeBenefitVnd));
+    const promotionVnd = Math.max(0, Math.round(input.promotionVnd));
+    const subsidy = Math.max(0, Math.round(input.approvedSubsidyBudgetVnd ?? 0));
+
+    const membershipRewardVnd = Math.round((netEligibleSalesVnd * Math.max(0, input.membershipRatePct)) / 100);
+    const directAffiliateVnd = Math.round((netEligibleSalesVnd * Math.max(0, input.directAffiliateRatePct)) / 100);
+    const totalProgramCostVnd = storeBenefitVnd + membershipRewardVnd + directAffiliateVnd + promotionVnd;
+    const remainingContributionMarginVnd =
+      netEligibleSalesVnd - cogsVnd - operatingCostVnd - totalProgramCostVnd;
+
+    const conflicts: string[] = [];
+    if (promotionVnd > 0 && directAffiliateVnd > 0) {
+      conflicts.push('Phát hiện kết hợp Promotion + Affiliate trực tiếp — cần xác nhận điều kiện cộng dồn trước khi duyệt.');
+    }
+    if (input.membershipRatePct > 12) {
+      conflicts.push('Tỷ lệ Membership vượt trần tham chiếu Reward Final (12%).');
+    }
+    if (input.directAffiliateRatePct > 12) {
+      conflicts.push('Tỷ lệ Affiliate trực tiếp F1 vượt mức tham chiếu tối đa (12%).');
+    }
+    const negativeBudgetBlocked = remainingContributionMarginVnd + subsidy < 0;
+    if (negativeBudgetBlocked) {
+      conflicts.push('CHẶN: Biên đóng góp sau thưởng âm khi chưa có ngân sách trợ giá được phê duyệt.');
+    }
+
+    return {
+      mode: 'DRAFT_BUDGET_CHECK_ONLY',
+      netEligibleSalesVnd,
+      cogsVnd,
+      operatingCostVnd,
+      storeBenefitVnd,
+      membershipRewardVnd,
+      directAffiliateVnd,
+      promotionVnd,
+      totalProgramCostVnd,
+      remainingContributionMarginVnd,
+      negativeBudgetBlocked,
+      conflicts,
+      disclaimerVi:
+        'Kiểm tra ngân sách theo SKU/đơn (integer VND). Không tự kích hoạt chính sách, F2 disabled, NEXA Coin disabled, chưa chi trả thật.',
+    };
+  }
+
+  recordDirectF1CommissionDraft(input: {
+    orderId: string;
+    orderCode: string;
+    buyerUserId: string;
+    sellingStoreId?: string;
+    supplierId?: string;
+    eligibleNetSalesVnd: number;
+    ruleId?: string;
+    attributionChannel?: AttributionChannel;
+    idempotencyKey?: string;
+  }): { ok: boolean; replayed?: boolean; error?: string; entry?: CommissionLedgerEntry } {
+    // Only record if buyer has a lifetime account-level referrer (NO cookie dependency!)
+    const edge = this.state.referralEdges.find((e) => e.childUserId === input.buyerUserId);
+    if (!edge) {
+      return { ok: false, error: 'Người mua chưa có liên kết giới thiệu Lifetime F1 ở cấp tài khoản.' };
+    }
+    if (edge.parentUserId === input.buyerUserId) {
+      return { ok: false, error: 'Chặn tự giới thiệu (self-referral).' };
+    }
+    const rule =
+      this.state.commissionRulesDraft.find((r) => r.id === input.ruleId) ||
+      this.state.commissionRulesDraft[0];
+    const key = input.idempotencyKey || `comm:${input.orderId}:${edge.parentUserId}:${rule.policyVersion}`;
+    const existing = this.state.commissionLedger.find((c) => c.idempotencyKey === key);
+    if (existing) {
+      return { ok: true, replayed: true, entry: existing };
+    }
+
+    const net = Math.max(0, Math.round(input.eligibleNetSalesVnd));
+    const commVnd = Math.round((net * rule.ratePct) / 100);
+    const entry: CommissionLedgerEntry = {
+      id: `cl-${crypto.randomUUID().slice(0, 8)}`,
+      idempotencyKey: key,
+      orderId: input.orderId,
+      orderCode: input.orderCode,
+      buyerUserId: input.buyerUserId,
+      referrerUserId: edge.parentUserId,
+      sellingStoreId: input.sellingStoreId,
+      supplierId: input.supplierId,
+      fulfillmentOwner: input.sellingStoreId ? 'STORE_OR_NEXA_HUB_PENDING_SLA' : 'NEXA_HUB',
+      attributionChannel: input.attributionChannel || edge.channel,
+      tier: 'F1_DIRECT', // Strictly single-tier direct F1!
+      policyVersion: rule.policyVersion,
+      ratePct: rule.ratePct,
+      eligibleNetSalesVnd: net,
+      commissionVnd: commVnd,
+      direction: 'CREDIT',
+      status: 'PENDING', // Payout disabled; must confirm delivery/return window first
+      reasonVi: `Hoa hồng trực tiếp F1 mô phỏng (${rule.ratePct}% theo ${rule.policyVersion} — DRAFT chờ duyệt).`,
+      isDemo: true,
+      createdAt: new Date().toISOString(),
+    };
+    this.state.commissionLedger.unshift(entry);
+    this.recordAudit(
+      edge.parentUserId,
+      'CommissionEngine',
+      'system',
+      'COMMISSION_PENDING_RECORDED',
+      input.orderCode,
+      'SUCCESS',
+      `idempotency=${key}, amount=${commVnd}, policy=${rule.policyVersion}, payout=DISABLED`,
+    );
+    return { ok: true, replayed: false, entry };
+  }
+
+  reverseCommissionEntry(
+    orderId: string,
+    refundNetSalesVnd: number,
+    reason: string,
+    actor: UserProfile,
+  ): { ok: boolean; error?: string; reversal?: CommissionLedgerEntry } {
+    const orig = this.state.commissionLedger.find(
+      (c) => c.orderId === orderId && c.direction === 'CREDIT',
+    );
+    if (!orig) return { ok: false, error: 'Không tìm thấy bút toán hoa hồng gốc cho đơn hàng.' };
+
+    const ratio =
+      orig.eligibleNetSalesVnd > 0
+        ? Math.min(1, Math.max(0, refundNetSalesVnd / orig.eligibleNetSalesVnd))
+        : 1;
+    const revAmount = Math.round(orig.commissionVnd * ratio);
+    const revKey = `comm-rev:${orig.id}:${Math.round(refundNetSalesVnd)}`;
+    const existing = this.state.commissionLedger.find((c) => c.idempotencyKey === revKey);
+    if (existing) return { ok: true, reversal: existing };
+
+    const reversal: CommissionLedgerEntry = {
+      ...orig,
+      id: `cl-${crypto.randomUUID().slice(0, 8)}`,
+      idempotencyKey: revKey,
+      eligibleNetSalesVnd: Math.round(refundNetSalesVnd),
+      commissionVnd: revAmount,
+      direction: 'DEBIT_REVERSAL',
+      status: 'REVERSED',
+      reasonVi: `Điều chỉnh hoàn/hủy hàng (${Math.round(ratio * 100)}%): ${reason}`,
+      createdAt: new Date().toISOString(),
+    };
+    // Append-only: never delete/mutate confirmed original entry amounts!
+    this.state.commissionLedger.unshift(reversal);
+    this.recordAudit(actor.id, actor.name, actor.activeRole, 'COMMISSION_REVERSED', orig.orderCode, 'SUCCESS', `reversal=${revAmount}`);
+    return { ok: true, reversal };
+  }
+
+  getAffiliateDashboard(userId: string) {
+    const myReferrals = this.state.referralEdges.filter((e) => e.parentUserId === userId);
+    const myEntries = this.state.commissionLedger.filter((c) => c.referrerUserId === userId);
+    const sumBy = (fn: (c: CommissionLedgerEntry) => boolean) =>
+      myEntries
+        .filter(fn)
+        .reduce((s, c) => s + (c.direction === 'CREDIT' ? c.commissionVnd : -c.commissionVnd), 0);
+
+    const uniqueBuyers = new Set(myEntries.filter((c) => c.direction === 'CREDIT').map((c) => c.buyerUserId));
+    const ordersByBuyer = new Map<string, number>();
+    for (const c of myEntries) {
+      if (c.direction === 'CREDIT') ordersByBuyer.set(c.buyerUserId, (ordersByBuyer.get(c.buyerUserId) || 0) + 1);
+    }
+    const repeatBuyers = Array.from(ordersByBuyer.values()).filter((cnt) => cnt >= 2).length;
+    const byChannel: Record<string, number> = {};
+    for (const e of myReferrals) {
+      byChannel[e.channel] = (byChannel[e.channel] || 0) + 1;
+    }
+
+    return {
+      mode: 'DEMO_AND_DRAFT_ONLY',
+      incomeGuaranteeDisclaimerVi: 'Lifetime không đồng nghĩa cam kết thu nhập vô điều kiện. Không chi trả thật khi chưa hoàn tất thẩm định pháp lý & phê duyệt Owner.',
+      disabledGates: {
+        f2Enabled: false,
+        multiLevelEnabled: false,
+        payoutEnabled: false,
+        nexaCoinEnabled: false,
+        pointCashOutEnabled: false,
+      },
+      summary: {
+        totalDirectReferrals: myReferrals.length,
+        validRegisteredCount: myReferrals.length,
+        transactingCustomersDemo: uniqueBuyers.size,
+        repeatPurchaseRatePctDemo: uniqueBuyers.size > 0 ? Math.round((repeatBuyers / uniqueBuyers.size) * 100) : 0,
+        eligibleNetSalesDemoVnd: myEntries.reduce((s, c) => s + (c.direction === 'CREDIT' ? c.eligibleNetSalesVnd : -c.eligibleNetSalesVnd), 0),
+        pendingCommissionDemoVnd: sumBy((c) => c.status === 'PENDING' && c.direction === 'CREDIT'),
+        confirmedCommissionDemoVnd: sumBy((c) => ['CONFIRMED', 'AVAILABLE', 'SETTLED'].includes(c.status)),
+        reversalAdjustmentDemoVnd: myEntries.filter((c) => c.direction === 'DEBIT_REVERSAL').reduce((s, c) => s + c.commissionVnd, 0),
+        realPayoutVnd: 0,
+        byChannel,
+      },
+      pointPolicyReference: {
+        usageCapPctRange: '50–70% (cấu hình chờ duyệt)',
+        expiryDaysRange: '30–90 ngày (cấu hình chờ duyệt)',
+        cashOutAllowed: false,
+        transferable: false,
+      },
+      membershipTiersDraft: this.state.membershipTiersDraft,
+      commissionRulesDraft: this.state.commissionRulesDraft,
+      ledger: myEntries,
+      myReferrerEdge: this.state.referralEdges.find((e) => e.childUserId === userId) || null,
     };
   }
 }

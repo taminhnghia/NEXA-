@@ -62,7 +62,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [bannerOpen, setBannerOpen] = useState(true);
 
   const isAdminRoute = path.startsWith('/admin');
-  const isHome = path === '/';
+  const isHome = path === '/' || path.startsWith('/market') || path.startsWith('/products') || path.startsWith('/smart-basket') || path.startsWith('/assistant');
   const isAround = path.startsWith('/around-me') || path.startsWith('/services');
   const isCart = path.startsWith('/cart') || path.startsWith('/checkout');
   const isAccount =
@@ -78,7 +78,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0F1C3A]">
+    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0F1C3A]">
       {/* Slim dismissible preview banner (<= 34px) */}
       {bannerOpen && bootstrap?.mode === 'PREVIEW_DEMO' && (
         <div className="flex min-h-[32px] items-center justify-between gap-2 bg-[#0A1D4F] px-3 py-1 text-[11px] font-medium text-white sm:px-6">
@@ -96,10 +96,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Clean 3-zone top bar contract */}
       <header className="sticky top-0 z-30 border-b border-[#E4E8F0] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 px-4 sm:h-16 sm:px-6">
+        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:h-[76px] sm:gap-6 sm:px-6">
           {/* Zone 1: Brand wordmark only */}
           <Link to="/" className="shrink-0" ariaLabel="NEXA Trang chủ">
-            <NexaLogo variant="primary" size="sm" />
+            <NexaLogo variant="corporate" size="sm" showSlogan />
           </Link>
 
           {/* Zone 2: 4–5 clean single-line nav links (desktop) */}
@@ -176,7 +176,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+      <main className="min-w-0 flex-1 pb-[calc(80px+env(safe-area-inset-bottom,0px))] md:pb-0">{children}</main>
 
       {/* Offline indicator */}
       {!isOnline && (
@@ -190,9 +190,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
 
       {/* Footer (desktop & scrolled mobile) */}
-      <footer className="border-t border-[#E4E8F0] bg-[#F7F8FA] pb-20 md:pb-0">
+      <footer className="border-t border-[#E4E8F0] bg-white pb-20 md:pb-0">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
             <div className="md:col-span-2">
               <NexaLogo variant="corporate" showSlogan size="md" />
               <p className="mt-4 max-w-md text-xs leading-relaxed text-[#55627A]">{t.footer.note}</p>
@@ -222,7 +222,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
             </div>
 
-            <div>
+            <div className="hidden md:block">
               <h4 className="text-sm font-bold text-[#0A1D4F]">Hệ sinh thái</h4>
               <ul className="mt-3 space-y-2 text-sm text-[#55627A]">
                 <li><Link to="/market" className="hover:text-[#0A1D4F]">Cửa hàng thiết yếu</Link></li>
@@ -233,7 +233,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </ul>
             </div>
 
-            <div>
+            <div className="hidden md:block">
               <h4 className="text-sm font-bold text-[#0A1D4F]">{t.footer.policies}</h4>
               <ul className="mt-3 space-y-2 text-sm text-[#55627A]">
                 <li><Link to="/rewards" className="hover:text-[#0A1D4F]">Quyền lợi & Sổ cái</Link></li>
@@ -244,6 +244,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </ul>
             </div>
           </div>
+          <div className="mt-4 flex flex-wrap gap-4 text-xs font-semibold text-[#174A91] md:hidden"><Link to="/community">{t.nav.community}</Link><Link to="/academy">{t.footer.academy}</Link><Link to="/rewards">{locale === 'en' ? 'Rewards' : 'Quyền lợi'}</Link><Link to="/help">{t.footer.help}</Link></div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E8F0] pt-6 text-xs text-[#55627A]">
             <span>© 2026 NEXA LIFE — THINK FORWARD</span>
             <span>PREVIEW_DEMO · Indexing OFF · Không thu tiền thật</span>
@@ -254,34 +255,34 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Mobile 4-Tab Bottom Navigation (min 44px touch targets + safe area) */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E8F0] bg-white/95 backdrop-blur-md pb-safe md:hidden"
+        className="nexa-tabbar fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E8F0] bg-white/95 backdrop-blur-md pb-safe md:hidden"
       >
-        <div className="grid h-14 grid-cols-4 items-center">
+        <div className="grid h-[66px] grid-cols-4 items-center">
           <Link
             to="/"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              isHome ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+              isHome ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
-            <Home className="h-5 w-5" strokeWidth={isHome ? 2.4 : 1.8} />
+            <span className="nexa-tab-icon"><Home className="h-5 w-5" strokeWidth={isHome ? 2.4 : 1.8} /></span>
             <span>{t.nav.home}</span>
           </Link>
           <Link
             to="/around-me"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              isAround ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+              isAround ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
-            <MapPin className="h-5 w-5" strokeWidth={isAround ? 2.4 : 1.8} />
+            <span className="nexa-tab-icon"><MapPin className="h-5 w-5" strokeWidth={isAround ? 2.4 : 1.8} /></span>
             <span>{t.nav.aroundMe}</span>
           </Link>
           <Link
             to="/cart"
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              isCart ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+              isCart ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
-            <span className="relative">
+            <span className="relative nexa-tab-icon">
               <ShoppingBag className="h-5 w-5" strokeWidth={isCart ? 2.4 : 1.8} />
               {cartCount > 0 && (
                 <span className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ED2532] px-1 text-[10px] font-bold text-white tabular-nums">
@@ -294,10 +295,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <Link
             to="/account"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              isAccount ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+              isAccount ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
-            <User className="h-5 w-5" strokeWidth={isAccount ? 2.4 : 1.8} />
+            <span className="nexa-tab-icon"><User className="h-5 w-5" strokeWidth={isAccount ? 2.4 : 1.8} /></span>
             <span>{t.nav.account}</span>
           </Link>
         </div>

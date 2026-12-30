@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Search, X } from 'lucide-react';
+import { ArrowRight, Mic, MicOff, Search, X } from 'lucide-react';
 import { useNexa } from '../lib/context.tsx';
 import { getDict } from '../shared/i18n.ts';
 
@@ -140,7 +140,7 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder || t.home.searchPlaceholder}
           aria-label={t.home.searchPlaceholder}
-          className="min-h-[44px] w-full bg-transparent text-[15px] text-[#0A1D4F] placeholder:text-[#76849C] focus:outline-none"
+          className="min-h-[44px] min-w-0 w-full bg-transparent text-[15px] text-[#0A1D4F] placeholder:text-[#76849C] focus:outline-none"
         />
         {value && (
           <button
@@ -163,16 +163,17 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
           className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition ${
             listening
               ? 'bg-[#ED2532] text-white'
-              : 'bg-[#F0F3F8] text-[#0A1D4F] hover:bg-[#E4E8F0]'
+              : 'bg-[#0A1D4F] text-white hover:bg-[#174A91]'
           }`}
         >
           {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
         </button>
         <button
           type="submit"
-          className="hidden min-h-[44px] shrink-0 items-center rounded-xl bg-[#0A1D4F] px-5 text-sm font-semibold text-white transition hover:bg-[#174A91] sm:inline-flex whitespace-nowrap"
+          aria-label={locale === 'en' ? 'Search' : 'Tìm kiếm'}
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-[#E8EFFC] px-2 text-sm font-semibold text-[#0A1D4F] transition hover:bg-[#D4DBE7] sm:px-4 whitespace-nowrap"
         >
-          {locale === 'en' ? 'Search' : 'Tìm'}
+          <span className="hidden sm:inline">{locale === 'en' ? 'Search' : 'Tìm'}</span><ArrowRight className="h-5 w-5 sm:hidden" />
         </button>
       </form>
       {voiceNote && (

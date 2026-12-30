@@ -14,10 +14,11 @@
 | Deep Navy | `#0A1D4F` | Văn bản nhấn, footer, nền tương phản cao |
 | Canvas White | `#FFFFFF` | Nền chính, sạch sẽ, dễ quét thông tin |
 
-## 3. Logo (`src/components/NexaLogo.tsx` & `/public/icon.svg`)
-- Hỗ trợ 4 biến thể: `primary`, `corporate`, `digital`, `monochrome`.
-- **Quy tắc cứng:** Không sử dụng gradient màu trên biểu trưng chữ X.
-- **Lưu ý bàn giao:** Biểu trưng SVG hiện tại là **bản vector giữ chỗ (placeholder)**, cần thay bằng file vector gốc do TIM cung cấp trước khi phát hành chính thức.
+## 3. Logo (master TIM đã chọn)
+- Tệp gốc dùng cho giao diện: `/public/brand/nexa-lockup.webp` (logo ngang) và `/public/brand/nexa-x.webp` (icon X); bản PNG cùng artwork cho PWA.
+- Lockup: biểu tượng X đỏ/xanh lá riêng, toàn bộ chữ NEXA xanh navy và slogan vàng THINK FORWARD không có dấu chấm. Slogan cân bằng độ rộng wordmark; không tự gõ hoặc vẽ lại.
+- Không kéo giãn, thay tỷ lệ hoặc tô lại từng ký tự. CSS chỉ căn khung hiển thị hình master. Đây là master raster TIM đã chọn; vector gốc/tỷ lệ vàng chứng nhận chưa có.
+- Hình ảnh hàng hóa là ảnh minh họa danh mục, không được coi là ảnh bao bì từng SKU.
 
 ## 4. Kiểu chữ & Hiển thị Số
 - **Chữ giao diện:** `Plus Jakarta Sans` (ưu tiên hiển thị tốt tiếng Việt).

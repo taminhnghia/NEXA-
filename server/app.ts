@@ -1,0 +1,1206 @@
+import 'dotenv/config';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import crypto from 'node:crypto';
+import { z } from 'zod';
+import { hashPassword, haversineKm, store, verifyPassword } from './store.ts';
+import type { OrderStatus, UserProfile, UserRole } from '../src/shared/types.ts';
+
+const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
+const isPublicDemoPersona = (user: UserProfile) => user.isDemo && !user.isOwnerBootstrap && PUBLIC_DEMO_IDS.has(user.id) && user.roles.every(role => role === 'customer' || role === 'creator');
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+
+// Security headers for pilot / preview (noindex enforced)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!store.state.flags.indexingEnabled) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+  next();
+});
+
+function getBearerUser(req: Request): UserProfile | undefined {
+  const auth = req.headers.authorization;
+  if (!auth || !auth.startsWith('Bearer ')) return undefined;
+  const token = auth.slice(7).trim();
+  return store.getUserByToken(token);
+}
+
+function requireAuth(req: Request, res: Response): UserProfile | null {
+  const user = getBearerUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'AUTH_REQUIRED', message: 'Vui lòng đăng nhập để thực hiện thao tác này.' });
+    return null;
+  }
+  return user;
+}
+
+function requireRole(req: Request, res: Response, roles: UserRole[]): UserProfile | null {
+  const user = requireAuth(req, res);
+  if (!user) return null;
+  if (!store.hasRole(user, roles)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'ACCESS_DENIED', req.path, 'DENIED', `Thiếu quyền: ${roles.join(', ')}`);
+    res.status(403).json({ error: 'FORBIDDEN', message: 'Bạn không có quyền truy cập chức năng này.' });
+    return null;
+  }
+  return user;
+}
+
+// ============================================================================
+// Health / Readiness / Version
+// ============================================================================
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'OK',
+    mode: store.state.appMode,
+    demoEnabled: store.state.appMode === 'PREVIEW_DEMO',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/version', (_req, res) => {
+  res.json({
+    app: 'NEXA-LIFE',
+    version: '1.0.0-preview',
+    mode: store.state.appMode,
+    buildDate: '2026-12-30',
+  });
+});
+
+app.get('/api/readiness', (req, res) => {
+  const report = store.getReadiness();
+  if (req.query.strict === 'true' && !report.readyForProduction) {
+    return res.status(503).json(report);
+  }
+  return res.json(report);
+});
+
+// ============================================================================
+// Public Bootstrap (Zero PII, Zero secrets)
+// ============================================================================
+app.get('/api/bootstrap', (_req, res) => {
+  const approvedShops = store.state.shops.filter((s) => s.status === 'APPROVED_DEMO');
+  res.json({
+    mode: store.state.appMode,
+    flags: store.state.flags,
+    categories: store.state.categories,
+    brands: store.state.brands,
+    products: store.state.products,
+    combos: store.state.combos,
+    vouchers: store.state.vouchers,
+    shops: approvedShops,
+    serviceCategories: store.state.serviceCategories,
+    serviceProviders: store.state.serviceProviders.filter((p) => p.verificationStatus !== 'SUSPENDED'),
+    academy: store.state.academy,
+    communityEvents: store.state.communityEvents,
+    faqs: store.state.faqs,
+    demoPersonas:
+      store.state.appMode === 'PREVIEW_DEMO'
+        ? store.state.users
+            .filter(isPublicDemoPersona)
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              roles: u.roles,
+              activeRole: u.activeRole,
+              isOwnerBootstrap: Boolean(u.isOwnerBootstrap),
+            }))
+        : [],
+  });
+});
+
+// ============================================================================
+// Auth (Demo persona switcher ONLY in PREVIEW_DEMO + scrypt registration)
+// ============================================================================
+app.get('/api/auth/me', (req, res) => {
+  const user = getBearerUser(req);
+  if (!user) return res.json({ user: null });
+  return res.json({ user });
+});
+
+app.post('/api/auth/demo-login', (req, res) => {
+  if (store.state.appMode !== 'PREVIEW_DEMO') {
+    return res.status(403).json({ error: 'DEMO_DISABLED', message: 'Chế độ persona demo đã tắt ngoài môi trường preview.' });
+  }
+  const parsed = z.object({ userId: z.string().min(1) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const user = store.state.users.find((u) => u.id === parsed.data.userId && isPublicDemoPersona(u));
+  if (!user) return res.status(404).json({ error: 'PERSONA_NOT_FOUND' });
+  const token = store.createSession(user.id);
+  store.recordAudit(user.id, user.name, user.activeRole, 'DEMO_LOGIN', 'auth', 'SUCCESS', 'Đăng nhập persona mô phỏng PREVIEW_DEMO');
+  return res.json({ token, user });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  if (process.env.VERCEL === '1') {
+    return res.status(503).json({ error: 'DURABLE_AUTH_REQUIRED', message: 'Chưa mở đăng ký tài khoản thật trên bản xem trước. Vui lòng dùng tài khoản mẫu.' });
+  }
+  const schema = z.object({
+    name: z.string().trim().min(2).max(80),
+    email: z.string().trim().email(),
+    password: z.string().min(6).max(100),
+    city: z.string().trim().max(50).optional(),
+    district: z.string().trim().max(50).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'INVALID_INPUT', message: 'Thông tin đăng ký chưa hợp lệ (mật khẩu tối thiểu 6 ký tự).' });
+  }
+  const emailLower = parsed.data.email.toLowerCase();
+  // Prevent claiming Owner email via client registration
+  if (emailLower === store.getOwnerEmail()) {
+    return res.status(403).json({
+      error: 'OWNER_PROTECTED',
+      message: 'Tài khoản Owner chỉ được xác minh qua Supabase Auth phía máy chủ.',
+    });
+  }
+  if (store.state.users.some((u) => u.email.toLowerCase() === emailLower)) {
+    return res.status(409).json({ error: 'EMAIL_EXISTS', message: 'Email đã được sử dụng.' });
+  }
+  const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  const newUser: UserProfile = {
+    id,
+    name: parsed.data.name,
+    email: emailLower,
+    phone: '',
+    roles: ['customer'], // Always least-privilege
+    activeRole: 'customer',
+    isDemo: store.state.appMode === 'PREVIEW_DEMO',
+    isVerified: false,
+    city: parsed.data.city || 'TP.HCM',
+    district: parsed.data.district || 'Bình Thạnh',
+    referralCode: `NX-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    consents: {
+      marketing: false,
+      referralAttribution: false,
+      analytics: false,
+      locationSharing: false,
+      reorderReminders: false,
+      updatedAt: new Date().toISOString(),
+    },
+    createdAt: new Date().toISOString(),
+  };
+  store.state.users.push(newUser);
+  store.state.passwordHashes[id] = hashPassword(parsed.data.password);
+  const token = store.createSession(id);
+  store.recordAudit(id, newUser.name, 'customer', 'REGISTER', 'auth', 'SUCCESS', 'Đăng ký tài khoản mới (quyền customer tối thiểu)');
+  return res.status(201).json({ token, user: newUser });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  if (process.env.VERCEL === '1') return res.status(503).json({ error: 'DURABLE_AUTH_REQUIRED', message: 'Đăng nhập thật chưa được kích hoạt.' });
+  const schema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const emailLower = parsed.data.email.toLowerCase();
+  const user = store.state.users.find((u) => u.email.toLowerCase() === emailLower);
+  if (!user) return res.status(401).json({ error: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng.' });
+  const storedHash = store.state.passwordHashes[user.id];
+  if (!storedHash || !verifyPassword(parsed.data.password, storedHash)) {
+    return res.status(401).json({ error: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng. Trong bản DEMO, hãy dùng nút chọn Persona.' });
+  }
+  const token = store.createSession(user.id);
+  return res.json({ token, user });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith('Bearer ')) {
+    store.deleteSession(auth.slice(7).trim());
+  }
+  return res.json({ ok: true });
+});
+
+app.post('/api/auth/switch-role', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z.object({ role: z.string() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const target = parsed.data.role as UserRole;
+  if (!user.roles.includes(target)) {
+    return res.status(403).json({ error: 'ROLE_NOT_GRANTED', message: 'Bạn chưa được cấp vai trò này.' });
+  }
+  user.activeRole = target;
+  return res.json({ user });
+});
+
+app.patch('/api/account/consents', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    marketing: z.boolean().optional(),
+    referralAttribution: z.boolean().optional(),
+    analytics: z.boolean().optional(),
+    locationSharing: z.boolean().optional(),
+    reorderReminders: z.boolean().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  user.consents = { ...user.consents, ...parsed.data, updatedAt: new Date().toISOString() };
+  store.recordAudit(user.id, user.name, user.activeRole, 'CONSENT_UPDATED', 'account', 'SUCCESS', JSON.stringify(parsed.data));
+  return res.json({ user });
+});
+
+// ============================================================================
+// Cart Quote & Orders (Server-Authoritative Pricing & Payment Simulator)
+// ============================================================================
+app.post('/api/cart/quote', (req, res) => {
+  const schema = z.object({
+    items: z.array(z.object({ skuId: z.string(), quantity: z.number().int().min(1).max(99) })),
+    voucherCode: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_CART' });
+  return res.json(store.quoteCart(parsed.data.items, parsed.data.voucherCode));
+});
+
+app.post('/api/orders', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    items: z.array(z.object({ skuId: z.string(), quantity: z.number().int().min(1).max(99) })).min(1),
+    voucherCode: z.string().optional(),
+    shopSlug: z.string().optional(),
+    shippingAddress: z.object({
+      recipient: z.string().trim().min(2).max(80),
+      phone: z.string().trim().min(8).max(20),
+      street: z.string().trim().min(3).max(150),
+      ward: z.string().trim().min(1).max(80),
+      district: z.string().trim().min(1).max(80),
+      city: z.string().trim().min(1).max(80),
+    }),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_ORDER', message: 'Vui lòng điền đầy đủ thông tin nhận hàng.' });
+
+  const quote = store.quoteCart(parsed.data.items, parsed.data.voucherCode);
+  if (quote.lines.length === 0) return res.status(400).json({ error: 'EMPTY_ORDER' });
+  if (quote.lines.some((l) => !l.inStock)) {
+    return res.status(409).json({ error: 'OUT_OF_STOCK', message: 'Một số sản phẩm không đủ tồn kho.', warnings: quote.warnings });
+  }
+
+  // Reserve stock atomically
+  for (const l of quote.lines) {
+    const found = store.findSku(l.skuId);
+    if (found) found.sku.reservedQty += l.quantity;
+  }
+
+  const orderId = `ord-${crypto.randomUUID().slice(0, 8)}`;
+  const orderCode = `NX2612-${Math.floor(1000 + Math.random() * 8999)}`;
+  const now = new Date().toISOString();
+  const order = {
+    id: orderId,
+    orderCode,
+    customerId: user.id,
+    customerName: user.name,
+    shopSlug: parsed.data.shopSlug,
+    items: quote.lines.map((l) => {
+      const found = store.findSku(l.skuId);
+      return {
+        skuId: l.skuId,
+        productId: l.productId,
+        productName: l.productNameVi,
+        skuLabel: l.skuLabel,
+        quantity: l.quantity,
+        unitPriceVnd: l.unitPriceVnd,
+        costVnd: found ? found.sku.costVnd * l.quantity : 0,
+        lineTotalVnd: l.lineTotalVnd,
+      };
+    }),
+    subtotalVnd: quote.subtotalVnd,
+    voucherCode: quote.voucherCode,
+    voucherDiscountVnd: quote.voucherDiscountVnd,
+    shippingFeeVnd: quote.shippingFeeVnd,
+    totalVnd: quote.totalVnd,
+    status: 'PENDING_PAYMENT' as OrderStatus,
+    paymentStatus: 'UNPAID' as const,
+    paymentIdempotencyKeys: [],
+    shippingAddress: parsed.data.shippingAddress,
+    carrierAdapter: 'manual_demo' as const,
+    createdAt: now,
+    updatedAt: now,
+    events: [{ at: now, status: 'PENDING_PAYMENT' as OrderStatus, note: 'Tạo đơn DEMO (đã giữ tồn kho)', actor: user.id }],
+    isDemo: true as const,
+  };
+  store.state.orders.unshift(order);
+  for (const l of quote.lines) {
+    store.state.movements.unshift({
+      id: `mv-${crypto.randomUUID().slice(0, 8)}`,
+      skuId: l.skuId,
+      skuCode: store.findSku(l.skuId)?.sku.skuCode || l.skuId,
+      hubCode: 'HUB-HCM-01',
+      type: 'RESERVE',
+      qtyDelta: -l.quantity,
+      ref: orderCode,
+      actor: user.id,
+      createdAt: now,
+    });
+  }
+  store.recordAudit(user.id, user.name, user.activeRole, 'ORDER_CREATED', orderCode, 'SUCCESS', `Tổng tiền ${order.totalVnd} ₫`);
+  return res.status(201).json({ order });
+});
+
+app.get('/api/orders', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  if (store.hasRole(user, ['superadmin', 'admin', 'warehouse', 'finance', 'support'])) {
+    return res.json({ orders: store.state.orders });
+  }
+  if (store.hasRole(user, ['nexa_shop'])) {
+    const myShopSlugs = store.state.shops.filter((s) => s.ownerUserId === user.id).map((s) => s.slug);
+    return res.json({
+      orders: store.state.orders.filter(
+        (o) => o.customerId === user.id || (o.shopSlug && myShopSlugs.includes(o.shopSlug)),
+      ),
+    });
+  }
+  return res.json({ orders: store.state.orders.filter((o) => o.customerId === user.id) });
+});
+
+app.get('/api/orders/:id', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const order = store.state.orders.find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'ORDER_NOT_FOUND' });
+  const canView =
+    order.customerId === user.id ||
+    store.hasRole(user, ['superadmin', 'admin', 'warehouse', 'finance', 'support']) ||
+    (order.shopSlug && store.state.shops.some((s) => s.slug === order.shopSlug && s.ownerUserId === user.id));
+  if (!canView) return res.status(403).json({ error: 'FORBIDDEN' });
+  return res.json({ order });
+});
+
+app.post('/api/orders/:id/pay', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const order = store.state.orders.find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'ORDER_NOT_FOUND' });
+  if (order.customerId !== user.id && !store.hasRole(user, ['superadmin', 'admin'])) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const schema = z.object({
+    outcome: z.enum(['success', 'fail']),
+    idempotencyKey: z.string().min(4).max(120),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+
+  if (order.paymentIdempotencyKeys.includes(parsed.data.idempotencyKey)) {
+    return res.json({ order, replayed: true, message: 'Bỏ qua giao dịch trùng (idempotency replay guard).' });
+  }
+  if (order.paymentStatus === 'PAID_SIMULATED') {
+    return res.status(409).json({ error: 'ALREADY_PAID', message: 'Đơn hàng đã thanh toán mô phỏng.' });
+  }
+  order.paymentIdempotencyKeys.push(parsed.data.idempotencyKey);
+  const now = new Date().toISOString();
+  if (parsed.data.outcome === 'fail') {
+    order.paymentStatus = 'FAILED_SIMULATED';
+    order.updatedAt = now;
+    order.events.push({ at: now, status: order.status, note: 'Thanh toán mô phỏng THẤT BẠI (chưa trừ tiền thật)', actor: 'payment_simulator' });
+    return res.json({ order, replayed: false });
+  }
+
+  order.paymentStatus = 'PAID_SIMULATED';
+  order.status = 'PAID_SIMULATED';
+  order.updatedAt = now;
+  order.events.push({ at: now, status: 'PAID_SIMULATED', note: 'Thanh toán mô phỏng THÀNH CÔNG (sandbox)', actor: 'payment_simulator' });
+
+  // Append simulated PENDING reward entry (idempotent, labeled DRAFT-SIM-0.1)
+  const rwKey = `rw:${order.id}:consumer`;
+  if (!store.state.rewardLedger.some((e) => e.idempotencyKey === rwKey)) {
+    const pts = Math.max(1, Math.floor(order.subtotalVnd / 1000));
+    store.state.rewardLedger.unshift({
+      id: `rl-${crypto.randomUUID().slice(0, 8)}`,
+      eventId: `evt-${order.id}`,
+      idempotencyKey: rwKey,
+      userId: order.customerId,
+      unit: 'POINT',
+      direction: 'CREDIT',
+      amount: pts,
+      status: 'PENDING',
+      sourceType: 'PURCHASE_SIM',
+      sourceRef: order.orderCode,
+      policyVersion: 'DRAFT-SIM-0.1',
+      reasonVi: 'Điểm mô phỏng chờ hoàn tất giao nhận (chưa có giá trị tiền mặt).',
+      reasonEn: 'Simulated pending points awaiting completed delivery.',
+      createdAt: now,
+    });
+  }
+  store.recordAudit(user.id, user.name, user.activeRole, 'ORDER_PAID_SIM', order.orderCode, 'SUCCESS', 'Thanh toán mô phỏng idempotent');
+  return res.json({ order, replayed: false });
+});
+
+app.post('/api/orders/:id/cancel', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const order = store.state.orders.find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'ORDER_NOT_FOUND' });
+  if (order.customerId !== user.id && !store.hasRole(user, ['superadmin', 'admin', 'support'])) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+    return res.status(409).json({ error: 'INVALID_TRANSITION' });
+  }
+  const now = new Date().toISOString();
+  // Release reserved stock
+  for (const item of order.items) {
+    const found = store.findSku(item.skuId);
+    if (found) found.sku.reservedQty = Math.max(0, found.sku.reservedQty - item.quantity);
+    store.state.movements.unshift({
+      id: `mv-${crypto.randomUUID().slice(0, 8)}`,
+      skuId: item.skuId,
+      skuCode: found?.sku.skuCode || item.skuId,
+      hubCode: 'HUB-HCM-01',
+      type: 'RELEASE',
+      qtyDelta: item.quantity,
+      ref: order.orderCode,
+      actor: user.id,
+      createdAt: now,
+    });
+  }
+  // Idempotent reversal of pending reward
+  const origRw = store.state.rewardLedger.find((e) => e.idempotencyKey === `rw:${order.id}:consumer`);
+  const revKey = `rw:${order.id}:reversal`;
+  if (origRw && !store.state.rewardLedger.some((e) => e.idempotencyKey === revKey)) {
+    store.state.rewardLedger.unshift({
+      id: `rl-${crypto.randomUUID().slice(0, 8)}`,
+      eventId: `evt-rev-${order.id}`,
+      idempotencyKey: revKey,
+      userId: order.customerId,
+      unit: 'POINT',
+      direction: 'DEBIT',
+      amount: origRw.amount,
+      status: 'REVERSED',
+      sourceType: 'REVERSAL',
+      sourceRef: order.orderCode,
+      policyVersion: origRw.policyVersion,
+      reasonVi: 'Thu hồi điểm mô phỏng do hủy đơn hàng.',
+      reasonEn: 'Reversed simulated points due to order cancellation.',
+      createdAt: now,
+    });
+  }
+  order.status = order.paymentStatus === 'PAID_SIMULATED' ? 'REFUNDED' : 'CANCELLED';
+  if (order.paymentStatus === 'PAID_SIMULATED') order.paymentStatus = 'REFUNDED_SIMULATED';
+  order.updatedAt = now;
+  order.events.push({ at: now, status: order.status, note: 'Hủy đơn & giải phóng tồn kho + đảo điểm mô phỏng', actor: user.id });
+  return res.json({ order });
+});
+
+app.post('/api/orders/:id/status', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'warehouse']);
+  if (!user) return;
+  const order = store.state.orders.find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'ORDER_NOT_FOUND' });
+  const parsed = z.object({ status: z.enum(['PREPARING', 'SHIPPED', 'DELIVERED', 'COMPLETED']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_STATUS' });
+  const now = new Date().toISOString();
+  order.status = parsed.data.status;
+  order.updatedAt = now;
+  if (parsed.data.status === 'SHIPPED' && !order.trackingCode) {
+    order.trackingCode = `3PL-DEMO-${order.orderCode.slice(-4)}`;
+    for (const item of order.items) {
+      const found = store.findSku(item.skuId);
+      if (found) {
+        found.sku.reservedQty = Math.max(0, found.sku.reservedQty - item.quantity);
+        found.sku.stockQty = Math.max(0, found.sku.stockQty - item.quantity);
+      }
+    }
+  }
+  if (parsed.data.status === 'COMPLETED') {
+    const rw = store.state.rewardLedger.find((e) => e.idempotencyKey === `rw:${order.id}:consumer` && e.status === 'PENDING');
+    if (rw) rw.status = 'AVAILABLE';
+  }
+  order.events.push({ at: now, status: parsed.data.status, note: `Cập nhật trạng thái bởi ${user.name}`, actor: user.id });
+  return res.json({ order });
+});
+
+// ============================================================================
+// Rewards & Referrals
+// ============================================================================
+app.get('/api/rewards/ledger', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  return res.json({
+    ...store.getRewardSummary(user.id),
+    policies: store.state.rewardPolicies,
+    flags: {
+      f1RewardEnabled: store.state.flags.f1RewardEnabled,
+      f2RewardEnabled: store.state.flags.f2RewardEnabled,
+      coinConversionEnabled: store.state.flags.coinConversionEnabled,
+      cashWithdrawalEnabled: store.state.flags.cashWithdrawalEnabled,
+      tokenEnabled: store.state.flags.tokenEnabled,
+    },
+  });
+});
+
+app.post('/api/rewards/simulate', (req, res) => {
+  const schema = z.object({
+    orderVnd: z.number().int().min(0).max(500000000),
+    consumerRatePct: z.number().min(0).max(15),
+    f1RatePct: z.number().min(0).max(10),
+    f2RatePct: z.number().min(0).max(5),
+    cogsPct: z.number().min(40).max(95),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const { orderVnd, consumerRatePct, f1RatePct, f2RatePct, cogsPct } = parsed.data;
+  const cogs = Math.round((orderVnd * cogsPct) / 100);
+  const feeAndLogistics = Math.round(orderVnd * 0.08);
+  const reserve = Math.round(orderVnd * 0.03);
+  const consumerSim = Math.round((orderVnd * consumerRatePct) / 100);
+  const f1Sim = Math.round((orderVnd * f1RatePct) / 100);
+  const f2Sim = Math.round((orderVnd * f2RatePct) / 100);
+  const totalRewardObligation = consumerSim + f1Sim + f2Sim;
+  const contributionMargin = orderVnd - cogs - feeAndLogistics - reserve - totalRewardObligation;
+  return res.json({
+    label: 'MINH HỌA SANDBOX — CHƯA ÁP DỤNG (KHÔNG GHI SỐ DƯ THẬT)',
+    orderVnd,
+    cogs,
+    feeAndLogistics,
+    reserve,
+    consumerSim,
+    f1Sim,
+    f2Sim,
+    totalRewardObligation,
+    contributionMargin,
+    budgetWarning: contributionMargin < 0 ? 'Cảnh báo: vượt biên đóng góp (contribution margin âm)!' : null,
+  });
+});
+
+app.post('/api/referrals/attribute', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z.object({ referralCode: z.string().trim().min(3).max(40) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const result = store.attributeReferral(user.id, parsed.data.referralCode);
+  if (!result.ok) return res.status(400).json({ error: 'ATTRIBUTION_REJECTED', message: result.error });
+  return res.json(result);
+});
+
+// ============================================================================
+// Phase 2: Around Me & Local Services
+// ============================================================================
+app.get('/api/services', (req, res) => {
+  const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+  const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+  const lat = req.query.lat ? Number(req.query.lat) : undefined;
+  const lng = req.query.lng ? Number(req.query.lng) : undefined;
+  const radiusKm = req.query.radiusKm ? Number(req.query.radiusKm) : 20;
+
+  let list = store.state.serviceProviders.filter((p) => p.verificationStatus !== 'SUSPENDED');
+  if (category && category !== 'all') list = list.filter((p) => p.categorySlug === category);
+  if (district && district !== 'all') list = list.filter((p) => p.district === district);
+
+  const enriched = list.map((p) => {
+    const distanceKm =
+      lat !== undefined && lng !== undefined && Number.isFinite(lat) && Number.isFinite(lng)
+        ? haversineKm(lat, lng, p.lat, p.lng)
+        : null;
+    return { ...p, distanceKm };
+  });
+
+  const filtered =
+    lat !== undefined && lng !== undefined
+      ? enriched.filter((p) => p.distanceKm === null || p.distanceKm <= radiusKm).sort((a, b) => (a.distanceKm ?? 99) - (b.distanceKm ?? 99))
+      : enriched;
+
+  return res.json({ categories: store.state.serviceCategories, providers: filtered, note: 'Khoảng cách đường chim bay từ tọa độ DEMO tổng hợp.' });
+});
+
+app.get('/api/bookings', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  if (store.hasRole(user, ['superadmin', 'admin', 'support'])) {
+    return res.json({ bookings: store.state.bookings });
+  }
+  return res.json({ bookings: store.state.bookings.filter((b) => b.customerId === user.id) });
+});
+
+app.post('/api/bookings', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    providerId: z.string(),
+    offeringId: z.string(),
+    requestedSlot: z.string().min(2).max(100),
+    areaLabel: z.string().min(2).max(120),
+    note: z.string().max(400).optional(),
+    consentShared: z.boolean(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_BOOKING' });
+  if (!parsed.data.consentShared) {
+    return res.status(400).json({ error: 'CONSENT_REQUIRED', message: 'Cần xác nhận chia sẻ khu vực/thông tin yêu cầu cho đối tác DEMO.' });
+  }
+  const provider = store.state.serviceProviders.find((p) => p.id === parsed.data.providerId);
+  const offering = provider?.offerings.find((o) => o.id === parsed.data.offeringId);
+  if (!provider || !offering) return res.status(404).json({ error: 'SERVICE_NOT_FOUND' });
+
+  const now = new Date().toISOString();
+  const booking = {
+    id: `bk-${crypto.randomUUID().slice(0, 8)}`,
+    bookingCode: `SV2612-${Math.floor(10 + Math.random() * 89)}`,
+    customerId: user.id,
+    customerName: user.name,
+    providerId: provider.id,
+    providerName: provider.name,
+    offeringId: offering.id,
+    offeringTitle: offering.titleVi,
+    txnType: offering.txnType,
+    status: offering.pricingMode === 'FIXED' ? ('REQUESTED' as const) : ('REQUESTED' as const),
+    requestedSlot: parsed.data.requestedSlot,
+    areaLabel: parsed.data.areaLabel,
+    note: parsed.data.note || '',
+    consentShared: true,
+    quoteVersions:
+      offering.priceVnd !== undefined
+        ? [{ version: 1, amountVnd: offering.priceVnd, note: 'Giá tham khảo DEMO', createdAt: now }]
+        : [],
+    createdAt: now,
+    updatedAt: now,
+    isDemo: true as const,
+  };
+  store.state.bookings.unshift(booking);
+  store.recordAudit(user.id, user.name, user.activeRole, 'BOOKING_REQUESTED', booking.bookingCode, 'SUCCESS', offering.titleVi);
+  return res.status(201).json({ booking });
+});
+
+app.post('/api/bookings/:id/accept-quote', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const booking = store.state.bookings.find((b) => b.id === req.params.id);
+  if (!booking) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (booking.customerId !== user.id && !store.hasRole(user, ['superadmin', 'admin'])) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const latest = booking.quoteVersions[booking.quoteVersions.length - 1];
+  if (!latest) return res.status(400).json({ error: 'NO_QUOTE' });
+  latest.acceptedAt = new Date().toISOString();
+  booking.status = 'CONFIRMED_DEMO';
+  booking.updatedAt = latest.acceptedAt;
+  return res.json({ booking });
+});
+
+app.post('/api/bookings/:id/review', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const booking = store.state.bookings.find((b) => b.id === req.params.id);
+  if (!booking) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (booking.customerId !== user.id) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z.object({ rating: z.number().int().min(1).max(5), comment: z.string().min(2).max(300) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  booking.status = 'COMPLETED_DEMO';
+  booking.review = { ...parsed.data, createdAt: new Date().toISOString() };
+  booking.updatedAt = booking.review.createdAt;
+  return res.json({ booking });
+});
+
+// ============================================================================
+// NEXA Shop & Partner Onboarding
+// ============================================================================
+app.get('/api/shops/:slug', (req, res) => {
+  const user = getBearerUser(req);
+  const shop = store.state.shops.find((s) => s.slug === req.params.slug);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  // Draft/pending shops MUST NOT be publicly exposed
+  if (shop.status !== 'APPROVED_DEMO') {
+    const canSeeDraft = user && (user.id === shop.ownerUserId || store.hasRole(user, ['superadmin', 'admin']));
+    if (!canSeeDraft) {
+      return res.status(403).json({ error: 'SHOP_NOT_PUBLIC', message: 'Gian hàng đang ở trạng thái bản nháp / chờ duyệt.' });
+    }
+  }
+  return res.json({ shop });
+});
+
+app.get('/api/shops', (req, res) => {
+  const user = getBearerUser(req);
+  if (user && store.hasRole(user, ['superadmin', 'admin'])) {
+    return res.json({ shops: store.state.shops });
+  }
+  return res.json({
+    shops: store.state.shops.filter(
+      (s) => s.status === 'APPROVED_DEMO' || (user && s.ownerUserId === user.id),
+    ),
+  });
+});
+
+app.post('/api/shops/draft', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    name: z.string().trim().min(3).max(80),
+    shopType: z.enum(['grocery', 'office', 'personal', 'community']),
+    district: z.string().trim().min(2).max(60),
+    city: z.string().trim().min(2).max(60),
+    categories: z.array(z.string()).min(1),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_SHOP_DRAFT' });
+  const slugBase = parsed.data.name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+  const slug = `${slugBase || 'nexa-shop'}-${crypto.randomBytes(2).toString('hex')}`;
+  const shop = {
+    id: `sh-${crypto.randomUUID().slice(0, 8)}`,
+    slug,
+    ownerUserId: user.id,
+    name: parsed.data.name,
+    shopType: parsed.data.shopType,
+    district: parsed.data.district,
+    city: parsed.data.city,
+    ward: 'Khu vực mẫu',
+    lat: 10.79 + (Math.random() - 0.5) * 0.04,
+    lng: 106.7 + (Math.random() - 0.5) * 0.04,
+    addressLabel: `${parsed.data.district}, ${parsed.data.city} (Bản nháp chờ duyệt)`,
+    status: 'PENDING_REVIEW' as const, // Never auto-approve!
+    categories: parsed.data.categories,
+    featuredProductIds: store.state.products.slice(0, 3).map((p) => p.id),
+    phoneMask: 'Ẩn đến khi duyệt',
+    ordersCountDemo: 0,
+    returningRatePctDemo: null,
+    createdAt: new Date().toISOString(),
+    isDemo: true as const,
+  };
+  store.state.shops.unshift(shop);
+  store.recordAudit(user.id, user.name, user.activeRole, 'SHOP_DRAFT_CREATED', slug, 'SUCCESS', 'Tạo bản nháp NEXA Shop chờ duyệt (không tự publish)');
+  return res.status(201).json({ shop });
+});
+
+app.post('/api/shops/:id/review', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin']);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (shop.ownerUserId === user.id && !user.roles.includes('superadmin')) {
+    return res.status(403).json({ error: 'SELF_APPROVAL_BLOCKED', message: 'Không được tự duyệt gian hàng của chính mình.' });
+  }
+  const parsed = z.object({ decision: z.enum(['APPROVE', 'SUSPEND']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  shop.status = parsed.data.decision === 'APPROVE' ? 'APPROVED_DEMO' : 'SUSPENDED';
+  store.recordAudit(user.id, user.name, user.activeRole, `SHOP_${parsed.data.decision}`, shop.slug, 'SUCCESS', 'Kiểm duyệt gian hàng');
+  return res.json({ shop });
+});
+
+app.get('/api/partners/applications', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  if (store.hasRole(user, ['superadmin', 'admin'])) {
+    return res.json({ applications: store.state.partnerApplications });
+  }
+  return res.json({ applications: store.state.partnerApplications.filter((a) => a.applicantUserId === user.id) });
+});
+
+app.post('/api/partners/apply', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    partnerType: z.enum(['nexa_shop_grocery', 'nexa_shop_office', 'creator_ctv', 'supplier', 'local_service', 'logistics_3pl']),
+    organizationName: z.string().trim().min(2).max(100),
+    district: z.string().trim().min(2).max(60),
+    city: z.string().trim().min(2).max(60),
+    note: z.string().max(400).optional(),
+    consentGiven: z.boolean(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  if (!parsed.data.consentGiven) return res.status(400).json({ error: 'CONSENT_REQUIRED' });
+  const appItem = {
+    id: `pa-${crypto.randomUUID().slice(0, 8)}`,
+    applicantUserId: user.id,
+    applicantName: user.name,
+    ...parsed.data,
+    note: parsed.data.note || '',
+    status: 'PENDING_REVIEW' as const,
+    createdAt: new Date().toISOString(),
+  };
+  store.state.partnerApplications.unshift(appItem);
+  store.recordAudit(user.id, user.name, user.activeRole, 'PARTNER_APPLIED', appItem.id, 'SUCCESS', appItem.partnerType);
+  return res.status(201).json({ application: appItem });
+});
+
+app.post('/api/partners/:id/review', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin']);
+  if (!user) return;
+  const item = store.state.partnerApplications.find((a) => a.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'NOT_FOUND' });
+  const parsed = z.object({ decision: z.enum(['APPROVE', 'REJECT']), reason: z.string().max(200).optional() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  item.status = parsed.data.decision === 'APPROVE' ? 'APPROVED_DEMO' : 'REJECTED';
+  item.reviewReason = parsed.data.reason || (parsed.data.decision === 'APPROVE' ? 'Duyệt hồ sơ DEMO' : 'Cần bổ sung minh chứng');
+  item.reviewedAt = new Date().toISOString();
+  store.recordAudit(user.id, user.name, user.activeRole, `PARTNER_${parsed.data.decision}`, item.id, 'SUCCESS', item.reviewReason);
+  return res.json({ application: item });
+});
+
+// ============================================================================
+// Supply & Warehouse
+// ============================================================================
+app.get('/api/supply/overview', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'supplier', 'warehouse']);
+  if (!user) return;
+  return res.json({
+    suppliers: store.state.suppliers,
+    warehouses: store.state.warehouses,
+    movements: store.state.movements.slice(0, 40),
+    skus: store.state.products.flatMap((p) =>
+      p.skus.map((s) => ({
+        productName: p.nameVi,
+        supplierId: p.supplierId,
+        ...s,
+      })),
+    ),
+  });
+});
+
+app.post('/api/warehouse/movement', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'warehouse']);
+  if (!user) return;
+  const schema = z.object({
+    skuId: z.string(),
+    hubCode: z.string(),
+    type: z.enum(['INBOUND', 'ADJUST', 'RETURN_RMA']),
+    qtyDelta: z.number().int().min(-500).max(500),
+    ref: z.string().min(2).max(60),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const found = store.findSku(parsed.data.skuId);
+  if (!found) return res.status(404).json({ error: 'SKU_NOT_FOUND' });
+  if (found.sku.stockQty + parsed.data.qtyDelta < found.sku.reservedQty) {
+    return res.status(409).json({ error: 'INSUFFICIENT_STOCK', message: 'Không thể giảm tồn kho thấp hơn số lượng đang giữ.' });
+  }
+  found.sku.stockQty += parsed.data.qtyDelta;
+  const mv = {
+    id: `mv-${crypto.randomUUID().slice(0, 8)}`,
+    skuId: found.sku.id,
+    skuCode: found.sku.skuCode,
+    hubCode: parsed.data.hubCode,
+    type: parsed.data.type,
+    qtyDelta: parsed.data.qtyDelta,
+    ref: parsed.data.ref,
+    actor: user.name,
+    createdAt: new Date().toISOString(),
+  };
+  store.state.movements.unshift(mv);
+  store.recordAudit(user.id, user.name, user.activeRole, 'INVENTORY_MOVEMENT', found.sku.skuCode, 'SUCCESS', `${mv.type} ${mv.qtyDelta}`);
+  return res.status(201).json({ movement: mv, sku: found.sku });
+});
+
+// ============================================================================
+// Community Events & Impact Fund (Maker/Checker + Negative Profit Lock)
+// ============================================================================
+app.post('/api/community/events/:id/register', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const ev = store.state.communityEvents.find((e) => e.id === req.params.id);
+  if (!ev) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (store.state.eventRegistrations.some((r) => r.eventId === ev.id && r.userId === user.id)) {
+    return res.json({ alreadyRegistered: true, event: ev });
+  }
+  if (ev.registeredCountDemo >= ev.capacity) {
+    return res.status(409).json({ error: 'EVENT_FULL' });
+  }
+  store.state.eventRegistrations.push({ eventId: ev.id, userId: user.id, createdAt: new Date().toISOString() });
+  ev.registeredCountDemo += 1;
+  return res.json({ ok: true, event: ev });
+});
+
+app.get('/api/community/fund', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'community_manager']);
+  if (!user) return;
+  return res.json({
+    balance: store.computeFundBalance(),
+    ledger: store.state.fundLedger,
+    requests: store.state.fundRequests,
+    accrualFlag: store.state.flags.communityFundAccrualEnabled,
+    disbursementFlag: store.state.flags.communityDisbursementEnabled,
+    policyNote: 'Tỷ lệ trích lập từ lợi nhuận thương mại thực tế chưa được TIM chốt. Mọi số liệu dưới đây là mô phỏng sandbox.',
+  });
+});
+
+app.post('/api/community/fund/requests', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'community_manager']);
+  if (!user) return;
+  const schema = z.object({
+    title: z.string().trim().min(4).max(120),
+    programType: z.string().min(2).max(40),
+    requestedVnd: z.number().int().min(100000).max(100000000),
+    period: z.string().min(4).max(20),
+    note: z.string().max(300).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const item = {
+    id: `fr-${crypto.randomUUID().slice(0, 8)}`,
+    title: parsed.data.title,
+    programType: parsed.data.programType,
+    requestedVnd: parsed.data.requestedVnd,
+    period: parsed.data.period,
+    makerId: user.id,
+    makerName: user.name,
+    status: 'PENDING_CHECKER' as const,
+    note: parsed.data.note || '',
+    createdAt: new Date().toISOString(),
+  };
+  store.state.fundRequests.unshift(item);
+  return res.status(201).json({ request: item });
+});
+
+app.post('/api/community/fund/requests/:id/review', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'finance']);
+  if (!user) return;
+  const item = store.state.fundRequests.find((r) => r.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (item.makerId === user.id) {
+    return res.status(403).json({
+      error: 'MAKER_CHECKER_REQUIRED',
+      message: 'Nguyên tắc maker/checker: người đề xuất không được tự duyệt chi quỹ.',
+    });
+  }
+  const parsed = z.object({ decision: z.enum(['APPROVE', 'REJECT']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  if (parsed.data.decision === 'REJECT') {
+    item.status = 'REJECTED';
+    item.checkerId = user.id;
+    return res.json({ request: item, balance: store.computeFundBalance() });
+  }
+  const bal = store.computeFundBalance();
+  if (item.requestedVnd > bal.available) {
+    item.status = 'REJECTED';
+    item.checkerId = user.id;
+    store.state.fundLedger.unshift({
+      id: `fl-${crypto.randomUUID().slice(0, 8)}`,
+      eventId: `rej-${item.id}`,
+      period: item.period,
+      type: 'REJECTED_LOCK',
+      amountVnd: 0,
+      policyVersion: 'DRAFT-FUND-0.1',
+      actor: user.name,
+      reason: `Chặn chi vượt ngân sách: đề xuất ${item.requestedVnd.toLocaleString('vi-VN')} ₫ > khả dụng ${bal.available.toLocaleString('vi-VN')} ₫`,
+      createdAt: new Date().toISOString(),
+    });
+    return res.status(409).json({ error: 'OVER_BUDGET', message: 'Vượt ngân sách khả dụng của quỹ mô phỏng.' });
+  }
+  item.status = 'APPROVED_SIM';
+  item.checkerId = user.id;
+  store.state.fundLedger.unshift({
+    id: `fl-${crypto.randomUUID().slice(0, 8)}`,
+    eventId: `cmt-${item.id}`,
+    period: item.period,
+    type: 'COMMITMENT_SIM',
+    amountVnd: item.requestedVnd,
+    policyVersion: 'DRAFT-FUND-0.1',
+    actor: item.makerName,
+    approver: user.name,
+    reason: `Tạm giữ ngân sách mô phỏng: ${item.title}`,
+    createdAt: new Date().toISOString(),
+  });
+  return res.json({ request: item, balance: store.computeFundBalance() });
+});
+
+// ============================================================================
+// Support Tickets
+// ============================================================================
+app.get('/api/support/tickets', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  if (store.hasRole(user, ['superadmin', 'admin', 'support'])) {
+    return res.json({ tickets: store.state.tickets });
+  }
+  return res.json({ tickets: store.state.tickets.filter((t) => t.userId === user.id) });
+});
+
+app.post('/api/support/tickets', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    category: z.enum(['order', 'reward', 'service', 'shop', 'passport', 'privacy', 'other']),
+    refCode: z.string().max(60).optional(),
+    subject: z.string().trim().min(4).max(150),
+    message: z.string().trim().min(4).max(600),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const now = new Date().toISOString();
+  const ticket = {
+    id: `tk-${crypto.randomUUID().slice(0, 8)}`,
+    code: `CS-2612-${Math.floor(10 + Math.random() * 89)}`,
+    userId: user.id,
+    userName: user.name,
+    category: parsed.data.category,
+    refCode: parsed.data.refCode,
+    subject: parsed.data.subject,
+    status: 'OPEN' as const,
+    priority: 'normal' as const,
+    messages: [{ sender: user.name, role: user.activeRole, text: parsed.data.message, at: now }],
+    createdAt: now,
+  };
+  store.state.tickets.unshift(ticket);
+  return res.status(201).json({ ticket });
+});
+
+// ============================================================================
+// Admin OS, Growth, Token Lab (Phase 3 Locked), Owner Setup
+// ============================================================================
+app.get('/api/admin/overview', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'compliance', 'catalog_manager', 'community_manager', 'support']);
+  if (!user) return;
+  const completedOrders = store.state.orders.filter((o) => o.status !== 'CANCELLED' && o.status !== 'REFUNDED');
+  const gmvDemo = completedOrders.reduce((acc, o) => acc + o.totalVnd, 0);
+  const cogsDemo = completedOrders.reduce((acc, o) => acc + o.items.reduce((s, i) => s + i.costVnd, 0), 0);
+  return res.json({
+    mode: store.state.appMode,
+    kpiDemo: {
+      totalSkus: store.state.products.reduce((a, p) => a + p.skus.length, 0),
+      ordersCount: store.state.orders.length,
+      gmvVnd: gmvDemo,
+      cogsVnd: cogsDemo,
+      grossMarginPct: gmvDemo > 0 ? Math.round(((gmvDemo - cogsDemo) / gmvDemo) * 1000) / 10 : null,
+      pendingShops: store.state.shops.filter((s) => s.status === 'PENDING_REVIEW').length,
+      pendingPartnerApps: store.state.partnerApplications.filter((a) => a.status === 'PENDING_REVIEW').length,
+      openTickets: store.state.tickets.filter((t) => t.status !== 'RESOLVED').length,
+    },
+    flags: store.state.flags,
+    auditEvents: store.state.auditEvents.slice(0, 40),
+    shops: store.state.shops,
+    partnerApplications: store.state.partnerApplications,
+    rewardPolicies: store.state.rewardPolicies,
+    tickets: store.state.tickets,
+  });
+});
+
+app.get('/api/admin/growth', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'community_manager']);
+  if (!user) return;
+  return res.json({
+    metrics: store.state.growthMetrics,
+    campaigns: store.state.growthCampaigns,
+    fundBalance: store.computeFundBalance(),
+    modeLabel: 'DEMO_ONLY — Dữ liệu thực (REAL) đang hiển thị N/A cho đến khi kết nối backend thật.',
+  });
+});
+
+app.get('/api/admin/token-lab', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'compliance']);
+  if (!user) return;
+  return res.json(store.state.tokenLab);
+});
+
+app.post('/api/admin/token-lab/simulate', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'finance']);
+  if (!user) return;
+  const schema = z.object({
+    type: z.enum(['ALLOCATE_POOL', 'SIM_MINT', 'SIM_REDEEM', 'SIM_BURN']),
+    poolName: z.string(),
+    amount: z.number().int().positive().max(100000000),
+    idempotencyKey: z.string().min(3).max(120),
+    note: z.string().max(200).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const result = store.simulateTokenAction(
+    parsed.data.type,
+    parsed.data.poolName,
+    parsed.data.amount,
+    parsed.data.idempotencyKey,
+    parsed.data.note || '',
+    user,
+  );
+  if (!result.ok) return res.status(409).json({ error: 'INVARIANT_VIOLATION', message: result.error, state: result.state });
+  return res.json({ state: result.state });
+});
+
+app.get('/api/admin/setup', (req, res) => {
+  const user = requireRole(req, res, ['superadmin']);
+  if (!user) return;
+  return res.json(store.getReadiness());
+});
+
+app.post('/api/admin/setup/check', (req, res) => {
+  const user = requireRole(req, res, ['superadmin']);
+  if (!user) return;
+  store.recordAudit(user.id, user.name, user.activeRole, 'READINESS_CHECK', 'system', 'SUCCESS', 'Kiểm tra trạng thái không phá hủy (non-destructive).');
+  return res.json(store.getReadiness());
+});
+
+app.post('/api/admin/flags', (req, res) => {
+  const user = requireRole(req, res, ['superadmin']);
+  if (!user) return;
+  // Commercial / financial / token flags remain fail-closed until production readiness & approval
+  return res.status(403).json({
+    error: 'GATE_LOCKED',
+    message: 'Không thể bật cờ thương mại/tài chính/token trong bản PREVIEW_DEMO trước khi TIM ký duyệt và hoàn tất cổng Readiness.',
+  });
+});
+
+app.get('/api/export/growth.csv', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance']);
+  if (!user) return;
+  const rows = [
+    ['key', 'group', 'label', 'demo_value', 'target_value', 'real_value', 'owner'].join(','),
+    ...store.state.growthMetrics.map((m) =>
+      [m.key, m.group, `"${m.labelVi}"`, m.demoValue ?? 'N/A', m.targetValue ?? 'N/A', `"${m.realValueNote}"`, m.owner].join(','),
+    ),
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="nexa-growth-metrics-demo.csv"');
+  return res.send(rows.join('\n'));
+});
+
+// ============================================================================
+// Deterministic Assistant & Analytics & Demo Reset
+// ============================================================================
+app.post('/api/assistant/query', (req, res) => {
+  const parsed = z.object({ query: z.string().max(240) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_QUERY' });
+  return res.json(store.queryAssistant(parsed.data.query));
+});
+
+app.post('/api/events', (req, res) => {
+  const schema = z.object({
+    dedupKey: z.string().min(3).max(120),
+    name: z.string().min(2).max(60),
+    consentGiven: z.boolean(),
+    meta: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_EVENT' });
+  if (!parsed.data.consentGiven) return res.json({ recorded: false, reason: 'NO_CONSENT' });
+  if (store.state.analyticsDedup.has(parsed.data.dedupKey)) return res.json({ recorded: false, reason: 'DEDUPLICATED' });
+  store.state.analyticsDedup.add(parsed.data.dedupKey);
+  const user = getBearerUser(req);
+  store.state.analyticsEvents.push({ key: parsed.data.dedupKey, name: parsed.data.name, userId: user?.id, at: new Date().toISOString(), meta: parsed.data.meta });
+  return res.json({ recorded: true });
+});
+
+app.post('/api/demo/reset', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin']);
+  if (!user) return;
+  if (store.state.appMode !== 'PREVIEW_DEMO') {
+    return res.status(403).json({ error: 'FORBIDDEN_IN_PROD' });
+  }
+  const parsed = z.object({ confirm: z.literal('RESET_DEMO') }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'CONFIRMATION_REQUIRED' });
+  store.resetDemo();
+  return res.json({ ok: true, message: 'Đã reset toàn bộ dữ liệu mẫu DEMO.' });
+});
+
+// Unknown API routes -> JSON 404
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API_NOT_FOUND' });
+});
+
+// Error handler (no secret/stack leaks)
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('[NEXA Server Error]', err.message);
+  res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại.' });
+});
+
+
+export default app;

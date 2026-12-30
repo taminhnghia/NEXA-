@@ -41,7 +41,7 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#55627A]">Storefront · PREVIEW DEMO</p>
+          <p className="text-xs font-medium text-[#55627A]">{locale === 'en' ? 'Marketplace' : 'Mua sắm'}</p>
           <h1 className="mt-1 text-2xl font-extrabold text-[#0A1D4F] sm:text-3xl">
             {locale === 'en' ? 'Essential Marketplace' : 'Cửa hàng hàng hóa thiết yếu'}
           </h1>
@@ -127,7 +127,7 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
           </button>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-5">
           {filtered.map((p) => {
             const sku = p.skus[0];
             const brand = brands.find((b) => b.id === p.brandId);
@@ -141,8 +141,8 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
                 <Link to={`/products/${p.id}`} className="block">
                   <ProductVisual product={p} />
                 </Link>
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#55627A]">
+                <div className="flex flex-1 flex-col p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[#55627A]">
                     <span>
                       {brand?.name} · {avail > 0 ? `${t.common.inStock} (${avail})` : t.common.outOfStock}
                     </span>
@@ -167,7 +167,7 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
                     <p className="mt-1 text-xs font-semibold text-[#ED2532]">{p.historicalCampaignLabel}</p>
                   )}
 
-                  <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-4">
                     <div>
                       <p className="text-lg font-bold text-[#0A1D4F] tabular-nums">{formatVnd(sku.priceVnd, locale)}</p>
                       <p className="text-xs text-[#55627A] tabular-nums">
@@ -178,7 +178,7 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
                       type="button"
                       disabled={avail === 0}
                       onClick={() => addToCart(sku.id, 1)}
-                      className="min-h-[42px] rounded-xl bg-[#0A1D4F] px-4 text-xs font-semibold text-white transition hover:bg-[#174A91] disabled:cursor-not-allowed disabled:bg-[#C5CFE0] whitespace-nowrap"
+                      className="min-h-[44px] rounded-xl bg-[#0A1D4F] px-2.5 text-xs sm:px-4 font-semibold text-white transition hover:bg-[#174A91] disabled:cursor-not-allowed disabled:bg-[#C5CFE0] whitespace-nowrap"
                     >
                       {avail === 0 ? 'Chưa mở bán' : t.common.addToCart}
                     </button>

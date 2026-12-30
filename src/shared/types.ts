@@ -176,13 +176,42 @@ export interface ProductPassport {
   revision: number;
 }
 
+export interface ProductGallerySlide {
+  imageKey: string;
+  imageUrl: string;
+  angleId?: string;
+  angleBadgeVi?: string;
+  angleBadgeEn?: string;
+  imageClass?: string;
+  captionVi?: string;
+  captionEn?: string;
+}
+
+export interface ProductPromoReference {
+  code: string;
+  titleVi: string;
+  titleEn?: string;
+  discountType: string;
+  discountValue: number;
+  maxDiscountVnd?: number | null;
+  minOrderVnd?: number | null;
+  eligibleCategory: string;
+  endDate?: string;
+  memberOnly?: boolean;
+  minTier?: string;
+  status: 'SOURCE_PROMO_REFERENCE_ONLY';
+}
+
 export interface ProductSKU {
   id: string;
+  variantId?: string;
   skuCode: string;
   productId: string;
   label: string;
+  labelEn?: string | null;
   priceVnd: number; // Integer VND only
   referencePriceVnd?: number;
+  priceUsd?: number | null;
   unitType: 'kg' | 'l' | 'goi' | 'chai' | 'hop' | 'thung' | 'combo';
   unitQuantity: number;
   stockQty: number;
@@ -192,6 +221,10 @@ export interface ProductSKU {
   costUnverified?: boolean;
   barcode?: string;
   packCount?: number | null;
+  grindOrForm?: string | null;
+  packagingOption?: string | null;
+  sourceStock?: number | null;
+  sourceStatus?: string | null;
   availability?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNVERIFIED';
   orderable?: boolean;
   sourceImageKey?: string;
@@ -211,6 +244,7 @@ export interface Product {
   brandId: string;
   supplierId: string;
   specSummary: string;
+  subtitleEn?: string;
   descriptionVi: string;
   descriptionEn: string;
   benefits: string[];
@@ -221,9 +255,30 @@ export interface Product {
   isFeatured?: boolean;
   isDemo: boolean;
   historicalCampaignLabel?: string;
+  sourceProductId?: number;
   sourceProductCode?: string;
   sourceSlug?: string;
+  sourceCategory?: string;
+  subCategory?: string | null;
+  mascotSlug?: string | null;
   catalogGroup?: RoarCatalogGroup;
+  coffeeType?: string | null;
+  blendSummaryVi?: string | null;
+  blendSummaryEn?: string | null;
+  blendPublic?: boolean;
+  roastProfileVi?: string | null;
+  roastProfileEn?: string | null;
+  tastingNotesVi?: string | null;
+  tastingNotesEn?: string | null;
+  brewingMethods?: string[];
+  processingMethod?: string | null;
+  screenSize?: string | null;
+  harvestYear?: string | null;
+  packagingOptions?: string[];
+  galleryImages?: ProductGallerySlide[];
+  applicablePromotions?: ProductPromoReference[];
+  sourceInventorySnapshot?: number | null;
+  sourceStatus?: string | null;
   priceStatus?: string;
   availabilityStatus?: string;
   sourceImageKey?: string;
@@ -251,10 +306,16 @@ export interface ComboCampaign {
 export interface CartItemInput {
   skuId: string;
   quantity: number;
+  variantId?: string;
+  skuCode?: string;
+  label?: string;
+  priceVndSnapshot?: number;
 }
 
 export interface CartQuoteLine {
   skuId: string;
+  skuCode?: string;
+  variantId?: string;
   productId: string;
   productNameVi: string;
   skuLabel: string;

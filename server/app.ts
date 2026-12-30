@@ -14,6 +14,7 @@ import {
   isProviderConfigured,
   verifyZaloWebhookSignature,
 } from './authProviders.ts';
+import { ROAR_CATALOG_META } from '../src/shared/catalog/roarAdapter.ts';
 import type { Order, OrderStatus, Product, UserProfile, UserRole } from '../src/shared/types.ts';
 
 const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
@@ -109,12 +110,53 @@ app.get('/api/version', (_req, res) => {
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
     catalogSnapshot: {
-      brand: 'ROAR Coffee',
-      prCommit: '381550f1c622a03d63ca2e8a0cd03e14960ba753',
-      products: 45,
-      skus: 70,
+      brand: ROAR_CATALOG_META.brandName,
+      sourceRepository: ROAR_CATALOG_META.sourceRepository,
+      sourceCommit: ROAR_CATALOG_META.sourceCommit,
+      prCommit: ROAR_CATALOG_META.nexaPr2Commit,
+      schemaVersion: ROAR_CATALOG_META.schemaVersion,
+      products: ROAR_CATALOG_META.productCount,
+      skus: ROAR_CATALOG_META.skuCount,
+      resolvedImages: ROAR_CATALOG_META.verifiedImageCount,
+      unresolvedImages: ROAR_CATALOG_META.unresolvedImageCount,
+      galleryProducts: ROAR_CATALOG_META.galleryProductsCount,
     },
     buildDate: '2026-12-30',
+  });
+});
+
+app.get('/api/catalog/sync-status', (_req, res) => {
+  return res.json({
+    status: 'SOURCE_SNAPSHOT_SYNCED_V3',
+    readOnly: true,
+    allowOrders: false,
+    brands: [
+      {
+        brandId: ROAR_CATALOG_META.brandId,
+        brandName: ROAR_CATALOG_META.brandName,
+        brandSlug: ROAR_CATALOG_META.brandSlug,
+        schemaVersion: ROAR_CATALOG_META.schemaVersion,
+        catalogId: ROAR_CATALOG_META.catalogId,
+        sourceRepository: ROAR_CATALOG_META.sourceRepository,
+        sourceCommit: ROAR_CATALOG_META.sourceCommit,
+        exportedAt: ROAR_CATALOG_META.exportedAt,
+        productCount: ROAR_CATALOG_META.productCount,
+        skuCount: ROAR_CATALOG_META.skuCount,
+        groupCounts: ROAR_CATALOG_META.groupCounts,
+        resolvedImages: ROAR_CATALOG_META.verifiedImageCount,
+        unresolvedImages: ROAR_CATALOG_META.unresolvedImageCount,
+        galleryProductsCount: ROAR_CATALOG_META.galleryProductsCount,
+        publication: ROAR_CATALOG_META.publication,
+        exclusions: {
+          categories: ROAR_CATALOG_META.exclusions.categories,
+          otherProducts: ROAR_CATALOG_META.exclusions.otherProducts,
+          variants: ROAR_CATALOG_META.exclusions.variants,
+          excludedProductCount: ROAR_CATALOG_META.exclusions.excludedProductCount ?? 0,
+          excludedVariantCount: ROAR_CATALOG_META.exclusions.excludedVariantCount ?? 0,
+          notes: ROAR_CATALOG_META.exclusions.notes,
+        },
+      },
+    ],
   });
 });
 
@@ -168,7 +210,7 @@ app.get('/api/products', (req, res) => {
   const items = store.state.products.filter((p) => {
     if (categorySlug && p.categorySlug !== categorySlug) return false;
     if (!q) return true;
-    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.sourceProductCode || ''} ${p.sourceSlug || ''}`.toLowerCase();
+    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.sourceProductCode || ''} ${p.sourceSlug || ''} ${p.subCategory || ''} ${p.blendSummaryVi || ''} ${p.roastProfileVi || ''} ${p.tastingNotesVi || ''} ${p.processingMethod || ''}`.toLowerCase();
     if (hay.includes(q)) return true;
     return p.skus.some(
       (s) =>

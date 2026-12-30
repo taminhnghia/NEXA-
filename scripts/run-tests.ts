@@ -12,6 +12,11 @@ import {
   ROAR_GROUP_COUNTS,
   importCatalogIdempotent,
 } from '../src/shared/catalog/roarAdapter.ts';
+import {
+  DEFAULT_ROAR_SCOPE_RULE,
+  filterScopedCatalog,
+  runCatalogSync,
+} from '../src/shared/catalog/syncEngine.ts';
 import { assertDurableBackendOrPreview } from '../server/supabaseAdapter.ts';
 
 let passed = 0;
@@ -352,6 +357,65 @@ test('Durable backend guard refuses silent fallback to preview memory outside PR
     if (prevUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = prevUrl;
   }
+});
+
+test('ROAR V3 full sync resolves 31/31 official assets, preserves rich fields, and keeps zero whole-bean leaks', () => {
+  assert.equal(ROAR_CATALOG_META.sourceCommit, 'd126c42fd20b9b33af613d1ee63a147efcde20e1');
+  assert.equal(ROAR_CATALOG_META.unresolvedImageCount, 0);
+  assert.ok(ROAR_CATALOG_META.verifiedImageCount >= 31);
+  assert.ok(ROAR_CATALOG_META.galleryProductsCount >= 19);
+
+  for (const p of ROAR_CATALOG_PRODUCTS) {
+    assert.ok(p.imageUrl && p.imageUrl.startsWith('https://raw.githubusercontent.com/taminhnghia/ROAR-Coffee-V3/'), `Missing verified imageUrl on ${p.id}`);
+    assert.ok(!['green_bean', 'roasted_beans', 'gift_voucher'].includes(p.sourceCategory || ''), `Excluded category leaked on ${p.id}`);
+    assert.ok(p.blendSummaryVi && p.blendSummaryVi.length > 3, `Missing blendSummaryVi on ${p.id}`);
+    for (const s of p.skus) {
+      assert.ok(s.variantId && s.variantId.includes(s.skuCode), `Missing variantId on ${s.skuCode}`);
+      assert.equal(s.skuCode.endsWith('-WB'), false, `Whole-bean SKU leaked: ${s.skuCode}`);
+      assert.equal((s.label || '').toLowerCase().includes('whole bean'), false, `Whole-bean label leaked: ${s.label}`);
+      assert.equal(s.costVnd, 0);
+      assert.equal(s.costUnverified, true);
+    }
+  }
+
+  const metaJson = JSON.stringify(ROAR_CATALOG_META);
+  assert.equal(metaJson.includes('taminhnghia.com@gmail.com'), false);
+});
+
+test('syncEngine filterScopedCatalog excludes green_bean, roasted_beans, gift_voucher, and -WB variants', () => {
+  const sample = [
+    { id: 9001, slug: 'green', sku: 'GB-1', category: 'green_bean', name_vi: 'Green', name_en: 'Green', variants_json: '[{"sku":"GB-1","label":"1kg","priceVnd":100000}]' },
+    { id: 9002, slug: 'beans', sku: 'RB-1', category: 'roasted_beans', name_vi: 'Beans', name_en: 'Beans', variants_json: '[{"sku":"RB-1","label":"250g","priceVnd":100000}]' },
+    { id: 9003, slug: 'voucher', sku: 'GV-1', category: 'gift_voucher', name_vi: 'Voucher', name_en: 'Voucher', variants_json: '[{"sku":"GV-1","label":"500k","priceVnd":500000}]' },
+    { id: 9004, slug: 'mixed', sku: 'MX-1', category: 'roasted', name_vi: 'Mixed', name_en: 'Mixed', variants_json: '[{"sku":"MX-1-WB","label":"250g Whole Bean","priceVnd":180000},{"sku":"MX-1-PHIN","label":"250g Phin Ground","priceVnd":180000}]' },
+  ];
+  const res = filterScopedCatalog(sample, DEFAULT_ROAR_SCOPE_RULE);
+  assert.equal(res.included.length, 1);
+  assert.equal(res.included[0].variants.length, 1);
+  assert.equal(res.included[0].variants[0].sku, 'MX-1-PHIN');
+  assert.equal(res.excludedProducts.length, 3);
+  assert.equal(res.excludedVariants.length, 1);
+});
+
+test('syncEngine dryRun does not mutate and second run reports unchangedProducts=45', () => {
+  const dry = runCatalogSync([], ROAR_CATALOG_PRODUCTS, { brandId: 'br-roar', dryRun: true });
+  assert.equal(dry.insertedProducts, 45);
+  assert.equal(dry.totalProductsAfter, 0);
+
+  const run1 = runCatalogSync([], ROAR_CATALOG_PRODUCTS, { brandId: 'br-roar', dryRun: false });
+  assert.equal(run1.insertedProducts, 45);
+  assert.equal(run1.duplicateSkuWarnings.length, 0);
+
+  const run2 = runCatalogSync(run1.products, ROAR_CATALOG_PRODUCTS, { brandId: 'br-roar', dryRun: false });
+  assert.equal(run2.insertedProducts, 0);
+  assert.equal(run2.updatedProducts, 0);
+  assert.equal(run2.unchangedProducts, 45);
+});
+
+test('quoteCart preserves skuCode and variantId on returned lines', () => {
+  const q = store.quoteCart([{ skuId: 'RC-RST-RHB-250G-PHIN', quantity: 1 }]);
+  assert.equal(q.lines[0].skuCode, 'RC-RST-RHB-250G-PHIN');
+  assert.equal(q.lines[0].variantId, '1:RC-RST-RHB-250G-PHIN');
 });
 
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

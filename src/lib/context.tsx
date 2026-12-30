@@ -68,7 +68,7 @@ interface NexaContextValue {
   setUserDirect: (u: UserProfile) => void;
   cart: CartItemInput[];
   cartCount: number;
-  addToCart: (skuId: string, qty?: number) => void;
+  addToCart: (skuId: string, qty?: number, meta?: Pick<CartItemInput, 'variantId' | 'skuCode' | 'label' | 'priceVndSnapshot'>) => void;
   updateCartQty: (skuId: string, qty: number) => void;
   removeFromCart: (skuId: string) => void;
   clearCart: () => void;
@@ -320,13 +320,15 @@ export function NexaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addToCart = useCallback(
-    (skuId: string, qty = 1) => {
+    (skuId: string, qty = 1, meta?: Pick<CartItemInput, 'variantId' | 'skuCode' | 'label' | 'priceVndSnapshot'>) => {
       setCart((prev) => {
         const existing = prev.find((i) => i.skuId === skuId);
         if (existing) {
-          return prev.map((i) => (i.skuId === skuId ? { ...i, quantity: Math.min(99, i.quantity + qty) } : i));
+          return prev.map((i) =>
+            i.skuId === skuId ? { ...i, ...(meta || {}), quantity: Math.min(99, i.quantity + qty) } : i,
+          );
         }
-        return [...prev, { skuId, quantity: Math.max(1, qty) }];
+        return [...prev, { skuId, quantity: Math.max(1, qty), ...(meta || {}) }];
       });
       notify('Đã thêm vào giỏ hàng.', 'success');
     },

@@ -337,6 +337,8 @@ class NexaStore {
       subtotalVnd += lineTotalVnd;
       lines.push({
         skuId: sku.id,
+        skuCode: sku.skuCode,
+        variantId: sku.variantId,
         productId: product.id,
         productNameVi: product.nameVi,
         skuLabel: sku.label,

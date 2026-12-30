@@ -1,44 +1,113 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { CartQuote, Order } from '../shared/types.ts';
 import { ProductVisual } from '../components/ProductVisual.tsx';
 
+function getCartSignature(items: { skuId: string; quantity: number }[], voucherCode: string): string {
+  const normalized = [...items]
+    .sort((a, b) => a.skuId.localeCompare(b.skuId))
+    .map((i) => `${i.skuId}:${i.quantity}`)
+    .join('|');
+  return `${normalized}::${voucherCode.trim().toUpperCase()}`;
+}
+
 export const CartPage: React.FC = () => {
   const { bootstrap, cart, updateCartQty, removeFromCart, locale, api, activeShopSlug, user } = useNexa();
   const { navigate } = useRouter();
   const [voucher, setVoucher] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState('');
   const [quote, setQuote] = useState<CartQuote | null>(null);
+  const [quotedSig, setQuotedSig] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const quoteReqRef = useRef(0);
 
-  const loadQuote = async (code?: string) => {
+  const currentSig = useMemo(() => getCartSignature(cart, appliedVoucher), [cart, appliedVoucher]);
+  const quoteIsStale = quote !== null && quotedSig !== currentSig;
+  const hasOutOfStock = Boolean(quote && !quoteIsStale && quote.lines.some((l) => !l.inStock));
+
+  const skuLookup = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        productId: string;
+        productNameVi: string;
+        skuLabel: string;
+        unitPriceVnd: number;
+      }
+    >();
+    for (const p of bootstrap?.products || []) {
+      for (const s of p.skus) {
+        map.set(s.id, {
+          productId: p.id,
+          productNameVi: p.nameVi,
+          skuLabel: s.label,
+          unitPriceVnd: s.priceVnd,
+        });
+      }
+    }
+    return map;
+  }, [bootstrap?.products]);
+
+  const loadQuote = async (codeOverride?: string) => {
+    const targetCode = codeOverride !== undefined ? codeOverride.trim() : appliedVoucher;
+    if (codeOverride !== undefined) {
+      setAppliedVoucher(targetCode);
+    }
     if (cart.length === 0) {
+      quoteReqRef.current += 1;
       setQuote(null);
+      setQuotedSig('');
       setQuoteError(null);
+      setLoading(false);
       return;
     }
+
+    const reqId = quoteReqRef.current + 1;
+    quoteReqRef.current = reqId;
+    const reqSig = getCartSignature(cart, targetCode);
+
     setLoading(true);
     setQuoteError(null);
     try {
       const res = await api<CartQuote & { message?: string }>('/api/cart/quote', {
         method: 'POST',
-        body: JSON.stringify({ items: cart, voucherCode: code ?? voucher }),
+        body: JSON.stringify({ items: cart, voucherCode: targetCode || undefined }),
       });
-      if (res.ok) setQuote(res.data);
-      else setQuoteError(res.data.message || 'Không tính được báo giá từ máy chủ. Vui lòng thử lại.');
+      if (quoteReqRef.current !== reqId) return;
+      if (res.ok && Array.isArray(res.data?.lines)) {
+        setQuote(res.data);
+        setQuotedSig(reqSig);
+      } else {
+        setQuoteError(res.data?.message || 'Không tính được báo giá từ máy chủ. Vui lòng thử lại.');
+      }
     } catch {
-      setQuoteError('Lỗi kết nối khi kiểm tra giỏ hàng.');
+      if (quoteReqRef.current !== reqId) return;
+      setQuoteError('Lỗi kết nối khi kiểm tra giá và tồn kho trên máy chủ.');
     }
-    setLoading(false);
+    if (quoteReqRef.current === reqId) {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     void loadQuote();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart]);
+
+  const quoteLineMap = useMemo(() => {
+    const map = new Map<string, CartQuote['lines'][number]>();
+    for (const l of quote?.lines || []) {
+      map.set(l.skuId, l);
+    }
+    return map;
+  }, [quote]);
+
+  const canProceedCheckout =
+    cart.length > 0 && !loading && !quoteError && Boolean(quote) && !quoteIsStale && !hasOutOfStock;
 
   if (cart.length === 0) {
     return (
@@ -59,7 +128,18 @@ export const CartPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-extrabold text-[#0A1D4F]">Giỏ hàng (Xác minh phía máy chủ)</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-extrabold text-[#0A1D4F]">Giỏ hàng (Xác minh phía máy chủ)</h1>
+        <button
+          type="button"
+          onClick={() => void loadQuote()}
+          disabled={loading}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs font-semibold text-[#0A1D4F] transition hover:bg-[#F7F8FA] disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Kiểm tra lại giá</span>
+        </button>
+      </div>
       {activeShopSlug && (
         <p className="mt-1 text-xs text-[#168744]">
           Đơn hàng gắn nguồn gian hàng mẫu: <span className="font-semibold">{activeShopSlug}</span> (tự nguyện, có thể bỏ)
@@ -70,27 +150,49 @@ export const CartPage: React.FC = () => {
         <div className="divide-y divide-[#E4E8F0] rounded-2xl border border-[#E4E8F0] bg-white lg:col-span-7">
           {quoteError && (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-[#ED2532]/5 p-4 text-xs text-[#ED2532]" role="alert">
-              <span>{quoteError}</span>
-              <button type="button" onClick={() => void loadQuote()} className="font-bold underline">Thử lại</button>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {quoteError}
+              </span>
+              <button type="button" onClick={() => void loadQuote()} className="font-bold underline">
+                Thử lại
+              </button>
             </div>
           )}
-          {(quote?.lines || []).map((line) => {
-            const prod = bootstrap?.products.find((p) => p.id === line.productId);
+          {cart.map((item) => {
+            const line = !quoteIsStale ? quoteLineMap.get(item.skuId) : undefined;
+            const localMeta = skuLookup.get(item.skuId);
+            const productId = line?.productId || localMeta?.productId;
+            const prod = productId ? bootstrap?.products.find((p) => p.id === productId) : undefined;
+            const title = line?.productNameVi || localMeta?.productNameVi || `Sản phẩm (${item.skuId})`;
+            const skuLabel = line?.skuLabel || localMeta?.skuLabel || 'Quy cách đã chọn';
+
             return (
-              <div key={line.skuId} className="flex items-start justify-between gap-3 p-4 sm:gap-4 sm:p-5">
+              <div key={item.skuId} className="flex items-start justify-between gap-3 p-4 sm:gap-4 sm:p-5">
                 {prod && (
-                  <Link to={`/products/${line.productId}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E4E8F0]">
+                  <Link to={`/products/${prod.id}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E4E8F0]">
                     <ProductVisual product={prod} className="h-full w-full" compact />
                   </Link>
                 )}
                 <div className="min-w-0 flex-1">
-                  <Link to={`/products/${line.productId}`} className="text-sm font-bold text-[#0A1D4F] hover:text-[#174A91]">
-                    {line.productNameVi}
-                  </Link>
+                  {productId ? (
+                    <Link to={`/products/${productId}`} className="text-sm font-bold text-[#0A1D4F] hover:text-[#174A91]">
+                      {title}
+                    </Link>
+                  ) : (
+                    <p className="text-sm font-bold text-[#0A1D4F]">{title}</p>
+                  )}
                   <p className="mt-0.5 text-xs text-[#55627A] tabular-nums">
-                    {line.skuLabel} · {formatVnd(line.unitPriceVnd, locale)} ({line.unitPricePerStdLabel})
+                    {skuLabel}
+                    {line
+                      ? ` · ${formatVnd(line.unitPriceVnd, locale)} (${line.unitPricePerStdLabel})`
+                      : loading
+                        ? ' · Đang xác minh giá…'
+                        : quoteError
+                          ? ' · Chưa thể báo giá'
+                          : ' · Chờ xác minh máy chủ'}
                   </p>
-                  {!line.inStock && (
+                  {line && !line.inStock && (
                     <p className="mt-1 text-xs font-semibold text-[#ED2532]">
                       Chỉ còn {line.availableStock} khả dụng
                     </p>
@@ -100,16 +202,16 @@ export const CartPage: React.FC = () => {
                       <button
                         type="button"
                         aria-label="Giảm số lượng"
-                        onClick={() => updateCartQty(line.skuId, line.quantity - 1)}
+                        onClick={() => updateCartQty(item.skuId, item.quantity - 1)}
                         className="h-10 w-10 text-base font-semibold active:scale-95"
                       >
                         −
                       </button>
-                      <span className="w-8 text-center text-xs font-bold tabular-nums">{line.quantity}</span>
+                      <span className="w-8 text-center text-xs font-bold tabular-nums">{item.quantity}</span>
                       <button
                         type="button"
                         aria-label="Tăng số lượng"
-                        onClick={() => updateCartQty(line.skuId, line.quantity + 1)}
+                        onClick={() => updateCartQty(item.skuId, item.quantity + 1)}
                         className="h-10 w-10 text-base font-semibold active:scale-95"
                       >
                         +
@@ -117,7 +219,7 @@ export const CartPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeFromCart(line.skuId)}
+                      onClick={() => removeFromCart(item.skuId)}
                       aria-label="Xóa sản phẩm"
                       className="flex h-10 w-10 items-center justify-center rounded-xl text-[#55627A] hover:bg-[#F0F3F8] hover:text-[#ED2532]"
                     >
@@ -125,8 +227,14 @@ export const CartPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <p className="shrink-0 text-sm font-bold text-[#0A1D4F] tabular-nums">
-                  {formatVnd(line.lineTotalVnd, locale)}
+                <p className="shrink-0 text-right text-sm font-bold text-[#0A1D4F] tabular-nums">
+                  {line ? (
+                    formatVnd(line.lineTotalVnd, locale)
+                  ) : (
+                    <span className="text-xs font-medium text-[#55627A]">
+                      {loading ? 'Đang tính…' : 'Chưa xác minh'}
+                    </span>
+                  )}
                 </p>
               </div>
             );
@@ -146,15 +254,16 @@ export const CartPage: React.FC = () => {
               />
               <button
                 type="button"
+                disabled={loading}
                 onClick={() => void loadQuote(voucher)}
-                className="min-h-[42px] rounded-xl border border-[#0A1D4F] bg-white px-4 text-xs font-semibold text-[#0A1D4F] whitespace-nowrap"
+                className="min-h-[42px] rounded-xl border border-[#0A1D4F] bg-white px-4 text-xs font-semibold text-[#0A1D4F] whitespace-nowrap disabled:opacity-60"
               >
                 Áp dụng
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-[#55627A]">Thử mã: NEXADEMO20K (đơn ≥ 250k) hoặc GIADINH40K (đơn ≥ 450k)</p>
 
-            {quote?.warnings && quote.warnings.length > 0 && (
+            {quote && !quoteIsStale && quote.warnings && quote.warnings.length > 0 && (
               <div className="mt-3 space-y-1 rounded-xl border border-[#ED2532]/25 bg-[#ED2532]/5 p-3 text-xs text-[#ED2532]">
                 {quote.warnings.map((w) => (
                   <p key={w}>{w}</p>
@@ -165,32 +274,59 @@ export const CartPage: React.FC = () => {
             <dl className="mt-5 space-y-2.5 border-t border-[#E4E8F0] pt-4 text-sm">
               <div className="flex justify-between">
                 <dt className="text-[#55627A]">Tạm tính</dt>
-                <dd className="font-semibold tabular-nums">{formatVnd(quote?.subtotalVnd || 0, locale)}</dd>
+                <dd className="font-semibold tabular-nums">
+                  {quote && !quoteIsStale && !quoteError
+                    ? formatVnd(quote.subtotalVnd, locale)
+                    : loading
+                      ? 'Đang tính…'
+                      : '—'}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-[#55627A]">Giảm giá voucher DEMO</dt>
                 <dd className="font-semibold text-[#168744] tabular-nums">
-                  −{formatVnd(quote?.voucherDiscountVnd || 0, locale)}
+                  {quote && !quoteIsStale && !quoteError
+                    ? `−${formatVnd(quote.voucherDiscountVnd, locale)}`
+                    : '—'}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-[#55627A]">Phí giao hàng dự kiến</dt>
                 <dd className="font-semibold tabular-nums">
-                  {quote?.shippingFeeVnd === 0 ? 'Miễn phí' : formatVnd(quote?.shippingFeeVnd || 0, locale)}
+                  {quote && !quoteIsStale && !quoteError
+                    ? quote.shippingFeeVnd === 0
+                      ? 'Miễn phí'
+                      : formatVnd(quote.shippingFeeVnd, locale)
+                    : '—'}
                 </dd>
               </div>
               <div className="flex justify-between border-t border-[#E4E8F0] pt-3 text-base font-extrabold text-[#0A1D4F]">
                 <dt>Tổng cộng (mô phỏng)</dt>
-                <dd className="tabular-nums">{loading ? '...' : formatVnd(quote?.totalVnd || 0, locale)}</dd>
+                <dd className="tabular-nums">
+                  {loading
+                    ? 'Đang tính…'
+                    : quote && !quoteIsStale && !quoteError
+                      ? formatVnd(quote.totalVnd, locale)
+                      : 'Chưa xác minh'}
+                </dd>
               </div>
             </dl>
 
             <button
               type="button"
-              onClick={() => navigate(`/checkout${voucher ? `?voucher=${encodeURIComponent(voucher)}` : ''}`)}
-              className="mt-5 min-h-[48px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white transition hover:bg-[#174A91]"
+              disabled={!canProceedCheckout}
+              onClick={() => navigate(`/checkout${appliedVoucher ? `?voucher=${encodeURIComponent(appliedVoucher)}` : ''}`)}
+              className="mt-5 min-h-[48px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white transition hover:bg-[#174A91] disabled:cursor-not-allowed disabled:bg-[#C5CFE0]"
             >
-              {user ? 'Tiếp tục xác nhận đơn DEMO' : 'Đăng nhập / Chọn Persona để đặt thử'}
+              {loading
+                ? 'Đang xác minh giá & tồn kho...'
+                : quoteError
+                  ? 'Cần kiểm tra lại báo giá trước khi đặt'
+                  : hasOutOfStock
+                    ? 'Điều chỉnh sản phẩm hết hàng để tiếp tục'
+                    : user
+                      ? 'Tiếp tục xác nhận đơn DEMO'
+                      : 'Đăng nhập / Chọn Persona để đặt thử'}
             </button>
             <p className="mt-2 text-center text-[11px] text-[#55627A]">
               Chưa thu tiền thật. Giá và tồn kho được kiểm tra lại trên máy chủ.
@@ -215,10 +351,57 @@ export const CheckoutPage: React.FC = () => {
   const [city, setCity] = useState(user?.city || 'TP.HCM');
   const [submitting, setSubmitting] = useState(false);
 
+  const [quote, setQuote] = useState<CartQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const reqRef = useRef(0);
+
+  const verifyCheckoutQuote = async () => {
+    if (cart.length === 0) {
+      setQuote(null);
+      setQuoteError(null);
+      return;
+    }
+    const id = reqRef.current + 1;
+    reqRef.current = id;
+    setQuoteLoading(true);
+    setQuoteError(null);
+    try {
+      const res = await api<CartQuote & { message?: string }>('/api/cart/quote', {
+        method: 'POST',
+        body: JSON.stringify({ items: cart, voucherCode: voucherParam || undefined }),
+      });
+      if (reqRef.current !== id) return;
+      if (res.ok && Array.isArray(res.data?.lines)) {
+        setQuote(res.data);
+      } else {
+        setQuote(null);
+        setQuoteError(res.data?.message || 'Không xác minh được báo giá trên máy chủ.');
+      }
+    } catch {
+      if (reqRef.current !== id) return;
+      setQuote(null);
+      setQuoteError('Lỗi kết nối khi xác minh đơn hàng.');
+    }
+    if (reqRef.current === id) setQuoteLoading(false);
+  };
+
+  useEffect(() => {
+    void verifyCheckoutQuote();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, voucherParam]);
+
+  const hasOutOfStock = Boolean(quote && quote.lines.some((l) => !l.inStock));
+  const canSubmit = !submitting && !quoteLoading && !quoteError && Boolean(quote) && !hasOutOfStock && cart.length > 0;
+
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       notify('Vui lòng đăng nhập hoặc chọn persona DEMO trước.', 'info');
+      return;
+    }
+    if (!canSubmit) {
+      notify('Vui lòng đợi xác minh giá/tồn kho thành công trước khi tạo đơn.', 'error');
       return;
     }
     setSubmitting(true);
@@ -234,6 +417,7 @@ export const CheckoutPage: React.FC = () => {
     setSubmitting(false);
     if (!res.ok || !res.data.order) {
       notify(res.data.message || 'Không tạo được đơn DEMO.', 'error');
+      void verifyCheckoutQuote();
       return;
     }
     clearCart();
@@ -270,7 +454,53 @@ export const CheckoutPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-extrabold text-[#0A1D4F]">Xác nhận thông tin giao hàng (DEMO)</h1>
-      <form onSubmit={submitOrder} className="mt-6 space-y-4 rounded-2xl border border-[#E4E8F0] bg-white p-6">
+
+      <div className="mt-4 rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-4 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-bold text-[#0A1D4F]">Báo giá xác minh máy chủ ({cart.length} dòng hàng)</span>
+          <button
+            type="button"
+            disabled={quoteLoading}
+            onClick={() => void verifyCheckoutQuote()}
+            className="text-xs font-semibold text-[#174A91] underline disabled:opacity-50"
+          >
+            Cập nhật
+          </button>
+        </div>
+        {quoteError ? (
+          <p className="mt-2 text-xs font-semibold text-[#ED2532]">{quoteError}</p>
+        ) : quoteLoading ? (
+          <p className="mt-2 text-xs text-[#55627A]">Đang kiểm tra giá và tồn kho...</p>
+        ) : quote ? (
+          <div className="mt-2 space-y-1 text-xs text-[#55627A]">
+            <div className="flex justify-between">
+              <span>Tạm tính</span>
+              <span className="font-semibold text-[#0A1D4F] tabular-nums">{formatVnd(quote.subtotalVnd, locale)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Giảm voucher</span>
+              <span className="font-semibold text-[#168744] tabular-nums">−{formatVnd(quote.voucherDiscountVnd, locale)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Phí giao hàng</span>
+              <span className="font-semibold text-[#0A1D4F] tabular-nums">
+                {quote.shippingFeeVnd === 0 ? 'Miễn phí' : formatVnd(quote.shippingFeeVnd, locale)}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-[#E4E8F0] pt-1.5 text-sm font-extrabold text-[#0A1D4F]">
+              <span>Tổng cộng (mô phỏng)</span>
+              <span className="tabular-nums">{formatVnd(quote.totalVnd, locale)}</span>
+            </div>
+            {hasOutOfStock && (
+              <p className="pt-1 font-semibold text-[#ED2532]">Có sản phẩm vượt tồn kho khả dụng. Vui lòng quay lại giỏ hàng để điều chỉnh.</p>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-[#55627A]">Chưa có dữ liệu báo giá.</p>
+        )}
+      </div>
+
+      <form onSubmit={submitOrder} className="mt-5 space-y-4 rounded-2xl border border-[#E4E8F0] bg-white p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs font-semibold text-[#0A1D4F]">Người nhận</label>
@@ -305,10 +535,18 @@ export const CheckoutPage: React.FC = () => {
         <div className="flex flex-wrap gap-3 pt-2">
           <button
             type="submit"
-            disabled={submitting || cart.length === 0}
-            className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] disabled:bg-[#C5CFE0]"
+            disabled={!canSubmit}
+            className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] disabled:cursor-not-allowed disabled:bg-[#C5CFE0]"
           >
-            {submitting ? 'Đang tạo đơn...' : `Tạo đơn mẫu (${cart.length} dòng hàng)`}
+            {submitting
+              ? 'Đang tạo đơn...'
+              : quoteLoading
+                ? 'Đang xác minh báo giá...'
+                : hasOutOfStock
+                  ? 'Cần điều chỉnh tồn kho'
+                  : quoteError
+                    ? 'Chưa thể tạo đơn (lỗi báo giá)'
+                    : `Tạo đơn mẫu (${cart.length} dòng hàng)`}
           </button>
           <Link to="/cart" className="min-h-[48px] inline-flex items-center rounded-xl border border-[#D4DBE7] px-5 text-sm font-semibold text-[#0A1D4F]">
             Quay lại
@@ -319,6 +557,7 @@ export const CheckoutPage: React.FC = () => {
     </div>
   );
 };
+
 
 export const OrdersPage: React.FC<{ orderId?: string }> = ({ orderId }) => {
   const { user, api, notify, locale, replaceCart } = useNexa();

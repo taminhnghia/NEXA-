@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'brand/nexa-icon-192.png',
           'brand/nexa-icon-512.png',
@@ -49,6 +49,14 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [/^\/api\//],
           globPatterns: ['**/*.{js,css,html,svg,woff2,webp,png}'],
           runtimeCaching: [
+            {
+              urlPattern: /^\/api\/(auth|cart|orders|payments|account|connect|webhooks|admin|bookings|support)(\/.*)?$/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^\/api\/(readiness|health|version)(\/.*)?$/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

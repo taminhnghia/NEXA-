@@ -206,4 +206,45 @@ test('Growth Engine includes all 8 required customer growth KPIs', () => {
   }
 });
 
+test('Cart quote handles empty and unknown SKUs safely with integer VND totals', () => {
+  const empty = store.quoteCart([]);
+  assert.equal(empty.lines.length, 0);
+  assert.equal(empty.subtotalVnd, 0);
+  assert.equal(Number.isInteger(empty.totalVnd), true);
+
+  const bad = store.quoteCart([{ skuId: 'unknown-sku-xyz', quantity: 2 }]);
+  assert.equal(bad.lines.length, 0);
+  assert.ok(bad.warnings.length >= 1);
+  assert.equal(Number.isInteger(bad.totalVnd), true);
+});
+
+test('Readiness explicitly distinguishes MEMORY_PREVIEW_ONLY from verified DB read/write', () => {
+  const r = store.getReadiness();
+  assert.equal(r.storageMode, 'MEMORY_PREVIEW_ONLY');
+  assert.equal(r.verifiedRead, false);
+  assert.equal(r.verifiedWrite, false);
+  assert.equal(r.readyForProduction, false);
+  assert.equal(r.gates.database.verifiedRead, false);
+  assert.equal(r.gates.database.verifiedWrite, false);
+});
+
+test('Auth provider statuses include honest verificationLevel and PKCE storage note', () => {
+  const providers = getAuthProviderStatuses();
+  const guest = providers.find((p) => p.id === 'guest')!;
+  const zalo = providers.find((p) => p.id === 'zalo')!;
+  assert.equal(guest.verificationLevel, 'GUEST_LOCAL');
+  assert.equal(zalo.verificationLevel, 'NOT_CONFIGURED');
+  assert.ok(zalo.pkceStorageNote?.includes('MEMORY_PREVIEW_ONLY'));
+});
+
+test('Cart quote respects voucher minimum and clamps quantity bounds', () => {
+  const belowMin = store.quoteCart([{ skuId: 'p-orya-st25-v1', quantity: 1 }], 'NEXADEMO20K');
+  assert.equal(belowMin.voucherDiscountVnd, 0);
+  assert.equal(belowMin.voucherCode, undefined);
+
+  const clamped = store.quoteCart([{ skuId: 'p-orya-st25-v1', quantity: 150 }]);
+  assert.equal(clamped.lines[0].quantity, 99);
+  assert.equal(Number.isInteger(clamped.totalVnd), true);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

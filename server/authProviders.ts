@@ -84,12 +84,18 @@ export function getRequiredEnvKeys(provider: AuthProviderId): string[] {
  * Strictly NEVER returns secret environment variable values.
  */
 export function getAuthProviderStatuses(): AuthProviderStatus[] {
+  const googleCfg = isProviderConfigured('google');
+  const zaloCfg = isProviderConfigured('zalo');
+  const phoneCfg = isProviderConfigured('phone_otp');
+  const emailCfg = isProviderConfigured('email_otp');
+
   return [
     {
       id: 'google',
       labelVi: 'Google One Tap / OAuth',
       labelEn: 'Google One Tap / OAuth',
-      status: isProviderConfigured('google') ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      status: googleCfg ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      verificationLevel: googleCfg ? 'ENV_CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       officialFlowNote: 'Google Identity Services / OAuth 2.0 Authorization Code qua Supabase Auth.',
       requiredEnvKeys: getRequiredEnvKeys('google'),
     },
@@ -97,15 +103,18 @@ export function getAuthProviderStatuses(): AuthProviderStatus[] {
       id: 'zalo',
       labelVi: 'Zalo Login (OAuth v4 + PKCE)',
       labelEn: 'Zalo Login (OAuth v4 + PKCE)',
-      status: isProviderConfigured('zalo') ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      status: zaloCfg ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      verificationLevel: zaloCfg ? 'ENV_CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       officialFlowNote: 'Chính thức oauth.zaloapp.com/v4/permission với code_challenge S256 & state đơn dùng.',
       requiredEnvKeys: getRequiredEnvKeys('zalo'),
+      pkceStorageNote: 'MEMORY_PREVIEW_ONLY (cần chuyển sang bảng oauth_pkce_states trên Supabase khi chạy serverless production).',
     },
     {
       id: 'phone_otp',
       labelVi: 'Số điện thoại OTP',
       labelEn: 'Phone OTP',
-      status: isProviderConfigured('phone_otp') ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      status: phoneCfg ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      verificationLevel: phoneCfg ? 'ENV_CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       officialFlowNote: 'Xác thực OTP một lần không cần mật khẩu (chờ kết nối SMS/ZBS OTP provider).',
       requiredEnvKeys: getRequiredEnvKeys('phone_otp'),
     },
@@ -113,7 +122,8 @@ export function getAuthProviderStatuses(): AuthProviderStatus[] {
       id: 'email_otp',
       labelVi: 'Email Magic Link / OTP',
       labelEn: 'Email Magic Link / OTP',
-      status: isProviderConfigured('email_otp') ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      status: emailCfg ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      verificationLevel: emailCfg ? 'ENV_CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       officialFlowNote: 'Đăng nhập qua liên kết xác minh hoặc mã OTP gửi tới email (không bắt buộc mật khẩu).',
       requiredEnvKeys: getRequiredEnvKeys('email_otp'),
     },
@@ -122,6 +132,7 @@ export function getAuthProviderStatuses(): AuthProviderStatus[] {
       labelVi: 'Tiếp tục với Guest Mode',
       labelEn: 'Continue as Guest',
       status: 'READY_GUEST',
+      verificationLevel: 'GUEST_LOCAL',
       officialFlowNote: 'Khám phá sản phẩm, so sánh giá và lập giỏ hàng ngay không cần tài khoản.',
       requiredEnvKeys: [],
     },

@@ -22,6 +22,7 @@ import { useNexa } from '../lib/context.tsx';
 import { formatUnitPrice, formatVnd, getDict } from '../shared/i18n.ts';
 import { VoiceSearchBar } from '../components/VoiceSearchBar.tsx';
 import { ProductVisual } from '../components/ProductVisual.tsx';
+import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 
 export const HomePage: React.FC = () => {
   const { bootstrap, locale, addToCart, user, cartCount } = useNexa();
@@ -333,6 +334,11 @@ export const HomePage: React.FC = () => {
               </Link>
             ))}
           </div>
+        </section>
+
+        {/* Subtle PWA Install Card */}
+        <section className="nexa-section">
+          <PWAInstallButton variant="card" />
         </section>
 
         {/* Clean FAQ Accordion */}

@@ -495,13 +495,44 @@ class NexaStore {
 
   getReadiness() {
     const isProd = this.state.appMode === 'COMMERCIAL_LIVE';
+    const supabaseEnvPresent = this.isRealSupabaseConfigured();
+    const payosEnvPresent = this.isPayOSConfigured();
+    const zaloOaEnvPresent = isZaloOaConfigured();
+
+    // Runtime currently uses the in-memory preview adapter until live DB read/write verification is wired.
+    const verifiedRead = false;
+    const verifiedWrite = false;
+    const storageMode = 'MEMORY_PREVIEW_ONLY' as const;
+
     const gates = {
-      database: { status: this.isRealSupabaseConfigured() ? 'CONFIGURED' : 'NOT_CONFIGURED', note: 'Demo adapter hoạt động; cần SUPABASE_URL & service role cho production.' },
-      auth: { status: this.isRealSupabaseConfigured() ? 'CONFIGURED' : 'DEMO_ONLY', note: 'Demo personas chỉ dùng trong PREVIEW_DEMO.' },
-      ownerVerification: { status: 'PENDING_VERIFICATION', ownerEmail: OWNER_EMAIL, note: 'Cần xác minh Auth user ID server-side và quyền Owner tại GitHub/Vercel/Supabase.' },
-      payment: { status: this.isPayOSConfigured() ? 'CONFIGURED' : 'SIMULATOR_ONLY', note: 'realPaymentsEnabled = false.' },
-      zaloOa: { status: isZaloOaConfigured() ? 'CONFIGURED' : 'NOT_CONFIGURED', note: 'lifecycleOutboundEnabled = false; không gửi tin thật trước khi TIM duyệt.' },
-      storage: { status: this.isRealSupabaseConfigured() ? 'CONFIGURED' : 'NOT_CONFIGURED', note: 'Private bucket chưa kết nối.' },
+      database: {
+        status: supabaseEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'NOT_CONFIGURED',
+        verifiedRead,
+        verifiedWrite,
+        storageMode,
+        note: 'Adapter hiện chạy trên bộ nhớ tạm PREVIEW_DEMO; có biến môi trường chưa đồng nghĩa đã xác minh đọc/ghi Postgres.',
+      },
+      auth: {
+        status: supabaseEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'DEMO_ONLY',
+        note: 'Demo personas chỉ dùng trong PREVIEW_DEMO. Owner/Admin bị khóa khỏi demo login.',
+      },
+      ownerVerification: {
+        status: 'PENDING_VERIFICATION',
+        ownerEmail: OWNER_EMAIL,
+        note: 'Cần xác minh Auth UUID server-side và quyền Owner tại GitHub/Vercel/Supabase.',
+      },
+      payment: {
+        status: payosEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'SIMULATOR_ONLY',
+        note: 'realPaymentsEnabled = false.',
+      },
+      zaloOa: {
+        status: zaloOaEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'NOT_CONFIGURED',
+        note: 'lifecycleOutboundEnabled = false; không gửi tin thật trước khi TIM duyệt.',
+      },
+      storage: {
+        status: supabaseEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'NOT_CONFIGURED',
+        note: 'Private bucket chưa kết nối và chưa xác minh quyền truy cập.',
+      },
       logistics3pl: { status: 'MANUAL_DEMO', note: 'Adapter thủ công/mô phỏng đang dùng.' },
       aiProvider: { status: 'DISABLED_FREE_LOCAL', note: 'Deterministic local Vietnamese FAQ/intent engine đang chạy miễn phí.' },
       policyApproval: { status: 'PENDING_APPROVAL', note: 'Chính sách F1/F2, Coin, Token, Quỹ cộng đồng đều chưa chốt.' },
@@ -509,14 +540,19 @@ class NexaStore {
     };
 
     const readyForProduction = Boolean(
-      this.isRealSupabaseConfigured() &&
-      this.isPayOSConfigured() &&
+      supabaseEnvPresent &&
+      verifiedRead &&
+      verifiedWrite &&
+      payosEnvPresent &&
       this.state.flags.commercialActivated &&
       isProd
     );
 
     return {
       appMode: this.state.appMode,
+      storageMode,
+      verifiedRead,
+      verifiedWrite,
       readyForProduction,
       checkedAt: new Date().toISOString(),
       gates,

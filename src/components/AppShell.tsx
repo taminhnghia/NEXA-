@@ -1,57 +1,53 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Download,
   Home,
   MapPin,
+  RefreshCw,
   ShoppingBag,
   User,
   WifiOff,
   X,
 } from 'lucide-react';
+import { useRegisterSW } from 'virtual:pwa-register/react';
 import { NexaLogo } from './NexaLogo.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 import { Link, useRouter } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { getDict } from '../shared/i18n.ts';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+const PWAUpdateNotice: React.FC = () => {
+  const {
+    needRefresh: [needRefresh, setNeedRefresh],
+    updateServiceWorker,
+  } = useRegisterSW();
 
-const PWAInstallInline: React.FC = () => {
-  const [promptEv, setPromptEv] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-
-  useEffect(() => {
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-    if (isStandalone) {
-      setInstalled(true);
-      return;
-    }
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setPromptEv(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  if (installed || !promptEv) return null;
+  if (!needRefresh) return null;
 
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        await promptEv.prompt();
-        const choice = await promptEv.userChoice;
-        if (choice.outcome === 'accepted') setInstalled(true);
-        setPromptEv(null);
-      }}
-      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs font-semibold text-[#0A1D4F] transition hover:bg-[#F7F8FA] whitespace-nowrap"
+    <div
+      role="status"
+      className="fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-4 right-4 z-50 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#0A1D4F] px-4 py-3 text-xs text-white shadow-xl md:bottom-6 md:left-auto md:right-6 md:max-w-sm"
     >
-      <Download className="h-3.5 w-3.5" />
-      <span>Cài ứng dụng</span>
-    </button>
+      <span className="font-medium">Có phiên bản NEXA mới. Giỏ hàng vẫn được giữ nguyên.</span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void updateServiceWorker(true)}
+          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#D6A532] px-3 text-xs font-bold text-[#0A1D4F]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Cập nhật
+        </button>
+        <button
+          type="button"
+          aria-label="Để sau"
+          onClick={() => setNeedRefresh(false)}
+          className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/15"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -160,7 +156,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </nav>
 
           {/* Zone 3: Compact right action */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <PWAInstallButton variant="header" />
             <Link
               to="/cart"
               ariaLabel={`${t.nav.cart} (${cartCount})`}
@@ -225,7 +222,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     EN
                   </button>
                 </div>
-                <PWAInstallInline />
+                <PWAInstallButton variant="inline" label="Cài ứng dụng" />
               </div>
             </div>
 
@@ -323,6 +320,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </Link>
         </div>
       </nav>
+      <PWAUpdateNotice />
     </div>
   );
 };

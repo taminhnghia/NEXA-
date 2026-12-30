@@ -1,5 +1,11 @@
 # NEXA — Nhật ký Thay đổi (Changelog)
 
+## V3.0 (30/12/2026) — `PREVIEW_DEMO` (P0 Stabilization)
+- **P0.A Giỏ hàng & Thanh toán**: Vá lỗi mất dòng hàng khi `/api/cart/quote` lỗi/đang tải; bỏ hiển thị `0 ₫` giả; thêm guard chống response cũ ghi đè (`quoteReqRef`); khóa nút đặt hàng khi chưa có báo giá hợp lệ hoặc vượt tồn kho; bổ sung xác minh báo giá trực tiếp trên `CheckoutPage`.
+- **P0.B/C Readiness & Migration 002**: Phân biệt rõ `ENV_ONLY_UNVERIFIED` / `NOT_CONFIGURED` / `MEMORY_PREVIEW_ONLY` (`verifiedRead: false`, `verifiedWrite: false`); `/api/readiness` trả `503` khi `strict=true` hoặc ngoài chế độ `PREVIEW_DEMO`; gia cố `002_nexa_auth_connect.sql` với index `expires_at`, hàm `consume_oauth_pkce_state` atomic (`service_role`), trigger khóa sửa `nexa_id` và trigger chống giả mạo `zalo_oa_explicit_consent_at` / `policy_version`.
+- **P0.D PWA 1 chạm & SW an toàn**: Tạo `usePWAInstall` + `PWAInstallButton` (gắn ở header, footer, Home và Account — giữ nguyên 4 tab mobile); hướng dẫn rõ cho iOS Safari, Android và Desktop; thêm thông báo cập nhật SW không mất giỏ hàng (`registerType: 'prompt'`); bổ sung rule `NetworkOnly` cho toàn bộ API riêng tư/giao dịch/quote.
+- **P0.E CI & Quản trị**: Thêm `.github/workflows/ci.yml`, `AGENTS.md`, `docs/STATUS.md`, `docs/RELEASE_PROCESS.md`, `docs/OWNER_SETUP_GUIDE.md`; cập nhật `README.md` và mở rộng test lên 19 ca.
+
 ## V1.0 (30/12/2026) — `PREVIEW_DEMO`
 - Khởi tạo kiến trúc full-stack thống nhất: React 19 + Vite 8 + Tailwind CSS v4 + Express 4 (`server.ts`) + PWA manifest.
 - Thiết lập hệ thống nhận diện `NEXA — THINK FORWARD` (không có dấu chấm cuối), logo placeholder vector không gradient và bảng màu thương hiệu chính thức.

@@ -5,6 +5,7 @@ import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { UserProfile, UserRole, WarehouseHub } from '../shared/types.ts';
 import { ShareButton } from '../components/ShareButton.tsx';
+import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 import {
   CustomerConnectPanel,
   IntelligentOnboardingCard,
@@ -309,6 +310,9 @@ export const AccountPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-extrabold text-[#0A1D4F] sm:text-3xl">NEXA Life ID — Tài khoản cá nhân</h1>
+      <div className="mt-4">
+        <PWAInstallButton variant="card" />
+      </div>
 
       {user ? (
         <div className="mt-6 space-y-6">

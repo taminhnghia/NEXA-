@@ -89,7 +89,8 @@ app.get('/api/version', (_req, res) => {
 
 app.get('/api/readiness', (req, res) => {
   const report = store.getReadiness();
-  if (req.query.strict === 'true' && !report.readyForProduction) {
+  const mustFailClosed = req.query.strict === 'true' || report.appMode !== 'PREVIEW_DEMO';
+  if (mustFailClosed && !report.readyForProduction) {
     return res.status(503).json(report);
   }
   return res.json(report);
@@ -277,7 +278,8 @@ app.patch('/api/account/consents', (req, res) => {
 app.get('/api/auth/providers', (_req, res) => {
   return res.json({
     providers: getAuthProviderStatuses(),
-    note: 'Các dịch vụ chưa cấu hình biến môi trường sẽ trả trạng thái NOT_CONFIGURED trung thực (không giả lập đăng nhập thật).',
+    pkceStorage: 'MEMORY_PREVIEW_ONLY',
+    note: 'Các dịch vụ chưa cấu hình biến môi trường trả NOT_CONFIGURED trung thực; dịch vụ có env nhưng chưa xác minh trả ENV_CONFIGURED_UNVERIFIED.',
   });
 });
 

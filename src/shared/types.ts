@@ -100,8 +100,10 @@ export interface AuthProviderStatus {
   labelVi: string;
   labelEn: string;
   status: 'READY_GUEST' | 'CONFIGURED' | 'NOT_CONFIGURED';
+  verificationLevel: 'GUEST_LOCAL' | 'ENV_CONFIGURED_UNVERIFIED' | 'NOT_CONFIGURED';
   officialFlowNote: string;
   requiredEnvKeys: string[];
+  pkceStorageNote?: string;
 }
 
 export interface UserProfile {

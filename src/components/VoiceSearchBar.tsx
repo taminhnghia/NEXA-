@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Search, X } from 'lucide-react';
+import { ArrowRight, Mic, MicOff, Search, X } from 'lucide-react';
 import { useNexa } from '../lib/context.tsx';
 import { getDict } from '../shared/i18n.ts';
 
@@ -48,7 +48,11 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
     if (listening) {
       recRef.current?.stop();
       setListening(false);
-      setVoiceNote(locale === 'en' ? 'Stopped listening. Edit text or press search.' : 'Đã dừng nghe. Bạn có thể sửa nội dung hoặc bấm tìm.');
+      setVoiceNote(
+        locale === 'en'
+          ? 'Stopped listening. Edit text or tap search.'
+          : 'Đã dừng nghe. Bạn có thể sửa nội dung hoặc bấm tìm.',
+      );
       return;
     }
 
@@ -61,7 +65,7 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
     if (!Ctor) {
       setVoiceNote(
         locale === 'en'
-          ? 'Voice input is unavailable in this browser. Type your request directly below.'
+          ? 'Voice input is unavailable in this browser. Type your request directly.'
           : 'Trình duyệt này chưa hỗ trợ thu giọng nói trực tiếp. Vui lòng gõ từ khóa hoặc dùng micro bàn phím.',
       );
       return;
@@ -72,25 +76,23 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
       rec.lang = locale === 'en' ? 'en-US' : 'vi-VN';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
-
       rec.onresult = (ev) => {
         const transcript = ev.results?.[0]?.[0]?.transcript || '';
         if (transcript) {
           onChange(transcript);
           setVoiceNote(
             locale === 'en'
-              ? `Heard: "${transcript}". Confirm or edit before searching.`
-              : `Đã nhận: "${transcript}". Vui lòng kiểm tra trước khi tìm.`,
+              ? `Heard: "${transcript}". Review or press search.`
+              : `Đã nhận: "${transcript}". Kiểm tra trước khi tìm.`,
           );
         }
       };
-
       rec.onerror = (ev) => {
         setListening(false);
         if (ev.error === 'not-allowed') {
           setVoiceNote(
             locale === 'en'
-              ? 'Microphone permission denied. You can continue typing normally.'
+              ? 'Microphone permission denied. You can continue typing.'
               : 'Quyền micro bị từ chối. Bạn vẫn tìm kiếm bằng văn bản bình thường.',
           );
         } else {
@@ -101,11 +103,9 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
           );
         }
       };
-
       rec.onend = () => {
         setListening(false);
       };
-
       recRef.current = rec;
       setVoiceNote(
         locale === 'en'
@@ -131,7 +131,7 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
           e.preventDefault();
           onSubmit(value);
         }}
-        className="flex items-center gap-2 rounded-2xl border border-[#D4DBE7] bg-white p-1.5 pl-4 shadow-sm focus-within:border-[#174A91] focus-within:ring-2 focus-within:ring-[#174A91]/15"
+        className="flex items-center gap-1.5 rounded-2xl border border-[#DCE2EC] bg-white p-1.5 pl-3.5 shadow-[0_6px_22px_rgba(10,29,79,0.06)] transition focus-within:border-[#174A91] focus-within:ring-2 focus-within:ring-[#174A91]/15 sm:gap-2 sm:pl-4"
       >
         <Search className="h-5 w-5 shrink-0 text-[#55627A]" aria-hidden="true" />
         <input
@@ -140,7 +140,7 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder || t.home.searchPlaceholder}
           aria-label={t.home.searchPlaceholder}
-          className="min-h-[44px] w-full bg-transparent text-[15px] text-[#0A1D4F] placeholder:text-[#76849C] focus:outline-none"
+          className="min-h-[44px] min-w-0 w-full bg-transparent text-[15px] text-[#0A1D4F] placeholder:text-[#76849C] focus:outline-none"
         />
         {value && (
           <button
@@ -149,8 +149,8 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
               onChange('');
               setVoiceNote(null);
             }}
-            aria-label="Xóa từ khóa"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#55627A] hover:bg-[#F0F3F8]"
+            aria-label={locale === 'en' ? 'Clear search' : 'Xóa từ khóa'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#55627A] transition hover:bg-[#F0F3F8]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -158,21 +158,23 @@ export const VoiceSearchBar: React.FC<VoiceSearchBarProps> = ({
         <button
           type="button"
           onClick={toggleVoice}
-          aria-label={listening ? 'Dừng nghe giọng nói' : t.home.micLabel}
-          title={listening ? 'Dừng nghe' : t.home.micLabel}
-          className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition ${
+          aria-label={listening ? (locale === 'en' ? 'Stop listening' : 'Dừng nghe giọng nói') : t.home.micLabel}
+          title={listening ? (locale === 'en' ? 'Stop listening' : 'Dừng nghe') : t.home.micLabel}
+          className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition active:scale-[0.95] ${
             listening
               ? 'bg-[#ED2532] text-white'
-              : 'bg-[#F0F3F8] text-[#0A1D4F] hover:bg-[#E4E8F0]'
+              : 'bg-[#0A1D4F] text-white hover:bg-[#174A91]'
           }`}
         >
           {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
         </button>
         <button
           type="submit"
-          className="hidden min-h-[44px] shrink-0 items-center rounded-xl bg-[#0A1D4F] px-5 text-sm font-semibold text-white transition hover:bg-[#174A91] sm:inline-flex whitespace-nowrap"
+          aria-label={locale === 'en' ? 'Search' : 'Tìm kiếm'}
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-[#E8EFFC] px-2 text-sm font-semibold text-[#0A1D4F] transition hover:bg-[#D4DBE7] active:scale-[0.96] sm:px-4 whitespace-nowrap"
         >
-          {locale === 'en' ? 'Search' : 'Tìm'}
+          <span className="hidden sm:inline">{locale === 'en' ? 'Search' : 'Tìm'}</span>
+          <ArrowRight className="h-5 w-5 sm:hidden" />
         </button>
       </form>
       {voiceNote && (

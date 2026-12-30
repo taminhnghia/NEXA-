@@ -1,35 +1,30 @@
-# NEXA — Báo cáo Kiểm thử (Test Report — V1.0)
+# NEXA V2.1 — Báo cáo Kiểm thử (Test Report)
 
 **Ngày kiểm thử:** 30/12/2026  
+**Nhánh / Commit kế thừa từ GitHub:** `review/nexa-consumer-app-design` (`dae21b6d47a53007f9e4e3d45acf58fd74a55aba`) — PR #1 (`https://github.com/taminhnghia/NEXA-/pull/1`)  
+**Link Vercel Preview PR #1:** `https://nexalife-git-review-nexa-consumer-114372-tims-projects-e911dbce.vercel.app` *(đang được bảo vệ bởi Vercel Authentication / SSO — HTTP 302)*  
+**Link Production hiện tại:** `https://nexalife-nine.vercel.app` (`/api/health` hiện trả `NOT_FOUND` vì PR #1 chưa merge `main`)  
 **Chế độ chạy:** `PREVIEW_DEMO` (`readyForProduction: false`)
 
-## 1. Kết quả Kiểm tra Tự động (ĐÃ XÁC MINH)
+## 1. Kết quả Build, Typecheck & Tự động (ĐÃ XÁC MINH)
+| Hạng mục | Kết quả | Chi tiết |
+| --- | --- | --- |
+| Build Frontend + PWA + Server (`compile_applet`) | `PASS` | Biên dịch thành công `dist/` và `dist-server/server.mjs` |
+| Typecheck (`lint_applet` / `tsc --noEmit`) | `PASS` | 0 lỗi TypeScript |
+| Bundle adapter Vercel (`esbuild api/[...path].ts`) | `PASS` | Xuất bundle thành công (`VERCEL_API_BUNDLE_OK`) |
+| Test bất biến nghiệp vụ (`npm run test`) | `PASS (7/7)` | Fail-closed flags, quote VND nguyên, chống tự giới thiệu/vòng lặp F1-F2, Token Lab trần 100M/idempotency/không âm, Quỹ Cộng Đồng không âm, Assistant xác định, Readiness `false` |
+| Kiểm tra sẵn sàng (`npm run readiness`) | `PASS (LOCKED)` | `mode: "PREVIEW_DEMO"`, `readyForProduction: false`, Supabase/PayOS/Commercial/Indexing đều `false` |
 
-| Hạng mục | Lệnh / Công cụ | Kết quả | Chi tiết |
-| --- | --- | --- | --- |
-| Build production (Frontend + Server) | `compile_applet` (`vite build` + `esbuild server.ts`) | `PASS` | Biên dịch thành công cả SPA/PWA và `dist-server/server.mjs` |
-| Typecheck / Lint | `lint_applet` (`tsc --noEmit`) | `PASS` | Không có lỗi TypeScript sau khi sửa `server.ts` và `src/lib/router.tsx` |
-| Test bất biến nghiệp vụ | `npm run test` (`tsx scripts/run-tests.ts`) | `PASS (7/7)` | Xem chi tiết mục 2 |
-| Kiểm tra sẵn sàng production | `npm run readiness` (`node scripts/readiness-check.mjs`) | `PASS (LOCKED)` | `mode: "PREVIEW_DEMO"`, `readyForProduction: false`, các cờ thương mại/thanh toán/indexing đều `false` |
+## 2. Kết quả Smoke Test Runtime (`http://localhost:3000`)
+- `GET /api/health` → `200 OK` (`PREVIEW_DEMO`).
+- `GET /api/bootstrap` → `32` sản phẩm; `demoPersonas` chỉ trả `usr-customer-a` (`customer`) và `usr-customer-b` (`customer`, `creator`); `commercialActivated`, `tokenEnabled`, `indexingEnabled` đều `false`.
+- `POST /api/auth/demo-login` với `usr-owner-preview` → **`HTTP 404`** (đã chặn giả mạo Owner/Admin).
+- `POST /api/auth/demo-login` với `usr-customer-a` → **`HTTP 200`**.
+- `POST /api/demo/reset` không xác thực → **`HTTP 401`** (đã chặn).
+- Tất cả 6 tài sản thương hiệu & hình ảnh (`/brand/nexa-lockup.webp`, `/brand/nexa-x.webp`, `/brand/nexa-icon-192.png`, `/brand/nexa-icon-512.png`, `/images/hero-essentials.webp`, `/images/essentials-atlas.webp`) → **`200 OK`**.
+- Header `X-Robots-Tag: noindex, nofollow` → **Đã xác minh**.
 
-## 2. Chi tiết 7 bài test nghiệp vụ đã PASS
-1. Feature flags mặc định fail-closed `false` cho toàn bộ cờ thương mại, thanh toán thật, F2, Coin, Token, NEXO, quỹ cộng đồng và lập chỉ mục.
-2. Báo giá giỏ hàng (`quoteCart`) tính toán số nguyên VND phía máy chủ (subtotal, voucher, phí ship, tổng tiền).
-3. Chống gian lận giới thiệu (self-referral và vòng lặp F1/F2 bị chặn).
-4. Token Lab tuân thủ trần cứng `100.000.000`, chống trùng lặp (idempotency) và không âm.
-5. Số dư Quỹ Cộng Đồng không âm và tôn trọng khoản tạm giữ (`20.500.000` VND khả dụng DEMO).
-6. Trợ lý xác định nội bộ (`DETERMINISTIC_LOCAL_ENGINE`) trả kết quả tiếng Việt hữu ích mà không gọi AI trả phí.
-7. Readiness luôn giữ `readyForProduction: false` trong môi trường `PREVIEW_DEMO`.
-
-## 3. Khắc phục phát hiện trong lượt kiểm tra này
-- Đổi wildcard route của Express từ cú pháp Express 5 (`{*splat}`) sang cú pháp Express 4 (`*`) trong `server.ts`.
-- Bổ sung kiểm tra quyền `requireRole(req, res, ['superadmin', 'admin'])` cho `POST /api/demo/reset`.
-- Chuyển nút tải CSV trong `src/pages/AdminPage.tsx` từ thẻ `<a>` sang `fetch` kèm header `Authorization: Bearer <token>`.
-- Xóa khóa `productId` bị trùng khi spread SKU trong `/api/supply/overview`.
-- Bổ sung prop `style` tùy chọn cho `Link` (`src/lib/router.tsx`) để định vị ghim bản đồ SVG trong `AroundMePage`.
-
-## 4. Hạng mục CHƯA kiểm thử (cần thực hiện trước Go-Live)
-- Kiểm thử E2E trên trình duyệt thật (Web Speech API, Geolocation, cài đặt PWA offline, thanh toán mô phỏng & hủy đơn).
-- Kiểm thử tích hợp với Supabase PostgreSQL, RLS và webhook PayOS thật (`NOT_CONFIGURED`).
-- Kiểm thử tải với quy mô dữ liệu lớn hơn dữ liệu seed hiện tại (32 SP / 64 SKU, 8 nhà cung cấp dịch vụ, 3 đơn mẫu).
-- Kiểm thử xâm nhập (pentest) và xác minh quyền Owner thật (`taminhnghia.com@gmail.com`) qua Auth phía server.
+## 3. Giới hạn trung thực trong môi trường sandbox hiện tại
+- Workspace không phải Git repo (`.git` không tồn tại) và không có GitHub token để commit/push trực tiếp lên PR #1 — do đó **chưa tạo commit SHA mới trên GitHub**.
+- Không có trình duyệt Chromium/Playwright trong sandbox nên **chưa chụp ảnh màn hình thực tế** ở 360px, 390px, tablet và desktop.
+- Không truy cập được Vercel Preview của PR #1 qua API công khai vì đang bật Vercel Authentication (HTTP 302).

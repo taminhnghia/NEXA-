@@ -143,7 +143,7 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
               type="button"
               disabled={avail === 0}
               onClick={() => addToCart(sku.id, qty)}
-              className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] disabled:bg-[#C5CFE0]"
+              className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] active:scale-[0.98] disabled:bg-[#C5CFE0]"
             >
               {avail === 0 ? 'Chưa mở bán' : t.common.addToCart}
             </button>

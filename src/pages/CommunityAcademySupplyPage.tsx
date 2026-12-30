@@ -386,18 +386,20 @@ export const AccountPage: React.FC = () => {
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Demo Persona Switcher (PREVIEW_DEMO only) */}
+          {/* Demo Persona Switcher (PREVIEW_DEMO only — customer/creator only) */}
           <div className="rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-6 lg:col-span-6">
             <p className="text-xs font-semibold text-[#174A91]">Chỉ bật trong môi trường PREVIEW_DEMO</p>
-            <h2 className="mt-1 text-lg font-bold text-[#0A1D4F]">Trải nghiệm nhanh theo vai trò</h2>
-            <p className="mt-1 text-xs text-[#55627A]">Không dùng mật khẩu thật. Token phiên chỉ lưu trong bộ nhớ RAM trình duyệt.</p>
+            <h2 className="mt-1 text-lg font-bold text-[#0A1D4F]">Trải nghiệm nhanh theo vai trò khách hàng</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#55627A]">
+              Chỉ cung cấp persona khách hàng/creator mẫu. Tài khoản Owner (<span className="font-semibold">taminhnghia.com@gmail.com</span>) và Admin bị khóa không thể đăng nhập qua chế độ demo — chỉ cấp quyền sau khi xác thực máy chủ.
+            </p>
             <div className="mt-4 space-y-2.5">
               {(bootstrap?.demoPersonas || []).map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => void demoLogin(p.id)}
-                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-[#D4DBE7] bg-white px-4 text-left text-sm transition hover:border-[#0A1D4F]"
+                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-[#D4DBE7] bg-white px-4 text-left text-sm transition hover:border-[#0A1D4F] active:scale-[0.99]"
                 >
                   <div>
                     <p className="font-bold text-[#0A1D4F]">{p.name}</p>

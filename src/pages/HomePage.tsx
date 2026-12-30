@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Check,
   ChevronDown,
+  ChevronRight,
   Flame,
   Gift,
   MapPin,
+  Plus,
   Scissors,
+  Share2,
   ShoppingBag,
+  ShoppingBasket,
   Store,
   Users,
   UtensilsCrossed,
@@ -19,327 +24,355 @@ import { VoiceSearchBar } from '../components/VoiceSearchBar.tsx';
 import { ProductVisual } from '../components/ProductVisual.tsx';
 
 export const HomePage: React.FC = () => {
-  const { bootstrap, locale, addToCart, user } = useNexa();
+  const { bootstrap, locale, addToCart, user, cartCount } = useNexa();
   const { navigate } = useRouter();
   const t = getDict(locale);
+  const en = locale === 'en';
   const [query, setQuery] = useState('');
-  const [openFaqId, setOpenFaqId] = useState<string | null>('faq-1');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
-  const featuredProducts = (bootstrap?.products || []).filter((p) => p.isFeatured).slice(0, 6);
+  const featuredProducts = (bootstrap?.products || []).filter((p) => p.isFeatured).slice(0, 8);
   const combos = (bootstrap?.combos || []).filter((c) => c.status === 'DEMO_ACTIVE').slice(0, 3);
   const faqs = bootstrap?.faqs || [];
 
-  const quickEntries = [
-    { label: locale === 'en' ? 'Market' : 'Siêu thị', to: '/market', icon: ShoppingBag, color: '#174A91', demo: false },
-    { label: 'NEXA Shop', to: '/partners', icon: Store, color: '#168744', demo: false },
-    { label: locale === 'en' ? 'Near me' : 'Gần tôi', to: '/around-me', icon: MapPin, color: '#0A1D4F', demo: true },
-    { label: locale === 'en' ? 'Food' : 'Đồ ăn', to: '/around-me?cat=do-an', icon: UtensilsCrossed, color: '#ED2532', demo: true },
-    { label: locale === 'en' ? 'Barber' : 'Làm đẹp', to: '/around-me?cat=cat-toc', icon: Scissors, color: '#0A1D4F', demo: true },
-    { label: locale === 'en' ? 'Repair' : 'Sửa chữa', to: '/around-me?cat=sua-chua', icon: Wrench, color: '#174A91', demo: true },
-    { label: 'Gas', to: '/around-me?cat=goi-gas', icon: Flame, color: '#EA580C', demo: true },
-    { label: locale === 'en' ? 'Rewards' : 'Quyền lợi', to: '/rewards', icon: Gift, color: '#D6A532', demo: true },
+  const handleQuickAdd = (skuId: string) => {
+    addToCart(skuId, 1);
+    setJustAddedId(skuId);
+    window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === skuId ? null : curr));
+    }, 900);
+  };
+
+  const entries = [
+    { label: en ? 'Market' : 'Siêu thị', to: '/market', Icon: ShoppingBag, bg: '#E8EFFC', color: '#174A91' },
+    { label: en ? 'Smart basket' : 'Giỏ thông minh', to: '/smart-basket', Icon: ShoppingBasket, bg: '#E8F4E9', color: '#168744' },
+    { label: 'NEXA Shop', to: '/partners', Icon: Store, bg: '#FFF1D7', color: '#9C6D15' },
+    { label: en ? 'Near me' : 'Gần tôi', to: '/around-me', Icon: MapPin, bg: '#E8EFFC', color: '#174A91' },
+    { label: en ? 'Food' : 'Đồ ăn', to: '/around-me?cat=do-an', Icon: UtensilsCrossed, bg: '#FBE7E7', color: '#C83537' },
+    { label: en ? 'Beauty' : 'Làm đẹp', to: '/around-me?cat=cat-toc', Icon: Scissors, bg: '#F1E6F6', color: '#8058A0' },
+    { label: en ? 'Repair' : 'Sửa chữa', to: '/around-me?cat=sua-chua', Icon: Wrench, bg: '#EDF0F5', color: '#52627A' },
+    { label: 'Gas', to: '/around-me?cat=goi-gas', Icon: Flame, bg: '#FFF0E2', color: '#B85D24' },
+  ];
+
+  const journeys = [
+    {
+      to: '/onboarding/shopper',
+      Icon: ShoppingBag,
+      title: en ? 'Shop smarter' : 'Mua sắm thiết yếu',
+      desc: en ? 'Explore essentials in seconds' : 'Khám phá & mua ngay chỉ vài chạm',
+    },
+    {
+      to: '/onboarding/nexa_shop',
+      Icon: Store,
+      title: en ? 'Open NEXA Shop' : 'Mở NEXA Shop',
+      desc: en ? 'Create your storefront & QR' : 'Tạo gian hàng số và mã QR chia sẻ',
+    },
+    {
+      to: '/onboarding/partner',
+      Icon: Users,
+      title: en ? 'Become a partner' : 'Trở thành đối tác',
+      desc: en ? 'Grow local business with NEXA' : 'Kết nối dịch vụ & khách hàng quanh bạn',
+    },
   ];
 
   return (
-    <div className="bg-white">
-      {/* HERO — Visible One-Touch Onboarding, Guest First */}
-      <section className="border-b border-[#E4E8F0] bg-[#F7F8FA]">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14">
-          <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#174A91]">
-              {t.home.kicker} · {t.brandSlogan}
-            </p>
-            <h1 className="mt-3 text-[clamp(1.85rem,4vw,3rem)] font-extrabold leading-[1.12] tracking-[-0.02em] text-[#0A1D4F]">
-              {t.home.heroTitle}
-            </h1>
-            <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[#55627A] sm:text-base">
-              {t.home.heroSubtitle}
-            </p>
-
-            {/* Primary Search + One-Tap Voice */}
-            <div className="mt-6">
-              <VoiceSearchBar
-                value={query}
-                onChange={setQuery}
-                onSubmit={(q) => navigate(`/assistant?q=${encodeURIComponent(q.trim())}`)}
-              />
+    <div className="nexa-home">
+      <div className="nexa-content mx-auto max-w-7xl px-4 sm:px-6">
+        {/* Personalized Header + Voice/Text AI Search */}
+        <section className="pt-5 sm:pt-7">
+          <div className="mb-3.5 flex items-end justify-between gap-3 sm:mb-5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#55627A]">
+                {user
+                  ? en ? 'Welcome back' : 'Chào mừng trở lại'
+                  : en ? 'One Touch. Smart Life.' : 'Một chạm · Sống thông minh'}
+              </p>
+              <h1 className="mt-0.5 truncate text-[clamp(1.42rem,4vw,2.1rem)] font-extrabold leading-tight tracking-[-0.035em] text-[#0A1D4F]">
+                {user ? user.name.replace(' (DEMO)', '') : en ? 'What do you need today?' : 'Hôm nay bạn cần gì?'}
+              </h1>
             </div>
+            <Link
+              to="/rewards"
+              ariaLabel={en ? 'Rewards & Referral' : 'Ưu đãi & Quyền lợi'}
+              className="flex h-11 shrink-0 items-center gap-2 rounded-2xl border border-[#E4E8F0] bg-white px-3 text-xs font-semibold text-[#0A1D4F] shadow-[0_3px_10px_rgba(10,29,79,0.04)] transition hover:border-[#D6A532] active:scale-[0.97]"
+            >
+              <Gift className="h-5 w-5 text-[#B88722]" />
+              <span className="hidden sm:inline">{en ? 'Rewards' : 'Ưu đãi'}</span>
+            </Link>
+          </div>
 
-            {/* Single Dominant Primary CTA + Quick Secondary */}
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+          <VoiceSearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder={en ? 'Search or speak what you need…' : 'Tìm sản phẩm, hoặc nói nhu cầu…'}
+            onSubmit={(q) => {
+              if (q.trim()) navigate(`/assistant?q=${encodeURIComponent(q.trim())}`);
+              else navigate('/market');
+            }}
+          />
+        </section>
+
+        {/* Hero Visual Banner — real studio essentials photo */}
+        <section
+          className="nexa-hero mt-4 overflow-hidden rounded-[24px] shadow-[0_10px_30px_rgba(10,29,79,0.06)] sm:mt-6 sm:rounded-[30px]"
+          aria-label={en ? 'Shop everyday essentials' : 'Mua sắm thiết yếu'}
+        >
+          <div className="nexa-hero-photo" aria-hidden="true" />
+          <div className="nexa-hero-copy">
+            <p className="text-[11px] font-bold tracking-[0.04em] text-[#168744] sm:text-xs">
+              {en ? 'Everyday essentials' : 'Thiết yếu mỗi ngày'}
+            </p>
+            <h2 className="mt-1.5 text-[clamp(1.5rem,4.8vw,2.9rem)] font-extrabold leading-[1.09] tracking-[-0.035em] text-[#0A1D4F]">
+              {en ? 'Shop smarter. Live simpler.' : <>Mua thông minh.<br className="hidden sm:block" /> Sống đơn giản.</>}
+            </h2>
+            <p className="mt-2 hidden max-w-[300px] text-sm leading-relaxed text-[#55627A] sm:block">
+              {en
+                ? 'Choose essentials for your home and reorder in just a few taps.'
+                : 'Chọn đúng nhu cầu cho gia đình và mua lại chỉ với một chạm.'}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-6">
               <Link
-                to="/start"
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] whitespace-nowrap"
+                to="/market"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0A1D4F] px-4 text-xs font-bold text-white transition hover:bg-[#174A91] active:scale-[0.97] sm:px-6 sm:text-sm whitespace-nowrap"
               >
-                <span>{t.home.ctaPrimary}</span>
+                <span>{en ? 'Shop now' : 'Mua ngay'}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/smart-basket"
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#D4DBE7] bg-white px-5 text-sm font-semibold text-[#0A1D4F] transition hover:bg-[#F0F3F8] whitespace-nowrap"
-              >
-                <span>{locale === 'en' ? 'Try Smart Basket' : 'Tạo giỏ nhu cầu'}</span>
-              </Link>
-              {user && (
+              {cartCount > 0 && (
                 <Link
-                  to="/orders"
-                  className="inline-flex min-h-[48px] items-center px-3 text-sm font-medium text-[#174A91] hover:underline whitespace-nowrap"
+                  to="/cart"
+                  className="hidden min-h-[44px] items-center gap-1.5 rounded-xl bg-white/90 px-4 text-xs font-bold text-[#0A1D4F] shadow-sm transition hover:bg-white sm:inline-flex whitespace-nowrap"
                 >
-                  {locale === 'en' ? 'Continue / Reorder' : 'Tiếp tục / Mua lại'}
+                  <span>{en ? `Open cart (${cartCount})` : `Xem giỏ (${cartCount})`}</span>
                 </Link>
               )}
             </div>
           </div>
+        </section>
 
-          {/* 3 Direct Visible Onboarding Entry Cards */}
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Link
-              to="/onboarding/shopper"
-              className="group flex flex-col justify-between rounded-2xl border border-[#E4E8F0] bg-white p-5 transition hover:border-[#174A91]"
-            >
-              <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#174A91]/10 text-[#174A91]">
-                  <ShoppingBag className="h-5 w-5" />
-                </div>
-                <h2 className="mt-4 text-base font-bold text-[#0A1D4F]">{t.home.entryShopTitle}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#55627A]">{t.home.entryShopDesc}</p>
-              </div>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#174A91] group-hover:translate-x-0.5 transition-transform">
-                <span>{locale === 'en' ? 'Start shopping' : 'Vào cửa hàng ngay'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </span>
-            </Link>
-
-            <Link
-              to="/onboarding/nexa_shop"
-              className="group flex flex-col justify-between rounded-2xl border border-[#E4E8F0] bg-white p-5 transition hover:border-[#168744]"
-            >
-              <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#168744]/10 text-[#168744]">
-                  <Store className="h-5 w-5" />
-                </div>
-                <h2 className="mt-4 text-base font-bold text-[#0A1D4F]">{t.home.entryNexaShopTitle}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#55627A]">{t.home.entryNexaShopDesc}</p>
-              </div>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#168744] group-hover:translate-x-0.5 transition-transform">
-                <span>{locale === 'en' ? 'Draft storefront & QR' : 'Xem mẫu & tạo bản nháp'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </span>
-            </Link>
-
-            <Link
-              to="/onboarding/partner"
-              className="group flex flex-col justify-between rounded-2xl border border-[#E4E8F0] bg-white p-5 transition hover:border-[#0A1D4F]"
-            >
-              <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A1D4F]/10 text-[#0A1D4F]">
-                  <Users className="h-5 w-5" />
-                </div>
-                <h2 className="mt-4 text-base font-bold text-[#0A1D4F]">{t.home.entryPartnerTitle}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#55627A]">{t.home.entryPartnerDesc}</p>
-              </div>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0A1D4F] group-hover:translate-x-0.5 transition-transform">
-                <span>{locale === 'en' ? 'Explore partner roles' : 'Xem hướng dẫn đối tác'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </span>
+        {/* Quick 8-Touch Super App Shortcuts */}
+        <section className="nexa-section">
+          <div className="nexa-section-heading">
+            <h2>{en ? 'Explore services' : 'Bạn muốn làm gì?'}</h2>
+            <Link to="/around-me" className="nexa-more">
+              <span>{en ? 'Around me' : 'Xung quanh'}</span>
+              <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
-        </div>
-      </section>
-
-      {/* Quick Category Shortcuts (8 concise items) */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-10">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-bold text-[#0A1D4F]">{t.home.quickCategories}</h2>
-          <Link to="/around-me" className="text-sm font-semibold text-[#174A91] hover:underline whitespace-nowrap">
-            {locale === 'en' ? 'Open Around Me' : 'Khám phá xung quanh'}
-          </Link>
-        </div>
-        <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-8">
-          {quickEntries.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.label}
-                to={item.to}
-                className="flex min-h-[84px] flex-col items-center justify-center rounded-2xl border border-[#E4E8F0] bg-white px-2 py-3 text-center transition hover:border-[#174A91] hover:bg-[#F7F8FA]"
-              >
-                <span
-                  className="flex h-10 w-10 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${item.color}14`, color: item.color }}
-                >
-                  <Icon className="h-5 w-5" />
+          <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-8 sm:gap-4">
+            {entries.map(({ label, to, Icon, bg, color }) => (
+              <Link key={to} to={to} className="nexa-entry group">
+                <span className="nexa-entry-icon" style={{ background: bg, color }}>
+                  <Icon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.85} />
                 </span>
-                <span className="mt-2 text-xs font-semibold text-[#0A1D4F]">{item.label}</span>
-                {item.demo && (
-                  <span className="mt-0.5 text-[10px] text-[#76849C]">DEMO</span>
-                )}
+                <span className="text-center text-[11px] font-semibold leading-tight text-[#0A1D4F] sm:text-xs">
+                  {label}
+                </span>
               </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Featured Essentials Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-[#0A1D4F]">{t.home.featuredTitle}</h2>
-            <p className="mt-1 text-sm text-[#55627A]">{t.home.featuredSubtitle}</p>
-          </div>
-          <Link to="/market" className="inline-flex items-center gap-1 text-sm font-semibold text-[#174A91] hover:underline whitespace-nowrap">
-            <span>{t.home.seeAll}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featuredProducts.map((p) => {
-            const sku = p.skus[0];
-            const brand = bootstrap?.brands.find((b) => b.id === p.brandId);
-            return (
-              <div
-                key={p.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-[#E4E8F0] bg-white transition hover:border-[#C5CFE0]"
-              >
-                <Link to={`/products/${p.id}`} className="block">
-                  <ProductVisual product={p} />
-                </Link>
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-center gap-1.5 text-xs text-[#55627A]">
-                    <span className="font-medium uppercase tracking-[0.06em]">{brand?.name || 'NEXA DEMO'}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{sku.label}</span>
-                  </div>
-                  <Link to={`/products/${p.id}`} className="mt-1.5 text-base font-bold text-[#0A1D4F] hover:text-[#174A91]">
-                    {locale === 'en' ? p.nameEn : p.nameVi}
-                  </Link>
-                  <p className="mt-1 text-xs text-[#55627A]">{p.specSummary}</p>
-
-                  <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-                    <div>
-                      <p className="text-lg font-bold text-[#0A1D4F] tabular-nums">
-                        {formatVnd(sku.priceVnd, locale)}
-                      </p>
-                      <p className="text-xs text-[#55627A] tabular-nums">
-                        {formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => addToCart(sku.id, 1)}
-                      className="min-h-[42px] rounded-xl bg-[#0A1D4F] px-4 text-xs font-semibold text-white transition hover:bg-[#174A91] whitespace-nowrap"
-                    >
-                      {t.common.addToCart}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Curated Combos & Smart Basket */}
-      <section className="border-y border-[#E4E8F0] bg-[#F7F8FA]">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-bold text-[#0A1D4F]">{t.home.combosTitle}</h2>
-              <p className="mt-1 text-sm text-[#55627A]">
-                Chọn gói mẫu theo quy mô hoặc tự tùy chỉnh ngân sách với Smart Basket.
-              </p>
-            </div>
-            <Link to="/smart-basket" className="text-sm font-semibold text-[#174A91] hover:underline whitespace-nowrap">
-              Tùy chỉnh Smart Basket
-            </Link>
-          </div>
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {combos.map((c) => (
-              <div key={c.id} className="flex flex-col justify-between rounded-2xl border border-[#E4E8F0] bg-white p-6">
-                <div>
-                  <p className="text-xs text-[#55627A]">
-                    {c.peopleCount} {locale === 'en' ? 'people' : 'người'} · DEMO
-                  </p>
-                  <h3 className="mt-2 text-lg font-bold text-[#0A1D4F]">
-                    {locale === 'en' ? c.titleEn : c.titleVi}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#55627A]">{c.descriptionVi}</p>
-                </div>
-                <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#E4E8F0] pt-4">
-                  <span className="text-base font-bold text-[#0A1D4F] tabular-nums">
-                    {formatVnd(c.bundlePriceVnd, locale)}
-                  </span>
-                  <Link
-                    to={`/smart-basket?preset=${c.audience}`}
-                    className="inline-flex min-h-[40px] items-center rounded-xl border border-[#D4DBE7] px-4 text-xs font-semibold text-[#0A1D4F] hover:bg-[#F7F8FA] whitespace-nowrap"
-                  >
-                    Xem & chỉnh sửa
-                  </Link>
-                </div>
-              </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* S2B2C Overview (Concise, transparent, zero hype) */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <h2 className="text-2xl font-bold text-[#0A1D4F]">{t.home.howItWorksTitle}</h2>
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-          <div className="border-t border-[#0A1D4F] pt-4">
-            <p className="text-xs font-semibold text-[#174A91]">01. Supply (S)</p>
-            <h3 className="mt-1 text-base font-bold text-[#0A1D4F]">Nguồn cung & Đối soát</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#55627A]">
-              NEXA tổ chức danh mục hàng hóa thiết yếu, kiểm duyệt nhà cung cấp, kho vận, chính sách quyền lợi có ngân sách và sổ cái bất biến.
-            </p>
+        {/* Featured Essentials — 2-col mobile / 3-col tablet / 4-col desktop + One-Touch Add */}
+        <section className="nexa-section">
+          <div className="nexa-section-heading">
+            <h2>{en ? 'For your daily needs' : 'Thiết yếu cho bạn'}</h2>
+            <Link to="/market" className="nexa-more">
+              <span>{t.home.seeAll}</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
           </div>
-          <div className="border-t border-[#168744] pt-4">
-            <p className="text-xs font-semibold text-[#168744]">02. Business & Shop (B)</p>
-            <h3 className="mt-1 text-base font-bold text-[#0A1D4F]">Điểm bán & Đối tác</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#55627A]">
-              Tạp hóa, văn phòng, CTV/Creator và đối tác dịch vụ địa phương sở hữu gian hàng số/QR riêng — không ép nhập kho hay mua gói đầu vào.
-            </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-5">
+            {featuredProducts.map((p) => {
+              const sku = p.skus[0];
+              if (!sku) return null;
+              const available = Math.max(0, sku.stockQty - sku.reservedQty) > 0;
+              const isJustAdded = justAddedId === sku.id;
+              return (
+                <article key={p.id} className="nexa-card flex min-w-0 flex-col overflow-hidden bg-white">
+                  <Link to={`/products/${p.id}`} className="block">
+                    <ProductVisual product={p} />
+                  </Link>
+                  <div className="flex flex-1 flex-col p-3 sm:p-4">
+                    <p className="truncate text-[11px] text-[#55627A]">{sku.label}</p>
+                    <Link
+                      to={`/products/${p.id}`}
+                      className="mt-1 line-clamp-2 min-h-[2.45rem] text-sm font-bold leading-snug text-[#0A1D4F] hover:text-[#174A91] sm:text-[15px]"
+                    >
+                      {en ? p.nameEn : p.nameVi}
+                    </Link>
+                    <div className="mt-auto flex items-center justify-between gap-1.5 pt-3">
+                      <div className="min-w-0">
+                        <p className="text-[clamp(0.92rem,2vw,1.18rem)] font-extrabold tabular-nums text-[#0A1D4F]">
+                          {formatVnd(sku.priceVnd, locale)}
+                        </p>
+                        <p className="truncate text-[10px] text-[#55627A] tabular-nums">
+                          {formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickAdd(sku.id)}
+                        disabled={!available}
+                        aria-label={`${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`}
+                        className={`nexa-add-button flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${
+                          isJustAdded
+                            ? 'bg-[#168744]'
+                            : 'bg-[#0A1D4F] hover:bg-[#174A91]'
+                        }`}
+                      >
+                        {isJustAdded ? (
+                          <Check className="h-5 w-5" strokeWidth={2.5} />
+                        ) : (
+                          <Plus className="h-5 w-5" strokeWidth={2.3} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-          <div className="border-t border-[#D6A532] pt-4">
-            <p className="text-xs font-semibold text-[#B87A14]">03. Consumer (C)</p>
-            <h3 className="mt-1 text-base font-bold text-[#0A1D4F]">Người tiêu dùng chủ động</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#55627A]">
-              Mua theo nhu cầu thực, so sánh giá đơn vị rõ ràng, tự nguyện chia sẻ khi hài lòng. Quyền lợi được mở theo từng cổng phê duyệt chính thức.
+          {featuredProducts.length === 0 && (
+            <p className="py-6 text-sm text-[#55627A]" role="status">
+              {en ? 'No featured products available.' : 'Chưa có sản phẩm nổi bật.'}
             </p>
-          </div>
-        </div>
-      </section>
+          )}
+        </section>
 
-      {/* FAQ */}
-      <section className="mx-auto max-w-4xl px-4 pb-16 pt-4 sm:px-6">
-        <h2 className="text-2xl font-bold text-[#0A1D4F]">{t.home.faqTitle}</h2>
-        <div className="mt-6 divide-y divide-[#E4E8F0] border-y border-[#E4E8F0]">
-          {faqs.map((faq) => {
-            const open = openFaqId === faq.id;
-            return (
-              <div key={faq.id} className="py-4">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqId(open ? null : faq.id)}
-                  className="flex w-full items-center justify-between gap-4 text-left text-sm font-semibold text-[#0A1D4F] sm:text-base"
-                  aria-expanded={open}
-                >
-                  <span>{locale === 'en' ? faq.questionEn : faq.questionVi}</span>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-[#55627A] transition-transform ${open ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                {open && (
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#55627A]">
-                    {locale === 'en' ? faq.answerEn : faq.answerVi}
-                  </p>
-                )}
+        {/* Smart Basket Banner */}
+        <section className="nexa-section">
+          <Link
+            to="/smart-basket"
+            className="flex items-center justify-between gap-4 rounded-[22px] bg-[#E9F4EC] p-5 transition hover:bg-[#DFEFE4] sm:p-7"
+          >
+            <div className="flex items-center gap-3.5 sm:gap-5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#168744] text-white sm:h-16 sm:w-16">
+                <ShoppingBasket className="h-6 w-6 sm:h-7 sm:w-7" />
+              </span>
+              <div>
+                <h2 className="text-base font-extrabold text-[#0A1D4F] sm:text-lg">
+                  {en ? 'Smart Basket' : 'Giỏ nhu cầu thông minh'}
+                </h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#475569] sm:text-sm">
+                  {en
+                    ? 'Set your budget and build your household basket in one tap.'
+                    : 'Chọn ngân sách, gợi ý giỏ thiết yếu theo số người dùng.'}
+                </p>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+            <ArrowRight className="h-5 w-5 shrink-0 text-[#168744]" />
+          </Link>
+
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-sm font-semibold">
+            {user && (
+              <Link to="/orders" className="inline-flex items-center gap-1.5 text-[#174A91] hover:underline">
+                <span>{en ? 'Reorder from past orders' : 'Mua lại từ đơn hàng'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+            <Link to="/rewards" className="inline-flex items-center gap-1.5 text-[#0A1D4F] hover:text-[#174A91] hover:underline">
+              <Share2 className="h-4 w-4 text-[#D6A532]" />
+              <span>{en ? 'Share & invite friends' : 'Chia sẻ & giới thiệu bạn bè'}</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* Curated Combos */}
+        {combos.length > 0 && (
+          <section className="nexa-section">
+            <div className="nexa-section-heading">
+              <h2>{t.home.combosTitle}</h2>
+              <Link to="/smart-basket" className="nexa-more">
+                <span>{en ? 'Customize' : 'Tùy chỉnh'}</span>
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+              {combos.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/smart-basket?preset=${c.audience}`}
+                  className="nexa-card flex items-center justify-between gap-3 bg-white p-4 sm:p-5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#168744]">
+                      {c.peopleCount} {en ? 'people' : 'người'} · DEMO
+                    </p>
+                    <h3 className="mt-1 truncate font-bold text-[#0A1D4F]">
+                      {en ? c.titleEn : c.titleVi}
+                    </h3>
+                    <p className="mt-1.5 text-sm font-extrabold text-[#0A1D4F] tabular-nums">
+                      {formatVnd(c.bundlePriceVnd, locale)}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[#55627A]" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Grow with NEXA — Compact 3-Card Strip */}
+        <section className="nexa-section">
+          <div className="nexa-section-heading">
+            <h2>{en ? 'Grow with NEXA' : 'Cùng NEXA phát triển'}</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+            {journeys.map(({ to, Icon, title, desc }) => (
+              <Link key={to} to={to} className="nexa-card flex items-center gap-3.5 bg-white p-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8EFFC] text-[#174A91]">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-extrabold text-[#0A1D4F]">{title}</h3>
+                  <p className="mt-0.5 text-xs text-[#55627A]">{desc}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#174A91]" />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Clean FAQ Accordion */}
+        <section className="nexa-section pb-10 sm:pb-14">
+          <div className="nexa-section-heading">
+            <h2>{t.home.faqTitle}</h2>
+            <Link to="/help" className="nexa-more">
+              <span>{en ? 'Help' : 'Trợ giúp'}</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="nexa-card divide-y divide-[#E4E8F0] bg-white px-4 sm:px-6">
+            {faqs.map((faq) => {
+              const open = openFaqId === faq.id;
+              return (
+                <div key={faq.id} className="py-3">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenFaqId(open ? null : faq.id)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left text-sm font-semibold text-[#0A1D4F]"
+                  >
+                    <span>{en ? faq.questionEn : faq.questionVi}</span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-[#55627A] transition-transform ${
+                        open ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {open && (
+                    <p className="pb-2 text-sm leading-relaxed text-[#55627A]">
+                      {en ? faq.answerEn : faq.answerVi}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 };

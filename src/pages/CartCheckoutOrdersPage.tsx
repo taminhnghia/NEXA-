@@ -4,25 +4,34 @@ import { Link, useRouter } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { CartQuote, Order } from '../shared/types.ts';
+import { ProductVisual } from '../components/ProductVisual.tsx';
 
 export const CartPage: React.FC = () => {
-  const { cart, updateCartQty, removeFromCart, locale, api, activeShopSlug, user } = useNexa();
+  const { bootstrap, cart, updateCartQty, removeFromCart, locale, api, activeShopSlug, user } = useNexa();
   const { navigate } = useRouter();
   const [voucher, setVoucher] = useState('');
   const [quote, setQuote] = useState<CartQuote | null>(null);
   const [loading, setLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const loadQuote = async (code?: string) => {
     if (cart.length === 0) {
       setQuote(null);
+      setQuoteError(null);
       return;
     }
     setLoading(true);
-    const res = await api<CartQuote>('/api/cart/quote', {
-      method: 'POST',
-      body: JSON.stringify({ items: cart, voucherCode: code ?? voucher }),
-    });
-    if (res.ok) setQuote(res.data);
+    setQuoteError(null);
+    try {
+      const res = await api<CartQuote & { message?: string }>('/api/cart/quote', {
+        method: 'POST',
+        body: JSON.stringify({ items: cart, voucherCode: code ?? voucher }),
+      });
+      if (res.ok) setQuote(res.data);
+      else setQuoteError(res.data.message || 'Không tính được báo giá từ máy chủ. Vui lòng thử lại.');
+    } catch {
+      setQuoteError('Lỗi kết nối khi kiểm tra giỏ hàng.');
+    }
     setLoading(false);
   };
 
@@ -59,53 +68,69 @@ export const CartPage: React.FC = () => {
 
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="divide-y divide-[#E4E8F0] rounded-2xl border border-[#E4E8F0] bg-white lg:col-span-7">
-          {(quote?.lines || []).map((line) => (
-            <div key={line.skuId} className="flex items-start justify-between gap-4 p-4 sm:p-5">
-              <div className="flex-1">
-                <Link to={`/products/${line.productId}`} className="text-sm font-bold text-[#0A1D4F] hover:text-[#174A91]">
-                  {line.productNameVi}
-                </Link>
-                <p className="mt-0.5 text-xs text-[#55627A] tabular-nums">
-                  {line.skuLabel} · {formatVnd(line.unitPriceVnd, locale)} ({line.unitPricePerStdLabel})
-                </p>
-                {!line.inStock && (
-                  <p className="mt-1 text-xs font-semibold text-[#ED2532]">
-                    Chỉ còn {line.availableStock} khả dụng
-                  </p>
+          {quoteError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#ED2532]/5 p-4 text-xs text-[#ED2532]" role="alert">
+              <span>{quoteError}</span>
+              <button type="button" onClick={() => void loadQuote()} className="font-bold underline">Thử lại</button>
+            </div>
+          )}
+          {(quote?.lines || []).map((line) => {
+            const prod = bootstrap?.products.find((p) => p.id === line.productId);
+            return (
+              <div key={line.skuId} className="flex items-start justify-between gap-3 p-4 sm:gap-4 sm:p-5">
+                {prod && (
+                  <Link to={`/products/${line.productId}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E4E8F0]">
+                    <ProductVisual product={prod} className="h-full w-full" compact />
+                  </Link>
                 )}
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="inline-flex items-center rounded-lg border border-[#D4DBE7]">
+                <div className="min-w-0 flex-1">
+                  <Link to={`/products/${line.productId}`} className="text-sm font-bold text-[#0A1D4F] hover:text-[#174A91]">
+                    {line.productNameVi}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-[#55627A] tabular-nums">
+                    {line.skuLabel} · {formatVnd(line.unitPriceVnd, locale)} ({line.unitPricePerStdLabel})
+                  </p>
+                  {!line.inStock && (
+                    <p className="mt-1 text-xs font-semibold text-[#ED2532]">
+                      Chỉ còn {line.availableStock} khả dụng
+                    </p>
+                  )}
+                  <div className="mt-3 flex items-center gap-2.5">
+                    <div className="inline-flex items-center rounded-xl border border-[#D4DBE7] bg-white">
+                      <button
+                        type="button"
+                        aria-label="Giảm số lượng"
+                        onClick={() => updateCartQty(line.skuId, line.quantity - 1)}
+                        className="h-10 w-10 text-base font-semibold active:scale-95"
+                      >
+                        −
+                      </button>
+                      <span className="w-8 text-center text-xs font-bold tabular-nums">{line.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label="Tăng số lượng"
+                        onClick={() => updateCartQty(line.skuId, line.quantity + 1)}
+                        className="h-10 w-10 text-base font-semibold active:scale-95"
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => updateCartQty(line.skuId, line.quantity - 1)}
-                      className="h-9 w-9 text-sm font-semibold"
+                      onClick={() => removeFromCart(line.skuId)}
+                      aria-label="Xóa sản phẩm"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[#55627A] hover:bg-[#F0F3F8] hover:text-[#ED2532]"
                     >
-                      −
-                    </button>
-                    <span className="w-8 text-center text-xs font-bold tabular-nums">{line.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => updateCartQty(line.skuId, line.quantity + 1)}
-                      className="h-9 w-9 text-sm font-semibold"
-                    >
-                      +
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeFromCart(line.skuId)}
-                    aria-label="Xóa sản phẩm"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-[#55627A] hover:bg-[#F0F3F8] hover:text-[#ED2532]"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
                 </div>
+                <p className="shrink-0 text-sm font-bold text-[#0A1D4F] tabular-nums">
+                  {formatVnd(line.lineTotalVnd, locale)}
+                </p>
               </div>
-              <p className="text-sm font-bold text-[#0A1D4F] tabular-nums">
-                {formatVnd(line.lineTotalVnd, locale)}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="lg:col-span-5">

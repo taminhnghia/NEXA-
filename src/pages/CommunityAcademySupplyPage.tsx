@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, CheckCircle2, LogOut, Shield, Truck } from 'lucide-react';
+import { BookOpen, CheckCircle2, Heart, LogOut, MapPin, Shield, Trash2, Truck } from 'lucide-react';
 import { Link } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { UserProfile, UserRole, WarehouseHub } from '../shared/types.ts';
 import { ShareButton } from '../components/ShareButton.tsx';
-import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 import {
   CustomerConnectPanel,
   IntelligentOnboardingCard,
@@ -258,7 +257,13 @@ export const HelpCenterPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-extrabold text-[#0A1D4F]">Trung tâm Trợ giúp & Chính sách DEMO</h1>
+      <h1 className="text-2xl font-extrabold text-[#0A1D4F]">Trung tâm Trợ giúp & Chính sách</h1>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Link to="/about" className="rounded-xl border border-[#E4E8F0] bg-white p-3.5 text-xs font-bold text-[#0A1D4F] hover:border-[#174A91]">Giới thiệu NEXA</Link>
+        <Link to="/wiki" className="rounded-xl border border-[#E4E8F0] bg-white p-3.5 text-xs font-bold text-[#0A1D4F] hover:border-[#174A91]">NEXA Wiki</Link>
+        <Link to="/shop/roar-coffee" className="rounded-xl border border-[#E4E8F0] bg-white p-3.5 text-xs font-bold text-[#0A1D4F] hover:border-[#174A91]">ROAR Coffee</Link>
+        <Link to="/account" className="rounded-xl border border-[#E4E8F0] bg-white p-3.5 text-xs font-bold text-[#0A1D4F] hover:border-[#174A91]">Tài khoản & Đồng ý</Link>
+      </div>
       <div className="mt-6 space-y-4">
         {(bootstrap?.faqs || []).map((f) => (
           <div key={f.id} className="rounded-2xl border border-[#E4E8F0] bg-white p-5">
@@ -273,6 +278,193 @@ export const HelpCenterPage: React.FC = () => {
         <textarea required value={msg} onChange={(e) => setMsg(e.target.value)} rows={3} placeholder="Mô tả vấn đề cần hỗ trợ..." className="w-full rounded-xl border border-[#D4DBE7] bg-white p-3 text-sm" />
         <button type="submit" className="min-h-[44px] rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white">Gửi phiếu hỗ trợ</button>
       </form>
+    </div>
+  );
+};
+
+const ADDRESS_BOOK_KEY = 'nexa_saved_addresses_v1';
+const WISHLIST_KEY = 'nexa_roar_wishlist_v1';
+
+interface SavedAddressItem {
+  id: string;
+  label: string;
+  recipient: string;
+  phone: string;
+  detail: string;
+  isDefault: boolean;
+}
+
+const SavedAddressesAndWishlist: React.FC = () => {
+  const { bootstrap, notify, locale } = useNexa();
+  const [addresses, setAddresses] = useState<SavedAddressItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(ADDRESS_BOOK_KEY);
+      return raw ? (JSON.parse(raw) as SavedAddressItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(WISHLIST_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [label, setLabel] = useState('Nhà riêng');
+  const [recipient, setRecipient] = useState('');
+  const [phone, setPhone] = useState('');
+  const [detail, setDetail] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ADDRESS_BOOK_KEY, JSON.stringify(addresses));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [addresses]);
+
+  const addAddress = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipient.trim() || !phone.trim() || !detail.trim()) return;
+    const item: SavedAddressItem = {
+      id: `addr-${Date.now()}`,
+      label: label.trim() || 'Địa chỉ',
+      recipient: recipient.trim(),
+      phone: phone.trim(),
+      detail: detail.trim(),
+      isDefault: addresses.length === 0,
+    };
+    setAddresses((prev) => [item, ...prev]);
+    setRecipient('');
+    setPhone('');
+    setDetail('');
+    setAdding(false);
+    notify('Đã lưu địa chỉ trên thiết bị (chưa đồng bộ cloud).', 'success');
+  };
+
+  const removeAddress = (id: string) => {
+    setAddresses((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      if (next.length > 0 && !next.some((a) => a.isDefault)) {
+        next[0] = { ...next[0], isDefault: true };
+      }
+      return next;
+    });
+  };
+
+  const setDefaultAddress = (id: string) => {
+    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
+  };
+
+  const removeWishlist = (productId: string) => {
+    const next = wishlistIds.filter((id) => id !== productId);
+    setWishlistIds(next);
+    try {
+      window.localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  };
+
+  const savedProducts = (bootstrap?.products || []).filter((p) => wishlistIds.includes(p.id));
+
+  return (
+    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* Saved Addresses */}
+      <section className="rounded-2xl border border-[#E4E8F0] bg-white p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-[#174A91]" />
+            <h3 className="text-base font-bold text-[#0A1D4F]">Sổ địa chỉ nhận hàng</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdding((v) => !v)}
+            className="text-xs font-semibold text-[#174A91] hover:underline"
+          >
+            {adding ? 'Đóng' : '+ Thêm địa chỉ'}
+          </button>
+        </div>
+        <p className="mt-1 text-[11px] text-[#55627A]">
+          Lưu cục bộ trên thiết bị này; sẽ đồng bộ tài khoản sau khi kết nối Supabase.
+        </p>
+
+        {adding && (
+          <form onSubmit={addAddress} className="mt-3 space-y-2.5 rounded-xl bg-[#F7F8FA] p-3.5">
+            <div className="grid grid-cols-2 gap-2">
+              <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nhãn (Nhà/Văn phòng)" className="min-h-[40px] rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs" />
+              <input required value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="Người nhận" className="min-h-[40px] rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs" />
+            </div>
+            <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Số điện thoại" className="min-h-[40px] w-full rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs" />
+            <input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Số nhà, đường, phường, quận, tỉnh/TP" className="min-h-[40px] w-full rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs" />
+            <button type="submit" className="min-h-[40px] w-full rounded-xl bg-[#0A1D4F] text-xs font-semibold text-white">
+              Lưu địa chỉ
+            </button>
+          </form>
+        )}
+
+        {addresses.length === 0 ? (
+          <p className="mt-3 text-xs text-[#55627A]">Chưa có địa chỉ nào được lưu.</p>
+        ) : (
+          <ul className="mt-3 space-y-2.5">
+            {addresses.map((a) => (
+              <li key={a.id} className="flex items-start justify-between gap-3 rounded-xl border border-[#E4E8F0] p-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#0A1D4F]">
+                    {a.label} · {a.recipient}
+                    {a.isDefault && <span className="ml-2 rounded bg-[#168744]/10 px-1.5 py-0.5 text-[10px] text-[#168744]">Mặc định</span>}
+                  </p>
+                  <p className="mt-0.5 text-[#55627A]">{a.phone}</p>
+                  <p className="mt-0.5 text-[#55627A]">{a.detail}</p>
+                  {!a.isDefault && (
+                    <button type="button" onClick={() => setDefaultAddress(a.id)} className="mt-1 font-semibold text-[#174A91] hover:underline">
+                      Đặt làm mặc định
+                    </button>
+                  )}
+                </div>
+                <button type="button" aria-label="Xóa địa chỉ" onClick={() => removeAddress(a.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#55627A] hover:bg-[#F0F3F8] hover:text-[#ED2532]">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Wishlist */}
+      <section className="rounded-2xl border border-[#E4E8F0] bg-white p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Heart className="h-4 w-4 text-[#ED2532]" />
+            <h3 className="text-base font-bold text-[#0A1D4F]">Sản phẩm yêu thích ({savedProducts.length})</h3>
+          </div>
+          <Link to="/shop/roar-coffee" className="text-xs font-semibold text-[#174A91] hover:underline">
+            Xem ROAR Coffee
+          </Link>
+        </div>
+        {savedProducts.length === 0 ? (
+          <p className="mt-3 text-xs text-[#55627A]">
+            Chưa có sản phẩm yêu thích. Chạm biểu tượng trái tim trên gian hàng ROAR Coffee để lưu lại.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2.5">
+            {savedProducts.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E8F0] p-3 text-xs">
+                <Link to={`/products/${p.id}`} className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-[#0A1D4F] hover:text-[#174A91]">{p.nameVi}</p>
+                  <p className="mt-0.5 font-semibold text-[#5C341D] tabular-nums">{formatVnd(p.skus[0].priceVnd, locale)}</p>
+                </Link>
+                <button type="button" aria-label="Bỏ yêu thích" onClick={() => removeWishlist(p.id)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#ED2532] hover:bg-[#FEE2E2]">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };
@@ -309,9 +501,9 @@ export const AccountPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-extrabold text-[#0A1D4F] sm:text-3xl">NEXA Life ID — Tài khoản cá nhân</h1>
-      <div className="mt-4">
-        <PWAInstallButton variant="card" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-extrabold text-[#0A1D4F] sm:text-3xl">NEXA Life ID — Tài khoản cá nhân</h1>
+        <p className="text-xs text-[#55627A]">Dùng nút cài app ở thanh đầu trang để thêm vào màn hình chính.</p>
       </div>
 
       {user ? (
@@ -463,6 +655,8 @@ export const AccountPage: React.FC = () => {
           </details>
         </div>
       )}
+
+      <SavedAddressesAndWishlist />
     </div>
   );
 };

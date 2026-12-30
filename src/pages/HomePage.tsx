@@ -22,7 +22,6 @@ import { useNexa } from '../lib/context.tsx';
 import { formatUnitPrice, formatVnd, getDict } from '../shared/i18n.ts';
 import { VoiceSearchBar } from '../components/VoiceSearchBar.tsx';
 import { ProductVisual } from '../components/ProductVisual.tsx';
-import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 
 export const HomePage: React.FC = () => {
   const { bootstrap, locale, addToCart, user, cartCount } = useNexa();
@@ -248,15 +247,18 @@ export const HomePage: React.FC = () => {
             {featuredProducts.map((p) => {
               const sku = p.skus[0];
               if (!sku) return null;
-              const available = Math.max(0, sku.stockQty - sku.reservedQty) > 0;
+              const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+              const available = !isUnverified && Math.max(0, sku.stockQty - sku.reservedQty) > 0;
               const isJustAdded = justAddedId === sku.id;
               return (
                 <article key={p.id} className="nexa-card flex min-w-0 flex-col overflow-hidden bg-white">
                   <Link to={`/products/${p.id}`} className="block">
-                    <ProductVisual product={p} />
+                    <ProductVisual product={p.imageUrl ? p : { ...p, imageUrl: sku.imageUrl }} />
                   </Link>
                   <div className="flex flex-1 flex-col p-3 sm:p-4">
-                    <p className="truncate text-[11px] text-[#55627A]">{sku.label}</p>
+                    <p className="truncate text-[11px] text-[#55627A]">
+                      {sku.label}{isUnverified ? (en ? ' · Ref. only' : ' · Chờ tồn kho') : ''}
+                    </p>
                     <Link
                       to={`/products/${p.id}`}
                       className="mt-1 line-clamp-2 min-h-[2.45rem] text-sm font-bold leading-snug text-[#0A1D4F] hover:text-[#174A91] sm:text-[15px]"
@@ -276,8 +278,12 @@ export const HomePage: React.FC = () => {
                         type="button"
                         onClick={() => handleQuickAdd(sku.id)}
                         disabled={!available}
-                        aria-label={`${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`}
-                        className={`nexa-add-button flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${
+                        aria-label={
+                          isUnverified
+                            ? (en ? 'Stock unverified' : 'Chưa xác nhận tồn kho')
+                            : `${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`
+                        }
+                        className={`nexa-add-button flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:cursor-not-allowed disabled:bg-[#C5CFE0] ${
                           isJustAdded
                             ? 'bg-[#168744]'
                             : 'bg-[#0A1D4F] hover:bg-[#174A91]'
@@ -394,11 +400,6 @@ export const HomePage: React.FC = () => {
               </Link>
             ))}
           </div>
-        </section>
-
-        {/* Subtle PWA Install Card */}
-        <section className="nexa-section">
-          <PWAInstallButton variant="card" />
         </section>
 
         {/* Clean FAQ Accordion */}

@@ -22,6 +22,7 @@ import {
 } from './pages/CommunityAcademySupplyPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
 import { RoarBrandStorePage } from './pages/RoarBrandStorePage.tsx';
+import { AboutCommercialPage, WikiPage } from './pages/AboutWikiPage.tsx';
 
 function RouteSwitch() {
   const { path } = useRouter();
@@ -111,6 +112,8 @@ function RouteSwitch() {
   }
   if (path === '/community' || path === '/creator') return <CommunityPage />;
   if (path === '/academy') return <AcademyPage />;
+  if (path === '/about') return <AboutCommercialPage />;
+  if (path === '/wiki') return <WikiPage />;
   if (path === '/help') return <HelpCenterPage />;
   if (path === '/account' || path === '/auth') return <AccountPage />;
 

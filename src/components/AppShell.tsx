@@ -222,7 +222,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     EN
                   </button>
                 </div>
-                <PWAInstallButton variant="inline" label="Cài ứng dụng" />
               </div>
             </div>
 
@@ -241,9 +240,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <h4 className="text-sm font-bold text-[#0A1D4F]">{t.footer.policies}</h4>
               <ul className="mt-3 space-y-2 text-sm text-[#55627A]">
                 <li><Link to="/rewards" className="hover:text-[#0A1D4F]">Quyền lợi & Sổ cái</Link></li>
+                <li><Link to="/about" className="hover:text-[#0A1D4F]">Giới thiệu thương mại</Link></li>
+                <li><Link to="/wiki" className="hover:text-[#0A1D4F]">NEXA Wiki</Link></li>
                 <li><Link to="/roadmap/digital-economy" className="hover:text-[#0A1D4F]">{t.footer.roadmap}</Link></li>
                 <li><Link to="/academy" className="hover:text-[#0A1D4F]">{t.footer.academy}</Link></li>
-                <li><Link to="/community" className="hover:text-[#0A1D4F]">Cộng đồng & Quỹ</Link></li>
                 <li><Link to="/help" className="hover:text-[#0A1D4F]">{t.footer.help}</Link></li>
               </ul>
             </div>

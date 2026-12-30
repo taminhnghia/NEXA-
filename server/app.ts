@@ -97,10 +97,23 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/version', (_req, res) => {
+  const commitSha =
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.GITHUB_SHA ||
+    process.env.BUILD_COMMIT_SHA ||
+    'LOCAL_NO_GIT';
   res.json({
     app: 'NEXA-LIFE',
-    version: '1.0.0-preview',
+    version: '3.2.0-pilot-prep',
     mode: store.state.appMode,
+    commitSha,
+    deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
+    catalogSnapshot: {
+      brand: 'ROAR Coffee',
+      prCommit: '381550f1c622a03d63ca2e8a0cd03e14960ba753',
+      products: 45,
+      skus: 70,
+    },
     buildDate: '2026-12-30',
   });
 });
@@ -155,8 +168,14 @@ app.get('/api/products', (req, res) => {
   const items = store.state.products.filter((p) => {
     if (categorySlug && p.categorySlug !== categorySlug) return false;
     if (!q) return true;
-    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary}`.toLowerCase();
-    return hay.includes(q);
+    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.sourceProductCode || ''} ${p.sourceSlug || ''}`.toLowerCase();
+    if (hay.includes(q)) return true;
+    return p.skus.some(
+      (s) =>
+        s.skuCode.toLowerCase().includes(q) ||
+        (s.barcode ? s.barcode.toLowerCase().includes(q) : false) ||
+        s.label.toLowerCase().includes(q),
+    );
   });
   return res.json({
     products: items.map(sanitizeProductPublic),
@@ -702,6 +721,13 @@ app.post('/api/orders', (req, res) => {
 
   const quote = store.quoteCart(parsed.data.items, parsed.data.voucherCode);
   if (quote.lines.length === 0) return res.status(400).json({ error: 'EMPTY_ORDER' });
+  if (quote.lines.some((l) => l.unverifiedStock || l.orderable === false)) {
+    return res.status(409).json({
+      error: 'UNVERIFIED_STOCK',
+      message: 'Một số sản phẩm đang ở trạng thái snapshot chưa xác nhận tồn kho thật — chưa mở đặt hàng.',
+      warnings: quote.warnings,
+    });
+  }
   if (quote.lines.some((l) => !l.inStock)) {
     return res.status(409).json({ error: 'OUT_OF_STOCK', message: 'Một số sản phẩm không đủ tồn kho.', warnings: quote.warnings });
   }
@@ -1550,14 +1576,14 @@ app.post('/api/admin/token-lab/simulate', (req, res) => {
 app.get('/api/admin/setup', (req, res) => {
   const user = requireRole(req, res, ['superadmin']);
   if (!user) return;
-  return res.json(store.getReadiness());
+  return res.json(store.getAdminSetupReport());
 });
 
 app.post('/api/admin/setup/check', (req, res) => {
   const user = requireRole(req, res, ['superadmin']);
   if (!user) return;
   store.recordAudit(user.id, user.name, user.activeRole, 'READINESS_CHECK', 'system', 'SUCCESS', 'Kiểm tra trạng thái không phá hủy (non-destructive).');
-  return res.json(store.getReadiness());
+  return res.json(store.getAdminSetupReport());
 });
 
 app.post('/api/admin/flags', (req, res) => {

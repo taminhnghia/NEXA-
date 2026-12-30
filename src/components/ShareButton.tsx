@@ -145,6 +145,26 @@ export const ShareButton: React.FC<{
                 <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
               </button>
             </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void copyLink();
+                  notify('Đã sao chép liên kết — mở Zalo và dán để chia sẻ.', 'info');
+                }}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#174A91]/25 bg-[#174A91]/5 px-3 text-xs font-semibold text-[#174A91] hover:bg-[#174A91]/10"
+              >
+                Chia sẻ qua Zalo
+              </button>
+              <a
+                href={`https://zalo.me/share?url=${encodeURIComponent(shareUrl)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#D4DBE7] bg-white px-3 text-xs font-semibold text-[#0A1D4F] hover:bg-[#F7F8FA]"
+              >
+                Mở Zalo Share
+              </a>
+            </div>
             <p className="mt-3 text-xs text-[#55627A]">
               NEXA không tự gửi tin nhắn, không đọc danh bạ và không gắn PII vào liên kết chia sẻ.
             </p>

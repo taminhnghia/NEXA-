@@ -21,6 +21,7 @@ import {
   SupplyWarehousePage,
 } from './pages/CommunityAcademySupplyPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
+import { RoarBrandStorePage } from './pages/RoarBrandStorePage.tsx';
 
 function RouteSwitch() {
   const { path } = useRouter();
@@ -67,8 +68,13 @@ function RouteSwitch() {
   const catMatch = matchRoute('/categories/:slug', path);
   if (catMatch) return <MarketPage initialCategory={catMatch.slug} />;
 
+  if (path === '/shop/roar-coffee') return <RoarBrandStorePage />;
+
   const brandMatch = matchRoute('/brands/:id', path);
-  if (brandMatch) return <MarketPage initialBrand={brandMatch.id} />;
+  if (brandMatch) {
+    if (brandMatch.id === 'br-roar' || brandMatch.id === 'roar-coffee') return <RoarBrandStorePage />;
+    return <MarketPage initialBrand={brandMatch.id} />;
+  }
 
   const prodMatch = matchRoute('/products/:id', path);
   if (prodMatch) return <ProductDetailPage productId={prodMatch.id} />;

@@ -325,9 +325,12 @@ class NexaStore {
         continue;
       }
       const { product, sku } = found;
-      const availableStock = Math.max(0, sku.stockQty - sku.reservedQty);
-      const inStock = availableStock >= qty;
-      if (!inStock) {
+      const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+      const availableStock = isUnverified ? 0 : Math.max(0, sku.stockQty - sku.reservedQty);
+      const inStock = !isUnverified && availableStock >= qty;
+      if (isUnverified) {
+        warnings.push(`${product.nameVi} (${sku.label}): chưa xác nhận tồn kho thật — chưa mở đặt hàng.`);
+      } else if (!inStock) {
         warnings.push(`${product.nameVi} (${sku.label}) chỉ còn ${availableStock} sản phẩm khả dụng.`);
       }
       const lineTotalVnd = sku.priceVnd * qty;
@@ -343,6 +346,8 @@ class NexaStore {
         lineTotalVnd,
         availableStock,
         inStock,
+        orderable: !isUnverified,
+        unverifiedStock: isUnverified,
       });
     }
 
@@ -538,8 +543,9 @@ class NexaStore {
       },
       ownerVerification: {
         status: 'PENDING_VERIFICATION',
-        ownerEmail: OWNER_EMAIL,
-        note: 'Cần xác minh Auth UUID server-side và quyền Owner tại GitHub/Vercel/Supabase.',
+        ownerEmailConfigured: Boolean(process.env.NEXA_OWNER_EMAIL),
+        ownerUidConfigured: Boolean(process.env.NEXA_OWNER_AUTH_UID),
+        note: 'Cần xác minh Auth UUID server-side và quyền Owner tại GitHub/Vercel/Supabase. Email Owner được ẩn khỏi endpoint công khai.',
       },
       payment: {
         status: payosEnvPresent ? 'ENV_ONLY_UNVERIFIED' : 'SIMULATOR_ONLY',
@@ -574,9 +580,35 @@ class NexaStore {
       verifiedRead,
       verifiedWrite,
       readyForProduction,
+      statusSummary: {
+        configured: {
+          supabase: supabaseEnvPresent,
+          payos: payosEnvPresent,
+          zaloOa: zaloOaEnvPresent,
+          ownerEmailEnv: Boolean(process.env.NEXA_OWNER_EMAIL),
+          ownerUidEnv: Boolean(process.env.NEXA_OWNER_AUTH_UID),
+        },
+        verifiedRead,
+        verifiedWrite,
+        approved: false,
+      },
       checkedAt: new Date().toISOString(),
       gates,
       flags: this.state.flags,
+    };
+  }
+
+  getAdminSetupReport() {
+    const publicReadiness = this.getReadiness();
+    return {
+      ...publicReadiness,
+      gates: {
+        ...publicReadiness.gates,
+        ownerVerification: {
+          ...publicReadiness.gates.ownerVerification,
+          ownerEmail: OWNER_EMAIL,
+        },
+      },
       ownerMatrix: SEED_OWNER_MATRIX,
     };
   }

@@ -29,6 +29,7 @@ import type {
   VoucherDef,
   WarehouseHub,
 } from './types.ts';
+import { ROAR_CATALOG_META, ROAR_CATALOG_PRODUCTS } from './catalog/roarAdapter.ts';
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   commercialActivated: false,
@@ -74,11 +75,12 @@ export const SEED_CATEGORIES: Category[] = [
   { id: 'cat-personal', slug: 'cham-soc-ca-nhan', nameVi: 'Chăm sóc cá nhân', nameEn: 'Personal Care', iconKey: 'Heart', accentColor: '#ED2532', descriptionVi: 'Chăm sóc răng miệng, dầu gội, sữa tắm thiết yếu.', descriptionEn: 'Oral care, shampoo, and everyday personal care.' },
   { id: 'cat-combo', slug: 'combo-thiet-yeu', nameVi: 'Combo thiết yếu', nameEn: 'Essential Bundles', iconKey: 'Package', accentColor: '#0A1D4F', descriptionVi: 'Gói tiêu dùng định kỳ cho gia đình, văn phòng và khu trọ.', descriptionEn: 'Ready bundles for families, offices, and shared rooms.' },
   { id: 'cat-ocop', slug: 'ocop-vung-trong', nameVi: 'OCOP & Vùng trồng', nameEn: 'OCOP & Origin', iconKey: 'Leaf', accentColor: '#166534', descriptionVi: 'Sản phẩm địa phương có truy xuất nguồn gốc chờ xác minh.', descriptionEn: 'Regional specialties pending origin verification.' },
+  { id: 'cat-nuts', slug: 'hat-dinh-duong', nameVi: 'Hạt dinh dưỡng', nameEn: 'Nuts & Snacks', iconKey: 'Sparkles', accentColor: '#92400E', descriptionVi: 'Hạt điều, mắc ca, hạnh nhân và chế phẩm từ hạt (snapshot ROAR Coffee).', descriptionEn: 'Cashew, macadamia, almond, and roasted nut snacks.' },
 ];
 
 export const SEED_BRANDS: Brand[] = [
   { id: 'br-orya', slug: 'orya-rice', name: 'ORYA Rice', type: 'own_brand_draft', originLabel: 'Đồng bằng sông Cửu Long (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Thương hiệu gạo trong hồ sơ dự án — đang chờ xác minh pháp lý & quy cách.', summaryEn: 'Historical rice brand draft pending verification.', accentColor: '#168744' },
-  { id: 'br-roar', slug: 'roar-coffee', name: 'ROAR Coffee', type: 'own_brand_draft', originLabel: 'Tây Nguyên (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Cà phê rang xay & phin giấy — dữ liệu hồ sơ minh họa.', summaryEn: 'Roasted and phin coffee brand draft.', accentColor: '#7C4A27' },
+  { id: 'br-roar', slug: 'roar-coffee', name: 'ROAR Coffee', type: 'own_brand_draft', originLabel: 'Tây Nguyên & Lâm Đồng (Source Snapshot)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Thương hiệu mở màn đầu tiên trên NEXA Shop — ${ROAR_CATALOG_META.productCount} sản phẩm / ${ROAR_CATALOG_META.skuCount} SKU từ snapshot chính thức (chưa mở đặt hàng khi chưa xác nhận tồn kho thật).`, summaryEn: `First launch brand on NEXA Shop — ${ROAR_CATALOG_META.productCount} products / ${ROAR_CATALOG_META.skuCount} SKUs staged from source snapshot.`, accentColor: '#5C341D' },
   { id: 'br-830', slug: '830-cafe', name: '830 Cafe', type: 'own_brand_draft', originLabel: 'Lâm Đồng (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Dòng cà phê tiện lợi văn phòng và quán nhỏ — mẫu DEMO.', summaryEn: 'Convenient coffee line for offices and kiosks.', accentColor: '#5C3A21' },
   { id: 'br-cora', slug: 'cora-milk', name: 'CORA Milk', type: 'own_brand_draft', originLabel: 'Mộc Châu (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Sữa dinh dưỡng gia đình trong hồ sơ NEXA — chờ phê duyệt.', summaryEn: 'Family dairy line pending commercial approval.', accentColor: '#174A91' },
   { id: 'br-suvi', slug: 'suvi-sugar', name: 'SUVI Sugar', type: 'own_brand_draft', originLabel: 'Tây Ninh (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Đường mía tinh luyện & đường phèn — dữ liệu DEMO.', summaryEn: 'Refined cane sugar brand draft.', accentColor: '#D6A532' },
@@ -90,8 +92,9 @@ export const SEED_BRANDS: Brand[] = [
 ];
 
 export const SEED_SUPPLIERS: SupplierRecord[] = [
+  { id: 'sup-roar-official', name: 'ROAR Coffee (Source Snapshot)', type: 'own_brand_oem', region: 'Tây Nguyên / TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ROAR_CATALOG_META.skuCount },
   { id: 'sup-01', name: 'Nhà máy Lúa Gạo Mekong (DEMO)', type: 'own_brand_oem', region: 'Cần Thơ', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 12 },
-  { id: 'sup-02', name: 'Xưởng Rang Cà Phê Đắk Lắk (DEMO)', type: 'own_brand_oem', region: 'Đắk Lắk', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 10 },
+  { id: 'sup-02', name: 'Xưởng Rang Cà Phê Đắk Lắk (DEMO)', type: 'own_brand_oem', region: 'Đắk Lắk', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 4 },
   { id: 'sup-03', name: 'Đối tác Dinh Dưỡng Sữa Bắc (DEMO)', type: 'own_brand_oem', region: 'Sơn La', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 8 },
   { id: 'sup-04', name: 'Nhà máy Đường Mía Đông Nam (DEMO)', type: 'plus_brand', region: 'Tây Ninh', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 8 },
   { id: 'sup-05', name: 'Hóa Mỹ Phẩm Gia Dụng Nam (DEMO)', type: 'plus_brand', region: 'Bình Dương', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 18 },
@@ -129,8 +132,6 @@ const RAW_PRODUCTS: RawProductDef[] = [
   { id: 'p-orya-jasmine', nameVi: 'Gạo Jasmine dẻo nhẹ ORYA (DEMO)', nameEn: 'ORYA Jasmine Rice (DEMO)', cat: 'gao-ngu-coc', brand: 'br-orya', sup: 'sup-01', glyph: 'rice', accent: '#1B7F4B', spec: 'Phù hợp bữa cơm hàng ngày', unit: 'kg', v1: { label: 'Túi 5kg', qty: 5, price: 112000, stock: 120 }, v2: { label: 'Bao 25kg', qty: 25, price: 525000, stock: 19 }, passportStatus: 'supplied_unverified', origin: 'An Giang (DEMO)' },
   { id: 'p-orya-brown', nameVi: 'Gạo lứt huyết rồng ORYA (DEMO)', nameEn: 'ORYA Red Brown Rice (DEMO)', cat: 'gao-ngu-coc', brand: 'br-orya', sup: 'sup-01', glyph: 'rice', accent: '#8B3E2F', spec: 'Đóng túi hút chân không', unit: 'kg', v1: { label: 'Túi 2kg', qty: 2, price: 68000, stock: 64 }, v2: { label: 'Túi 5kg', qty: 5, price: 160000, stock: 28 }, passportStatus: 'supplied_unverified', origin: 'Đồng Tháp (DEMO)' },
   { id: 'p-orya-oats', nameVi: 'Yến mạch cán dẹt dinh dưỡng (DEMO)', nameEn: 'Rolled Oats Pantry Pack (DEMO)', cat: 'gao-ngu-coc', brand: 'br-orya', sup: 'sup-01', glyph: 'rice', accent: '#6B7280', spec: 'Bữa sáng nhanh trong 3 phút', unit: 'kg', v1: { label: 'Hộp 500g', qty: 0.5, price: 48000, stock: 75 }, v2: { label: 'Túi 1kg', qty: 1, price: 89000, stock: 40 }, passportStatus: 'unavailable', origin: 'Chờ cập nhật' },
-  { id: 'p-roar-phin', nameVi: 'Cà phê phin truyền thống ROAR (DEMO)', nameEn: 'ROAR Traditional Phin Coffee (DEMO)', cat: 'ca-phe-do-uong', brand: 'br-roar', sup: 'sup-02', glyph: 'coffee', accent: '#6B3E26', spec: 'Rang mộc vừa, đậm vị buổi sáng', unit: 'kg', v1: { label: 'Gói 250g', qty: 0.25, price: 69000, stock: 95 }, v2: { label: 'Gói 500g', qty: 0.5, price: 129000, stock: 58 }, featured: true, passportStatus: 'verified_demo', origin: 'Buôn Ma Thuột (DEMO)' },
-  { id: 'p-roar-bean', nameVi: 'Cà phê hạt rang nguyên chất ROAR (DEMO)', nameEn: 'ROAR Whole Bean Coffee (DEMO)', cat: 'ca-phe-do-uong', brand: 'br-roar', sup: 'sup-02', glyph: 'coffee', accent: '#4A2C1D', spec: 'Dùng cho máy pha & văn phòng', unit: 'kg', v1: { label: 'Túi 500g', qty: 0.5, price: 155000, stock: 44 }, v2: { label: 'Túi 1kg', qty: 1, price: 295000, stock: 26 }, passportStatus: 'supplied_unverified', origin: 'Đắk Lắk (DEMO)' },
   { id: 'p-830-instant', nameVi: 'Cà phê sữa hòa tan 830 Cafe (DEMO)', nameEn: '830 Cafe 3-in-1 Instant (DEMO)', cat: 'ca-phe-do-uong', brand: 'br-830', sup: 'sup-02', glyph: 'coffee', accent: '#8C5A32', spec: 'Pha nhanh 30 giây, vị cân bằng', unit: 'goi', v1: { label: 'Hộp 20 gói', qty: 20, price: 58000, stock: 130 }, v2: { label: 'Túi 50 gói', qty: 50, price: 135000, stock: 62 }, featured: true, passportStatus: 'verified_demo', origin: 'Lâm Đồng (DEMO)' },
   { id: 'p-830-black', nameVi: 'Cà phê đen đá không đường 830 (DEMO)', nameEn: '830 Black Iced Coffee (DEMO)', cat: 'ca-phe-do-uong', brand: 'br-830', sup: 'sup-02', glyph: 'coffee', accent: '#2D1B12', spec: 'Tiện mang theo đi làm', unit: 'goi', v1: { label: 'Hộp 15 gói', qty: 15, price: 52000, stock: 88 }, v2: { label: 'Combo 2 hộp', qty: 30, price: 99000, stock: 41 }, passportStatus: 'supplied_unverified', origin: 'Lâm Đồng (DEMO)' },
   { id: 'p-cora-uht', nameVi: 'Sữa tươi tiệt trùng CORA Milk (DEMO)', nameEn: 'CORA Fresh UHT Milk (DEMO)', cat: 'sua-dinh-duong', brand: 'br-cora', sup: 'sup-03', glyph: 'milk', accent: '#174A91', spec: 'Ít đường, hộp tiện dụng gia đình', unit: 'l', v1: { label: 'Lốc 4 hộp 1L', qty: 4, price: 142000, stock: 74 }, v2: { label: 'Thùng 12 hộp 1L', qty: 12, price: 412000, stock: 31 }, featured: true, passportStatus: 'verified_demo', origin: 'Mộc Châu (DEMO)' },
@@ -159,7 +160,9 @@ const RAW_PRODUCTS: RawProductDef[] = [
   { id: 'p-deal-hist-1k', nameVi: 'Mẫu chiến dịch dùng thử 1K/9K/19K (CHƯA KÍCH HOẠT)', nameEn: 'Historical 1K/9K/19K Campaign Draft', cat: 'combo-thiet-yeu', brand: 'br-neno', sup: 'sup-05', glyph: 'combo', accent: '#64748B', spec: 'Chỉ lưu hồ sơ tham khảo — không bán thật', unit: 'goi', v1: { label: 'Gói mẫu nghiên cứu', qty: 1, price: 19000, stock: 0 }, v2: { label: 'Gói khảo sát', qty: 1, price: 9000, stock: 0 }, isCombo: true, histLabel: 'HISTORICAL — CHƯA ACTIVE', passportStatus: 'unavailable', origin: 'Dữ liệu hồ sơ' },
 ];
 
-export const SEED_PRODUCTS: Product[] = RAW_PRODUCTS.map((r, idx) => ({
+export const SEED_PRODUCTS: Product[] = [
+  ...ROAR_CATALOG_PRODUCTS,
+  ...RAW_PRODUCTS.map((r, idx): Product => ({
   id: r.id,
   slug: r.id.replace('p-', ''),
   nameVi: r.nameVi,
@@ -222,11 +225,12 @@ export const SEED_PRODUCTS: Product[] = RAW_PRODUCTS.map((r, idx) => ({
     lastUpdatedAt: '2026-12-28T09:00:00Z',
     revision: 1,
   },
-}));
+  })),
+];
 
 export const SEED_COMBOS: ComboCampaign[] = [
   { id: 'cmb-family-basic', slug: 'gia-dinh-co-ban', titleVi: 'Gia đình 3–4 người (Tuần)', titleEn: 'Family Essentials (Weekly)', audience: 'family', descriptionVi: 'Gạo thơm, sữa tươi, đường mía và nước rửa chén cho nhu cầu bếp hàng tuần.', status: 'DEMO_ACTIVE', note: 'Giá minh họa từ pricebook DEMO', productIds: ['p-orya-st25', 'p-cora-uht', 'p-suvi-white', 'p-onlin-dish'], bundlePriceVnd: 353000, peopleCount: 4 },
-  { id: 'cmb-office-pantry', slug: 'van-phong-nho', titleVi: 'Văn phòng 10–20 người', titleEn: 'Small Office Pantry', audience: 'office', descriptionVi: 'Cà phê hòa tan, cà phê phin, khăn giấy rút và đường mía pha chế.', status: 'DEMO_ACTIVE', note: 'Phù hợp mô hình Văn phòng 0 đồng (chưa bao gồm tài trợ)', productIds: ['p-830-instant', 'p-roar-phin', 'p-neno-tissue', 'p-suvi-white'], bundlePriceVnd: 208000, peopleCount: 15 },
+  { id: 'cmb-office-pantry', slug: 'van-phong-nho', titleVi: 'Văn phòng 10–20 người', titleEn: 'Small Office Pantry', audience: 'office', descriptionVi: 'Cà phê hòa tan, cà phê phin, khăn giấy rút và đường mía pha chế.', status: 'DEMO_ACTIVE', note: 'Phù hợp mô hình Văn phòng 0 đồng (chưa bao gồm tài trợ)', productIds: ['p-830-instant', 'roar-1', 'p-neno-tissue', 'p-suvi-white'], bundlePriceVnd: 208000, peopleCount: 15 },
   { id: 'cmb-room-student', slug: 'khu-tro-tiet-kiem', titleVi: 'Khu trọ 2–3 bạn', titleEn: 'Shared Room Pack', audience: 'student_room', descriptionVi: 'Đồ dùng thiết yếu gọn nhẹ, tối ưu giá theo đơn vị.', status: 'DEMO_ACTIVE', note: 'Không ép mua thêm, chỉnh sửa tự do', productIds: ['p-orya-jasmine', 'p-onlin-laundry', 'p-dento-paste', 'p-neno-tissue'], bundlePriceVnd: 291000, peopleCount: 2 },
   { id: 'cmb-personal-daily', slug: 'ca-nhan-toi-gian', titleVi: 'Cá nhân tối giản', titleEn: 'Minimal Personal Care', audience: 'personal', descriptionVi: 'Chăm sóc buổi sáng gọn nhẹ với cà phê, sữa hạt, sữa tắm và kem đánh răng.', status: 'DEMO_ACTIVE', note: 'Tùy chỉnh tần suất nhắc mua lại (opt-in)', productIds: ['p-830-black', 'p-cora-nut', 'p-yoro-wash', 'p-dento-paste'], bundlePriceVnd: 212000, peopleCount: 1 },
   { id: 'cmb-breakfast', slug: 'bua-sang-nhanh', titleVi: 'Bữa sáng lành mạnh', titleEn: 'Quick Healthy Breakfast', audience: 'family', descriptionVi: 'Yến mạch, sữa hạt và mật ong hoa cà phê.', status: 'DEMO_ACTIVE', note: 'Gợi ý theo nhu cầu dinh dưỡng cơ bản', productIds: ['p-orya-oats', 'p-cora-nut', 'p-ocop-honey'], bundlePriceVnd: 192000, peopleCount: 2 },
@@ -422,7 +426,7 @@ export const SEED_SHOPS: NexaShop[] = [
   { id: 'sh-02', slug: 'van-phong-an-phu-demo', ownerUserId: 'usr-customer-b', name: 'Văn phòng 0đ An Phú (DEMO)', shopType: 'office', district: 'Thủ Đức', city: 'TP.HCM', ward: 'An Phú', lat: 10.7991, lng: 106.7438, addressLabel: 'Khu văn phòng mẫu An Phú, Thủ Đức (Tọa độ tổng hợp)', status: 'APPROVED_DEMO', categories: ['ca-phe-do-uong', 'combo-thiet-yeu'], featuredProductIds: ['p-830-instant', 'p-combo-office'], phoneMask: '0900 *** 202', openingHours: '08:00 – 18:00', ordersCountDemo: 19, returningRatePctDemo: 63, createdAt: '2026-11-01T08:00:00Z', isDemo: true },
   { id: 'sh-03', slug: 'gian-hang-xanh-q3-demo', ownerUserId: 'usr-customer-a', name: 'Góc Xanh Quận 3 (DEMO)', shopType: 'community', district: 'Quận 3', city: 'TP.HCM', ward: 'Phường 7', lat: 10.7812, lng: 106.6884, addressLabel: 'Điểm cộng đồng mẫu Quận 3 (Tọa độ tổng hợp)', status: 'APPROVED_DEMO', categories: ['ocop-vung-trong', 'cham-soc-ca-nhan'], featuredProductIds: ['p-ocop-honey', 'p-ocop-tea', 'p-yoro-wash'], phoneMask: '0900 *** 203', openingHours: '08:00 – 20:00', ordersCountDemo: 27, returningRatePctDemo: 44, createdAt: '2026-11-09T08:00:00Z', isDemo: true },
   { id: 'sh-04', slug: 'tap-hoa-co-tu-draft', ownerUserId: 'usr-customer-a', name: 'Tạp hóa Cô Tư (Bản nháp)', shopType: 'grocery', district: 'Gò Vấp', city: 'TP.HCM', ward: 'Phường 5', lat: 10.8312, lng: 106.6812, addressLabel: 'Đang chờ duyệt địa chỉ (DEMO)', status: 'PENDING_REVIEW', categories: ['gao-ngu-coc', 'gia-vi-duong'], featuredProductIds: ['p-orya-jasmine'], phoneMask: '0900 *** 204', ordersCountDemo: 0, returningRatePctDemo: null, createdAt: '2026-12-26T08:00:00Z', isDemo: true },
-  { id: 'sh-05', slug: 'nexa-shop-phu-nhuan-demo', ownerUserId: 'usr-shop-01', name: 'Điểm tiện lợi Phú Nhuận (DEMO)', shopType: 'grocery', district: 'Phú Nhuận', city: 'TP.HCM', ward: 'Phường 9', lat: 10.7995, lng: 106.6789, addressLabel: 'Điểm mẫu đường Hoàng Văn Thụ (Tọa độ tổng hợp)', status: 'APPROVED_DEMO', categories: ['sua-dinh-duong', 'ca-phe-do-uong'], featuredProductIds: ['p-cora-kids', 'p-roar-phin'], phoneMask: '0900 *** 205', openingHours: '07:00 – 22:00', ordersCountDemo: 31, returningRatePctDemo: 52, createdAt: '2026-11-15T08:00:00Z', isDemo: true },
+  { id: 'sh-05', slug: 'nexa-shop-phu-nhuan-demo', ownerUserId: 'usr-shop-01', name: 'Điểm tiện lợi Phú Nhuận (DEMO)', shopType: 'grocery', district: 'Phú Nhuận', city: 'TP.HCM', ward: 'Phường 9', lat: 10.7995, lng: 106.6789, addressLabel: 'Điểm mẫu đường Hoàng Văn Thụ (Tọa độ tổng hợp)', status: 'APPROVED_DEMO', categories: ['sua-dinh-duong', 'ca-phe-do-uong'], featuredProductIds: ['p-cora-kids', 'roar-1'], phoneMask: '0900 *** 205', openingHours: '07:00 – 22:00', ordersCountDemo: 31, returningRatePctDemo: 52, createdAt: '2026-11-15T08:00:00Z', isDemo: true },
 ];
 
 export const SEED_PARTNER_APPS: PartnerApplication[] = [

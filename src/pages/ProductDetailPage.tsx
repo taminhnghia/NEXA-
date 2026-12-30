@@ -27,8 +27,15 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
   }
 
   const sku = product.skus[selectedSkuIdx] || product.skus[0];
-  const avail = Math.max(0, sku.stockQty - sku.reservedQty);
+  const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+  const avail = isUnverified ? 0 : Math.max(0, sku.stockQty - sku.reservedQty);
   const brand = bootstrap?.brands.find((b) => b.id === product.brandId);
+  const isRoar = product.brandId === 'br-roar';
+  const per100g = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 100) / sku.weightGrams) : 0;
+  const per1kg = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 1000) / sku.weightGrams) : 0;
+  const roarSuggestions = isRoar
+    ? (bootstrap?.products || []).filter((p) => p.brandId === 'br-roar' && p.id !== product.id && p.catalogGroup !== product.catalogGroup).slice(0, 3)
+    : [];
 
   const submitCorrection = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,18 +63,20 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <Link to="/market" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#55627A] hover:text-[#0A1D4F]">
+      <Link to={isRoar ? '/shop/roar-coffee' : '/market'} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#55627A] hover:text-[#0A1D4F]">
         <ArrowLeft className="h-4 w-4" />
-        <span>{t.common.back} cửa hàng</span>
+        <span>{isRoar ? `${t.common.back} gian hàng ROAR Coffee` : `${t.common.back} cửa hàng`}</span>
       </Link>
 
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <div className="overflow-hidden rounded-2xl border border-[#E4E8F0]">
-            <ProductVisual product={product} className="aspect-[4/3]" />
+            <ProductVisual product={product.imageUrl ? product : { ...product, imageUrl: sku.imageUrl }} className="aspect-[4/3]" />
           </div>
           <p className="mt-2.5 text-xs text-[#55627A]">
-            Hình minh họa bao bì mẫu DEMO. Ảnh sản phẩm thực sẽ cập nhật sau khi xác minh nhà cung cấp.
+            {isRoar
+              ? 'Ảnh hiển thị lấy từ snapshot nguồn ROAR Coffee (hoặc đang chờ ảnh bao bì chính thức).'
+              : 'Hình minh họa bao bì mẫu DEMO. Ảnh sản phẩm thực sẽ cập nhật sau khi xác minh nhà cung cấp.'}
           </p>
         </div>
 
@@ -84,17 +93,31 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
           </h1>
           <p className="mt-2 text-sm text-[#55627A]">{product.specSummary}</p>
 
-          <div className="mt-5 flex items-baseline gap-3">
+          {isUnverified && (
+            <p className="mt-3 inline-flex rounded-lg bg-[#92400E]/10 px-2.5 py-1 text-xs font-semibold text-[#92400E]">
+              Giá tham khảo từ snapshot nguồn — chưa xác nhận tồn kho & chưa mở đặt hàng
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-baseline gap-3">
             <span className="text-3xl font-extrabold text-[#0A1D4F] tabular-nums">
               {formatVnd(sku.priceVnd, locale)}
             </span>
             <span className="text-sm font-medium text-[#174A91] tabular-nums">
-              ({formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)})
+              ({per100g > 0 ? `${formatVnd(per100g, locale)}/100g · ${formatVnd(per1kg, locale)}/kg` : formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)})
             </span>
           </div>
 
           <p className="mt-1.5 text-xs text-[#55627A]">
-            SKU: {sku.skuCode} · {avail > 0 ? `Còn ${avail} khả dụng (DEMO)` : 'Chưa mở bán / Hết hàng'} · Không áp dụng cam kết điểm thưởng tiền mặt
+            SKU: <span className="font-mono-tabular font-semibold">{sku.skuCode}</span>
+            {sku.barcode ? <> · Barcode: <span className="font-mono-tabular font-semibold">{sku.barcode}</span></> : null}
+            {product.sourceProductCode ? <> · Mã SP: <span className="font-mono-tabular font-semibold">{product.sourceProductCode}</span></> : null}
+            {' · '}
+            {isUnverified
+              ? 'Chưa xác nhận tồn kho thật'
+              : avail > 0
+                ? `Còn ${avail} khả dụng (DEMO)`
+                : 'Chưa mở bán / Hết hàng'}
           </p>
 
           {/* Variant Selector */}
@@ -141,11 +164,11 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             </div>
             <button
               type="button"
-              disabled={avail === 0}
+              disabled={isUnverified || avail === 0}
               onClick={() => addToCart(sku.id, qty)}
-              className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] active:scale-[0.98] disabled:bg-[#C5CFE0]"
+              className="min-h-[48px] flex-1 rounded-xl bg-[#0A1D4F] px-6 text-sm font-semibold text-white transition hover:bg-[#174A91] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#C5CFE0]"
             >
-              {avail === 0 ? 'Chưa mở bán' : t.common.addToCart}
+              {isUnverified ? 'Chưa xác nhận tồn kho — tạm khóa đặt hàng' : avail === 0 ? 'Chưa mở bán' : t.common.addToCart}
             </button>
           </div>
 
@@ -224,6 +247,29 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
           </form>
         )}
       </section>
+
+      {roarSuggestions.length > 0 && (
+        <section className="mt-8 rounded-2xl border border-[#E6DFD3] bg-[#FBF8F4] p-5">
+          <h2 className="text-base font-bold text-[#0A1D4F]">Gợi ý kết hợp cùng ROAR Coffee</h2>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {roarSuggestions.map((s) => (
+              <Link
+                key={s.id}
+                to={`/products/${s.id}`}
+                className="flex items-center gap-3 rounded-xl border border-[#E6DFD3] bg-white p-3 transition hover:border-[#5C341D]"
+              >
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+                  <ProductVisual product={s} className="h-full w-full" compact />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-[#0A1D4F]">{s.nameVi}</p>
+                  <p className="text-xs font-semibold text-[#5C341D] tabular-nums">{formatVnd(s.skus[0].priceVnd, locale)}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

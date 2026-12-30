@@ -63,7 +63,7 @@ export const DICT = {
       roadmap: 'Lộ trình & Kinh tế số',
       academy: 'NEXA Academy',
       help: 'Trung tâm trợ giúp',
-      ownerNote: 'Chủ sở hữu hệ thống định danh: taminhnghia.com@gmail.com (xác minh phía máy chủ).',
+      ownerNote: 'Quyền quản trị hệ thống chỉ được xác minh phía máy chủ.',
     },
   },
   en: {
@@ -128,7 +128,7 @@ export const DICT = {
       roadmap: 'Roadmap & Digital Economy',
       academy: 'NEXA Academy',
       help: 'Help Center',
-      ownerNote: 'Designated system owner: taminhnghia.com@gmail.com (verified server-side).',
+      ownerNote: 'System administration privileges are strictly verified server-side.',
     },
   },
 } as const;

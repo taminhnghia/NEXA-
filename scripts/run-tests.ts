@@ -6,6 +6,13 @@ import {
   getAuthProviderStatuses,
   verifyZaloWebhookSignature,
 } from '../server/authProviders.ts';
+import {
+  ROAR_CATALOG_META,
+  ROAR_CATALOG_PRODUCTS,
+  ROAR_GROUP_COUNTS,
+  importCatalogIdempotent,
+} from '../src/shared/catalog/roarAdapter.ts';
+import { assertDurableBackendOrPreview } from '../server/supabaseAdapter.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -260,6 +267,91 @@ test('Demo sessions expire on TTL and are cleared during resetDemo()', () => {
   assert.ok(store.getUserByToken(tok2)?.id === 'usr-customer-a');
   store.resetDemo();
   assert.equal(store.getUserByToken(tok2), undefined);
+});
+
+test('ROAR Coffee catalog matches exact PR #2 snapshot counts (45 products, 70 SKUs, 12/5/3/19/6)', () => {
+  assert.equal(ROAR_CATALOG_META.productCount, 45);
+  assert.equal(ROAR_CATALOG_META.skuCount, 70);
+  assert.equal(ROAR_GROUP_COUNTS['ground-coffee'], 12);
+  assert.equal(ROAR_GROUP_COUNTS['instant-coffee'], 5);
+  assert.equal(ROAR_GROUP_COUNTS['drip-bag'], 3);
+  assert.equal(ROAR_GROUP_COUNTS.nuts, 19);
+  assert.equal(ROAR_GROUP_COUNTS.pepper, 6);
+  // Zero whole-bean or green coffee items in consumer retail catalog
+  const excludedIds = new Set(['roar-3', 'roar-7', 'roar-626', 'roar-627', 'roar-630']);
+  for (const p of ROAR_CATALOG_PRODUCTS) {
+    assert.equal(excludedIds.has(p.id), false, `Excluded product leaked: ${p.id}`);
+    assert.equal(
+      p.skus.some((s) => s.skuCode === 'RC-RST-DAM-500G-PHIN'),
+      false,
+      'Held SKU RC-RST-DAM-500G-PHIN must stay excluded',
+    );
+  }
+});
+
+test('All 70 ROAR SKUs have barcode, positive weight/price, and remain UNVERIFIED/non-orderable', () => {
+  const allSkus = ROAR_CATALOG_PRODUCTS.flatMap((p) => p.skus);
+  assert.equal(allSkus.length, 70);
+  for (const sku of allSkus) {
+    assert.ok(sku.barcode && sku.barcode.length >= 8, `Missing barcode on ${sku.skuCode}`);
+    assert.ok(sku.weightGrams > 0, `Invalid weight on ${sku.skuCode}`);
+    assert.ok((sku.referencePriceVnd ?? 0) > 0, `Invalid referencePriceVnd on ${sku.skuCode}`);
+    assert.equal(sku.availability, 'UNVERIFIED');
+    assert.equal(sku.orderable, false);
+    assert.equal(sku.costUnverified, true);
+  }
+});
+
+test('quoteCart blocks unverified ROAR SKUs with inStock=false and clear warning', () => {
+  const q = store.quoteCart([{ skuId: 'RC-RST-RHB-250G-PHIN', quantity: 1 }]);
+  assert.equal(q.lines.length, 1);
+  assert.equal(q.lines[0].inStock, false);
+  assert.equal(q.lines[0].orderable, false);
+  assert.equal(q.lines[0].unverifiedStock, true);
+  assert.ok(q.warnings.some((w) => w.includes('chưa xác nhận tồn kho')));
+});
+
+test('Idempotent ROAR catalog re-import creates zero duplicate products or SKUs', () => {
+  const pass1 = importCatalogIdempotent([], ROAR_CATALOG_PRODUCTS);
+  assert.equal(pass1.insertedProducts, 45);
+  assert.equal(pass1.insertedSkus, 70);
+
+  const pass2 = importCatalogIdempotent(pass1.products, ROAR_CATALOG_PRODUCTS);
+  assert.equal(pass2.insertedProducts, 0);
+  assert.equal(pass2.insertedSkus, 0);
+  assert.equal(pass2.products.length, 45);
+  assert.equal(pass2.products.reduce((acc, p) => acc + p.skus.length, 0), 70);
+});
+
+test('Public getReadiness redacts owner email and ownerMatrix while exposing 4-state statusSummary', () => {
+  const r = store.getReadiness() as Record<string, unknown>;
+  const serialized = JSON.stringify(r);
+  assert.equal(serialized.includes('taminhnghia.com@gmail.com'), false);
+  assert.equal('ownerMatrix' in r, false);
+  assert.ok('statusSummary' in r);
+  const adminSetup = store.getAdminSetupReport();
+  assert.ok(Array.isArray(adminSetup.ownerMatrix));
+});
+
+test('Durable backend guard refuses silent fallback to preview memory outside PREVIEW_DEMO', () => {
+  const prevMode = process.env.APP_MODE;
+  const prevDurable = process.env.DURABLE_BACKEND_ENABLED;
+  const prevUrl = process.env.SUPABASE_URL;
+  try {
+    process.env.APP_MODE = 'LIVE_PILOT';
+    delete process.env.SUPABASE_URL;
+    assert.throws(() => assertDurableBackendOrPreview(), /DURABLE_BACKEND_REQUIRED/);
+    process.env.APP_MODE = 'PREVIEW_DEMO';
+    process.env.DURABLE_BACKEND_ENABLED = 'true';
+    assert.throws(() => assertDurableBackendOrPreview(), /DURABLE_BACKEND_REQUIRED/);
+  } finally {
+    if (prevMode === undefined) delete process.env.APP_MODE;
+    else process.env.APP_MODE = prevMode;
+    if (prevDurable === undefined) delete process.env.DURABLE_BACKEND_ENABLED;
+    else process.env.DURABLE_BACKEND_ENABLED = prevDurable;
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+  }
 });
 
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

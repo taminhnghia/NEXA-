@@ -14,10 +14,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Bun
+      - name: Setup Bun (pinned)
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
 
       - name: Install dependencies (frozen lockfile)
         run: bun install --frozen-lockfile
@@ -25,7 +25,7 @@ jobs:
       - name: TypeScript typecheck
         run: bun run typecheck
 
-      - name: Business-rule unit tests
+      - name: Business-rule & ROAR catalog tests
         run: bun run test
 
       - name: Production build (web + server)

@@ -37,7 +37,16 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
     const list = products.filter((p) => {
       if (category !== 'all' && p.categorySlug !== category) return false;
       if (brandId !== 'all' && p.brandId !== brandId) return false;
-      if (q && !`${p.nameVi} ${p.nameEn} ${p.specSummary}`.toLowerCase().includes(q)) return false;
+      if (q) {
+        const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.sourceProductCode || ''} ${p.sourceSlug || ''}`.toLowerCase();
+        const matchSku = p.skus.some(
+          (s) =>
+            s.skuCode.toLowerCase().includes(q) ||
+            (s.barcode ? s.barcode.toLowerCase().includes(q) : false) ||
+            s.label.toLowerCase().includes(q),
+        );
+        if (!hay.includes(q) && !matchSku) return false;
+      }
       return true;
     });
     if (sort === 'price_asc') return [...list].sort((a, b) => a.skus[0].priceVnd - b.skus[0].priceVnd);
@@ -63,6 +72,24 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
           {en ? 'Smart Basket' : 'Lập Smart Basket'}
         </Link>
       </div>
+
+      {/* First Brand Launch — ROAR Coffee */}
+      <Link
+        to="/shop/roar-coffee"
+        className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#E6DFD3] bg-gradient-to-r from-[#2B180E] to-[#5C341D] px-4 py-3 text-white transition hover:brightness-105 sm:px-5"
+      >
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F5D28B]">
+            {en ? 'First Brand Launch' : 'Thương hiệu mở màn đầu tiên'}
+          </p>
+          <p className="truncate text-sm font-extrabold sm:text-base">
+            ROAR Coffee — {products.filter((p) => p.brandId === 'br-roar').length} {en ? 'products' : 'sản phẩm'}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap">
+          {en ? 'Open Store' : 'Mở gian hàng'}
+        </span>
+      </Link>
 
       {/* Search + Filters */}
       <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
@@ -148,12 +175,13 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
             const sku = p.skus[0];
             const brand = brands.find((b) => b.id === p.brandId);
             const inCompare = compareIds.includes(p.id);
-            const avail = Math.max(0, sku.stockQty - sku.reservedQty);
+            const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+            const avail = isUnverified ? 0 : Math.max(0, sku.stockQty - sku.reservedQty);
             const isJustAdded = justAddedId === sku.id;
             return (
               <article key={p.id} className="nexa-card flex min-w-0 flex-col overflow-hidden bg-white">
                 <Link to={`/products/${p.id}`} className="block">
-                  <ProductVisual product={p} />
+                  <ProductVisual product={p.imageUrl ? p : { ...p, imageUrl: sku.imageUrl }} />
                 </Link>
                 <div className="flex flex-1 flex-col p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-1 text-[11px] text-[#55627A]">
@@ -177,7 +205,14 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
                     {en ? p.nameEn : p.nameVi}
                   </Link>
                   <p className="mt-0.5 truncate text-[11px] text-[#55627A]">
-                    {sku.label} · {avail > 0 ? `${t.common.inStock} (${avail})` : t.common.outOfStock}
+                    {sku.label} ·{' '}
+                    {isUnverified
+                      ? en
+                        ? 'Stock unverified'
+                        : 'Chưa xác nhận tồn kho'
+                      : avail > 0
+                        ? `${t.common.inStock} (${avail})`
+                        : t.common.outOfStock}
                   </p>
                   {p.historicalCampaignLabel && (
                     <p className="mt-1 truncate text-[11px] font-semibold text-[#ED2532]">
@@ -187,6 +222,11 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
 
                   <div className="mt-auto flex items-center justify-between gap-1.5 pt-3">
                     <div className="min-w-0">
+                      {isUnverified && (
+                        <p className="text-[10px] font-semibold text-[#92400E]">
+                          {en ? 'Ref. price' : 'Giá tham khảo'}
+                        </p>
+                      )}
                       <p className="text-[clamp(0.92rem,2vw,1.15rem)] font-extrabold text-[#0A1D4F] tabular-nums">
                         {formatVnd(sku.priceVnd, locale)}
                       </p>
@@ -196,9 +236,15 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
                     </div>
                     <button
                       type="button"
-                      disabled={avail === 0}
+                      disabled={isUnverified || avail === 0}
                       onClick={() => handleAdd(sku.id)}
-                      aria-label={avail === 0 ? 'Chưa mở bán' : `${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`}
+                      aria-label={
+                        isUnverified
+                          ? 'Chưa xác nhận tồn kho'
+                          : avail === 0
+                            ? 'Chưa mở bán'
+                            : `${t.common.addToCart}: ${en ? p.nameEn : p.nameVi}`
+                      }
                       className={`nexa-add-button flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:cursor-not-allowed disabled:bg-[#C5CFE0] ${
                         isJustAdded ? 'bg-[#168744]' : 'bg-[#0A1D4F] hover:bg-[#174A91]'
                       }`}

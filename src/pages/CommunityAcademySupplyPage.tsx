@@ -417,7 +417,7 @@ export const AccountPage: React.FC = () => {
               <p className="text-xs font-semibold text-[#174A91]">Chỉ bật trong môi trường PREVIEW_DEMO</p>
               <h2 className="mt-1 text-lg font-bold text-[#0A1D4F]">Trải nghiệm nhanh theo khách hàng mẫu</h2>
               <p className="mt-1 text-xs leading-relaxed text-[#55627A]">
-                Chỉ cung cấp persona khách hàng/creator mẫu. Tài khoản Owner (<span className="font-semibold">taminhnghia.com@gmail.com</span>) và Admin bị khóa khỏi chế độ demo — chỉ cấp quyền sau xác thực máy chủ.
+                Chỉ cung cấp persona khách hàng/creator mẫu. Tài khoản Owner và Admin bị khóa khỏi chế độ demo — chỉ cấp quyền sau xác thực máy chủ.
               </p>
               <div className="mt-4 space-y-2.5">
                 {(bootstrap?.demoPersonas || []).map((p) => (

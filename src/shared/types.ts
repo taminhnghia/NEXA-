@@ -157,7 +157,7 @@ export interface Brand {
   name: string;
   type: 'own_brand_draft' | 'plus_brand_demo' | 'ocop_demo';
   originLabel: string;
-  verificationStatus: 'DEMO_PENDING_VERIFICATION';
+  verificationStatus: 'DEMO_PENDING_VERIFICATION' | 'SOURCE_SNAPSHOT_PENDING_VERIFICATION' | 'VERIFIED';
   summaryVi: string;
   summaryEn: string;
   accentColor: string;
@@ -182,13 +182,25 @@ export interface ProductSKU {
   productId: string;
   label: string;
   priceVnd: number; // Integer VND only
+  referencePriceVnd?: number;
   unitType: 'kg' | 'l' | 'goi' | 'chai' | 'hop' | 'thung' | 'combo';
   unitQuantity: number;
   stockQty: number;
   reservedQty: number;
   weightGrams: number;
-  costVnd: number; // COGS integer VND for server-side finance simulation
+  costVnd: number; // COGS integer VND for server-side finance simulation (stripped from public responses)
+  costUnverified?: boolean;
+  barcode?: string;
+  packCount?: number | null;
+  availability?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNVERIFIED';
+  orderable?: boolean;
+  sourceImageKey?: string;
+  imageUrl?: string;
+  packagingNoteVi?: string | null;
+  packagingNoteEn?: string | null;
 }
+
+export type RoarCatalogGroup = 'ground-coffee' | 'instant-coffee' | 'drip-bag' | 'nuts' | 'pepper';
 
 export interface Product {
   id: string;
@@ -207,8 +219,17 @@ export interface Product {
   glyphType: 'rice' | 'coffee' | 'milk' | 'sugar' | 'homecare' | 'personal' | 'combo' | 'ocop';
   isCombo?: boolean;
   isFeatured?: boolean;
-  isDemo: true;
+  isDemo: boolean;
   historicalCampaignLabel?: string;
+  sourceProductCode?: string;
+  sourceSlug?: string;
+  catalogGroup?: RoarCatalogGroup;
+  priceStatus?: string;
+  availabilityStatus?: string;
+  sourceImageKey?: string;
+  imageUrl?: string;
+  sourceRepo?: string;
+  sourceUpdatedAt?: string;
   skus: ProductSKU[];
   passport: ProductPassport;
 }
@@ -243,6 +264,8 @@ export interface CartQuoteLine {
   lineTotalVnd: number;
   availableStock: number;
   inStock: boolean;
+  orderable?: boolean;
+  unverifiedStock?: boolean;
 }
 
 export interface CartQuote {

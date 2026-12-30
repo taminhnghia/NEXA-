@@ -50,6 +50,25 @@ export const PartnersPage: React.FC = () => {
         </Link>
       </div>
 
+      {/* Featured Launch Brand Store */}
+      <Link
+        to="/shop/roar-coffee"
+        className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E6DFD3] bg-gradient-to-r from-[#2B180E] to-[#5C341D] p-5 text-white transition hover:brightness-105"
+      >
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F5D28B]">
+            Thương hiệu mở màn · NEXA Shop
+          </p>
+          <p className="mt-0.5 text-lg font-extrabold">Gian hàng chính thức ROAR Coffee (45 SP · 70 SKU)</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            Đồng bộ từ snapshot nguồn PR #2 · Giá tham khảo, đang chờ xác nhận tồn kho thật.
+          </p>
+        </div>
+        <span className="rounded-xl bg-white/15 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap">
+          Vào gian hàng ROAR
+        </span>
+      </Link>
+
       {/* Interactive Draft Launcher + Live Preview */}
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <form onSubmit={handleDraft} className="space-y-4 rounded-2xl border border-[#E4E8F0] bg-white p-6 lg:col-span-6">

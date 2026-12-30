@@ -1,0 +1,616 @@
+export type AppMode = 'PREVIEW_DEMO' | 'LIVE_PILOT' | 'COMMERCIAL_LIVE';
+
+export type Locale = 'vi' | 'en';
+
+export type GovernanceStatus =
+  | 'CONFIRMED'
+  | 'HISTORICAL'
+  | 'PENDING_APPROVAL'
+  | 'PROPOSED';
+
+export type ModuleStatus =
+  | 'WORKING'
+  | 'DEMO_ONLY'
+  | 'LOCKED'
+  | 'PARTIAL'
+  | 'NOT_IMPLEMENTED';
+
+export type RoadmapStatus =
+  | 'DEMO_READY'
+  | 'LIVE_PILOT'
+  | 'AWAITING_POLICY'
+  | 'LOCKED'
+  | 'COMMERCIAL_ACTIVE';
+
+export type UserRole =
+  | 'customer'
+  | 'creator'
+  | 'nexa_shop'
+  | 'sr'
+  | 'leader'
+  | 'supplier'
+  | 'warehouse'
+  | 'support'
+  | 'finance'
+  | 'compliance'
+  | 'catalog_manager'
+  | 'community_manager'
+  | 'admin'
+  | 'superadmin';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  roles: UserRole[];
+  activeRole: UserRole;
+  isDemo: boolean;
+  isVerified: boolean;
+  isOwnerBootstrap?: boolean;
+  ownerVerificationStatus?: 'VERIFIED_SERVER_AUTH' | 'PENDING_SERVER_AUTH_VERIFICATION';
+  city: string;
+  district: string;
+  referralCode: string;
+  referredByUserId?: string;
+  consents: {
+    marketing: boolean;
+    referralAttribution: boolean;
+    analytics: boolean;
+    locationSharing: boolean;
+    reorderReminders: boolean;
+    updatedAt: string;
+  };
+  createdAt: string;
+}
+
+export interface Category {
+  id: string;
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+  iconKey: string;
+  accentColor: string;
+  descriptionVi: string;
+  descriptionEn: string;
+  itemCount?: number;
+}
+
+export interface Brand {
+  id: string;
+  slug: string;
+  name: string;
+  type: 'own_brand_draft' | 'plus_brand_demo' | 'ocop_demo';
+  originLabel: string;
+  verificationStatus: 'DEMO_PENDING_VERIFICATION';
+  summaryVi: string;
+  summaryEn: string;
+  accentColor: string;
+}
+
+export interface ProductPassport {
+  verificationStatus: 'verified_demo' | 'supplied_unverified' | 'unavailable';
+  originRegion: string;
+  lotCode: string;
+  shelfLife: string;
+  storageGuide: string;
+  usageGuide: string;
+  certifications: string[];
+  returnPolicy: string;
+  lastUpdatedAt: string;
+  revision: number;
+}
+
+export interface ProductSKU {
+  id: string;
+  skuCode: string;
+  productId: string;
+  label: string;
+  priceVnd: number; // Integer VND only
+  unitType: 'kg' | 'l' | 'goi' | 'chai' | 'hop' | 'thung' | 'combo';
+  unitQuantity: number;
+  stockQty: number;
+  reservedQty: number;
+  weightGrams: number;
+  costVnd: number; // COGS integer VND for server-side finance simulation
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+  categorySlug: string;
+  brandId: string;
+  supplierId: string;
+  specSummary: string;
+  descriptionVi: string;
+  descriptionEn: string;
+  benefits: string[];
+  ingredients: string;
+  accentColor: string;
+  glyphType: 'rice' | 'coffee' | 'milk' | 'sugar' | 'homecare' | 'personal' | 'combo' | 'ocop';
+  isCombo?: boolean;
+  isFeatured?: boolean;
+  isDemo: true;
+  historicalCampaignLabel?: string;
+  skus: ProductSKU[];
+  passport: ProductPassport;
+}
+
+export interface ComboCampaign {
+  id: string;
+  slug: string;
+  titleVi: string;
+  titleEn: string;
+  audience: 'family' | 'office' | 'student_room' | 'personal' | 'historical_draft';
+  descriptionVi: string;
+  status: 'DEMO_ACTIVE' | 'DRAFT_INACTIVE';
+  note: string;
+  productIds: string[];
+  bundlePriceVnd: number;
+  peopleCount: number;
+}
+
+export interface CartItemInput {
+  skuId: string;
+  quantity: number;
+}
+
+export interface CartQuoteLine {
+  skuId: string;
+  productId: string;
+  productNameVi: string;
+  skuLabel: string;
+  unitPriceVnd: number;
+  unitPricePerStdLabel: string;
+  quantity: number;
+  lineTotalVnd: number;
+  availableStock: number;
+  inStock: boolean;
+}
+
+export interface CartQuote {
+  lines: CartQuoteLine[];
+  subtotalVnd: number;
+  voucherCode?: string;
+  voucherDiscountVnd: number;
+  shippingFeeVnd: number;
+  totalVnd: number;
+  warnings: string[];
+  demoNote: string;
+}
+
+export type OrderStatus =
+  | 'PENDING_PAYMENT'
+  | 'PAID_SIMULATED'
+  | 'PREPARING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'REFUNDED';
+
+export interface Order {
+  id: string;
+  orderCode: string;
+  customerId: string;
+  customerName: string;
+  shopSlug?: string;
+  items: {
+    skuId: string;
+    productId: string;
+    productName: string;
+    skuLabel: string;
+    quantity: number;
+    unitPriceVnd: number;
+    costVnd: number;
+    lineTotalVnd: number;
+  }[];
+  subtotalVnd: number;
+  voucherCode?: string;
+  voucherDiscountVnd: number;
+  shippingFeeVnd: number;
+  totalVnd: number;
+  status: OrderStatus;
+  paymentStatus: 'UNPAID' | 'PAID_SIMULATED' | 'FAILED_SIMULATED' | 'REFUNDED_SIMULATED';
+  paymentIdempotencyKeys: string[];
+  shippingAddress: {
+    recipient: string;
+    phone: string;
+    street: string;
+    ward: string;
+    district: string;
+    city: string;
+  };
+  trackingCode?: string;
+  carrierAdapter: 'manual_demo' | 'nexa_3pl_sim';
+  createdAt: string;
+  updatedAt: string;
+  events: { at: string; status: OrderStatus; note: string; actor: string }[];
+  isDemo: true;
+}
+
+export interface RewardLedgerEntry {
+  id: string;
+  eventId: string;
+  idempotencyKey: string;
+  userId: string;
+  unit: 'POINT' | 'COIN_SANDBOX';
+  direction: 'CREDIT' | 'DEBIT';
+  amount: number; // Integer points
+  status: 'PENDING' | 'AVAILABLE' | 'REDEEMED' | 'EXPIRED' | 'REVERSED';
+  sourceType: 'PURCHASE_SIM' | 'REFERRAL_F1_SIM' | 'REFERRAL_F2_SIM' | 'REVERSAL' | 'SANDBOX_DRAFT';
+  sourceRef: string;
+  policyVersion: string;
+  reasonVi: string;
+  reasonEn: string;
+  eligibleAt?: string;
+  createdAt: string;
+}
+
+export interface RewardPolicyDraft {
+  id: string;
+  version: string;
+  title: string;
+  status: 'DRAFT_SIMULATION' | 'HISTORICAL_REFERENCE' | 'AWAITING_MAKER_CHECKER' | 'ARCHIVED';
+  governance: GovernanceStatus;
+  f1RatePct: number;
+  f2RatePct: number;
+  consumerPointPct: number;
+  budgetCapVnd: number;
+  authorId: string;
+  approverId?: string;
+  note: string;
+  effectiveFrom?: string;
+  createdAt: string;
+}
+
+export interface NexaShop {
+  id: string;
+  slug: string;
+  ownerUserId: string;
+  name: string;
+  shopType: 'grocery' | 'office' | 'personal' | 'community';
+  district: string;
+  city: string;
+  ward: string;
+  lat: number;
+  lng: number;
+  addressLabel: string;
+  status: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED_DEMO' | 'SUSPENDED';
+  categories: string[];
+  featuredProductIds: string[];
+  phoneMask: string;
+  openingHours?: string;
+  ordersCountDemo: number;
+  returningRatePctDemo: number | null;
+  createdAt: string;
+  isDemo: true;
+}
+
+export interface PartnerApplication {
+  id: string;
+  applicantUserId: string;
+  applicantName: string;
+  partnerType: 'nexa_shop_grocery' | 'nexa_shop_office' | 'creator_ctv' | 'supplier' | 'local_service' | 'logistics_3pl';
+  organizationName: string;
+  district: string;
+  city: string;
+  note: string;
+  consentGiven: boolean;
+  status: 'PENDING_REVIEW' | 'APPROVED_DEMO' | 'REJECTED';
+  reviewReason?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export type ServiceTxnType =
+  | 'BOOK_APPOINTMENT'
+  | 'REQUEST_QUOTE'
+  | 'REQUEST_DELIVERY'
+  | 'SELECTED_FOOD_ORDER'
+  | 'DIRECT_CONTACT';
+
+export interface ServiceCategory {
+  id: string;
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+  iconKey: string;
+  txnType: ServiceTxnType;
+  riskNotice?: string;
+  accentColor: string;
+}
+
+export interface ServiceProvider {
+  id: string;
+  slug: string;
+  name: string;
+  categorySlug: string;
+  district: string;
+  city: string;
+  ward: string;
+  lat: number;
+  lng: number;
+  addressLabel: string;
+  verificationStatus: 'DEMO_SYNTHETIC' | 'PENDING_REVIEW' | 'VERIFIED_PILOT' | 'SUSPENDED';
+  isOpenNow?: boolean | null;
+  openingHours?: string;
+  ratingDemo: number | null;
+  reviewsCountDemo: number;
+  responseSlaLabel: string;
+  safetyNote?: string;
+  descriptionVi: string;
+  offerings: ServiceOffering[];
+  isDemo: true;
+}
+
+export interface ServiceOffering {
+  id: string;
+  providerId: string;
+  titleVi: string;
+  txnType: ServiceTxnType;
+  pricingMode: 'FIXED' | 'FROM' | 'QUOTE_REQUIRED';
+  priceVnd?: number;
+  durationMinutes?: number;
+  cancelRule: string;
+  availableSlots: string[];
+}
+
+export interface ServiceBooking {
+  id: string;
+  bookingCode: string;
+  customerId: string;
+  customerName: string;
+  providerId: string;
+  providerName: string;
+  offeringId: string;
+  offeringTitle: string;
+  txnType: ServiceTxnType;
+  status:
+    | 'REQUESTED'
+    | 'QUOTE_SENT'
+    | 'QUOTE_ACCEPTED'
+    | 'CONFIRMED_DEMO'
+    | 'IN_PROGRESS'
+    | 'COMPLETED_DEMO'
+    | 'CANCELLED'
+    | 'DISPUTED';
+  requestedSlot: string;
+  areaLabel: string;
+  note: string;
+  consentShared: boolean;
+  quoteVersions: { version: number; amountVnd: number; note: string; createdAt: string; acceptedAt?: string }[];
+  review?: { rating: number; comment: string; createdAt: string };
+  createdAt: string;
+  updatedAt: string;
+  isDemo: true;
+}
+
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  type: 'own_brand_oem' | 'plus_brand' | 'ocop_coop';
+  region: string;
+  status: 'DEMO_ACTIVE' | 'PENDING_REVIEW';
+  contractStatus: 'DRAFT';
+  skuCount: number;
+}
+
+export interface WarehouseHub {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  region: string;
+  type: 'central_hub' | 'regional_hub' | 'micro_hub';
+  capacityPct: number;
+}
+
+export interface InventoryMovement {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  hubCode: string;
+  type: 'INBOUND' | 'RESERVE' | 'RELEASE' | 'SHIPPED' | 'RETURN_RMA' | 'ADJUST';
+  qtyDelta: number;
+  ref: string;
+  actor: string;
+  createdAt: string;
+}
+
+export interface AcademyCourse {
+  id: string;
+  slug: string;
+  titleVi: string;
+  titleEn: string;
+  audience: 'customer' | 'nexa_shop' | 'creator' | 'partner';
+  durationMinutes: number;
+  lessons: { id: string; titleVi: string; bodyVi: string }[];
+  quiz: {
+    questionVi: string;
+    options: string[];
+    correctIndex: number;
+  };
+}
+
+export interface CommunityEvent {
+  id: string;
+  slug: string;
+  titleVi: string;
+  category: 'workshop' | 'shop_training' | 'environment' | 'product_tasting' | 'community_care';
+  dateLabel: string;
+  locationLabel: string;
+  capacity: number;
+  registeredCountDemo: number;
+  estimatedBudgetVnd: number;
+  status: 'DEMO_OPEN' | 'DRAFT' | 'COMPLETED_DEMO';
+  descriptionVi: string;
+  isFreeToJoin: true;
+  evidenceNote?: string;
+}
+
+export interface CommunityFundLedgerEntry {
+  id: string;
+  eventId: string;
+  period: string;
+  type: 'ALLOCATION_SIM' | 'COMMITMENT_SIM' | 'DISBURSEMENT_SIM' | 'RELEASE_SIM' | 'ADJUSTMENT_SIM' | 'REJECTED_LOCK';
+  amountVnd: number;
+  policyVersion: string;
+  actor: string;
+  approver?: string;
+  reason: string;
+  evidenceRef?: string;
+  createdAt: string;
+}
+
+export interface CommunityFundRequest {
+  id: string;
+  title: string;
+  programType: string;
+  requestedVnd: number;
+  period: string;
+  makerId: string;
+  makerName: string;
+  status: 'PENDING_CHECKER' | 'APPROVED_SIM' | 'REJECTED';
+  checkerId?: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  code: string;
+  userId: string;
+  userName: string;
+  category: 'order' | 'reward' | 'service' | 'shop' | 'passport' | 'privacy' | 'other';
+  refCode?: string;
+  subject: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+  priority: 'normal' | 'high';
+  messages: { sender: string; role: string; text: string; at: string }[];
+  createdAt: string;
+}
+
+export interface GrowthMetricDef {
+  id: string;
+  key: string;
+  group: 'acquisition' | 'activation' | 'retention' | 'commerce' | 'unit_economics' | 'advocacy' | 'partner' | 'community';
+  labelVi: string;
+  formulaVi: string;
+  unit: 'count' | 'pct' | 'vnd' | 'ratio' | 'days';
+  demoValue: number | null;
+  targetValue: number | null;
+  source: string;
+  owner: string;
+  freshness: string;
+  realValueNote: string;
+}
+
+export interface GrowthCampaign {
+  id: string;
+  name: string;
+  channel: 'qr_packaging' | 'nexa_shop' | 'referral_f1_f2' | 'academy' | 'community' | 'organic_seo' | 'social_content';
+  status: 'DRAFT' | 'BUDGET_REVIEW' | 'SIMULATED_ACTIVE' | 'PAUSED' | 'COMPLETED';
+  budgetVnd: number;
+  spentDemoVnd: number;
+  attributedOrdersDemo: number;
+  owner: string;
+  note: string;
+}
+
+export interface TokenLabEvent {
+  id: string;
+  idempotencyKey: string;
+  type: 'ALLOCATE_POOL' | 'SIM_MINT' | 'SIM_REDEEM' | 'SIM_BURN';
+  poolName: string;
+  amount: number;
+  note: string;
+  actor: string;
+  createdAt: string;
+}
+
+export interface TokenLabState {
+  status: 'RESEARCH_LOCKED';
+  maxSupply: 100000000;
+  allocatedTotal: number;
+  cumulativeMinted: number;
+  circulatingSupply: number;
+  burnedTotal: number;
+  pools: { name: string; allocated: number; minted: number; note: string }[];
+  ledger: TokenLabEvent[];
+}
+
+export interface FeatureFlags {
+  commercialActivated: boolean;
+  realPaymentsEnabled: boolean;
+  indexingEnabled: boolean;
+  f1RewardEnabled: boolean;
+  f2RewardEnabled: boolean;
+  milestoneRewardEnabled: boolean;
+  superVolumeEnabled: boolean;
+  partnerSpecialSettlementEnabled: boolean;
+  coinConversionEnabled: boolean;
+  cashWithdrawalEnabled: boolean;
+  tokenEnabled: boolean;
+  publicIncomeClaimsEnabled: boolean;
+  paidAIEnabled: boolean;
+  externalAutomationsEnabled: boolean;
+  publicMarketplaceActivated: boolean;
+  localServicesActivated: boolean;
+  serviceBookingsEnabled: boolean;
+  selectedFoodOrdersEnabled: boolean;
+  lpgDeliveryEnabled: boolean;
+  mapLocationSharingEnabled: boolean;
+  nexoIntegrationEnabled: boolean;
+  crossEcosystemRewardsEnabled: boolean;
+  tokenIssuanceEnabled: boolean;
+  tokenTransferEnabled: boolean;
+  tokenRedemptionEnabled: boolean;
+  tokenExchangeEnabled: boolean;
+  externalGrowthCampaignsEnabled: boolean;
+  paidAcquisitionEnabled: boolean;
+  communityFundAccrualEnabled: boolean;
+  communityDisbursementEnabled: boolean;
+  realCommunityEventPublishingEnabled: boolean;
+  lifecycleOutboundEnabled: boolean;
+}
+
+export interface AuditEvent {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  resource: string;
+  outcome: 'SUCCESS' | 'DENIED' | 'LOCKED' | 'FAILED';
+  detail: string;
+  at: string;
+}
+
+export interface FaqItem {
+  id: string;
+  category: 'shopping' | 'shop' | 'rewards' | 'services' | 'token' | 'community' | 'safety';
+  questionVi: string;
+  answerVi: string;
+  questionEn: string;
+  answerEn: string;
+}
+
+export interface OnboardingState {
+  journey: 'shopper' | 'nexa_shop' | 'partner';
+  currentStep: number;
+  stepsStatus: Record<string, 'not_started' | 'in_progress' | 'needs_verification' | 'pending_review' | 'completed' | 'skipped'>;
+  draftData: Record<string, string>;
+  updatedAt: string;
+}
+
+export interface VoucherDef {
+  code: string;
+  titleVi: string;
+  minSubtotalVnd: number;
+  discountVnd: number;
+  isDemo: true;
+  activeInDemo: boolean;
+}

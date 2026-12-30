@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="NEXA Digital Mark">
+  <rect width="128" height="128" rx="28" fill="#FFFFFF"/>
+  <!-- Placeholder vector mark pending TIM master vector file. No gradients. -->
+  <path d="M26 24h22l18 28-14 20-26-48Z" fill="#ED2532"/>
+  <path d="M62 66 76 86l18 18H72L52 76Z" fill="#ED2532"/>
+  <path d="M102 24H80L26 104h22l54-80Z" fill="#168744"/>
+  <path d="M26 104h22l54-80H80L26 104Z" fill="#168744"/>
+  <path d="M26 24h22l54 80H80L26 24Z" fill="#ED2532" opacity="0.98"/>
+  <polygon points="56,64 64,52 72,64 64,76" fill="#FFFFFF"/>
+  <polygon points="58,64 64,55 70,64 64,73" fill="#D6A532"/>
+</svg>

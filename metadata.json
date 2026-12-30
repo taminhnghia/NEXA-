@@ -1,0 +1,11 @@
+{
+  "name": "NEXA — Think Forward",
+  "description": "NEXA LIFE Consumer Operating System (S2B2C): Essential FMCG marketplace, Smart Basket, NEXA Shop digital storefronts, local services Around Me, transparent reward ledger, growth command center, and community impact fund.",
+  "requestFramePermissions": [
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

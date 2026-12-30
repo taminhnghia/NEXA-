@@ -1,0 +1,307 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Download,
+  Home,
+  MapPin,
+  ShoppingBag,
+  User,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { NexaLogo } from './NexaLogo.tsx';
+import { Link, useRouter } from '../lib/router.tsx';
+import { useNexa } from '../lib/context.tsx';
+import { getDict } from '../shared/i18n.ts';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const PWAInstallInline: React.FC = () => {
+  const [promptEv, setPromptEv] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    if (isStandalone) {
+      setInstalled(true);
+      return;
+    }
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setPromptEv(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  if (installed || !promptEv) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await promptEv.prompt();
+        const choice = await promptEv.userChoice;
+        if (choice.outcome === 'accepted') setInstalled(true);
+        setPromptEv(null);
+      }}
+      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4DBE7] bg-white px-3 text-xs font-semibold text-[#0A1D4F] hover:bg-[#F7F8FA] whitespace-nowrap"
+    >
+      <Download className="h-3.5 w-3.5" />
+      <span>Cài ứng dụng</span>
+    </button>
+  );
+};
+
+export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { path } = useRouter();
+  const { locale, setLocale, cartCount, user, isOnline, bootstrap } = useNexa();
+  const t = getDict(locale);
+  const [bannerOpen, setBannerOpen] = useState(true);
+
+  const isAdminRoute = path.startsWith('/admin');
+  const isHome = path === '/';
+  const isAround = path.startsWith('/around-me') || path.startsWith('/services');
+  const isCart = path.startsWith('/cart') || path.startsWith('/checkout');
+  const isAccount =
+    path.startsWith('/account') ||
+    path.startsWith('/orders') ||
+    path.startsWith('/rewards') ||
+    path.startsWith('/auth');
+
+  const canSeeAdmin =
+    user &&
+    user.roles.some((r) =>
+      ['superadmin', 'admin', 'finance', 'compliance', 'catalog_manager', 'community_manager', 'support'].includes(r),
+    );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-[#0F1C3A]">
+      {/* Slim dismissible preview banner (<= 34px) */}
+      {bannerOpen && bootstrap?.mode === 'PREVIEW_DEMO' && (
+        <div className="flex min-h-[32px] items-center justify-between gap-2 bg-[#0A1D4F] px-3 py-1 text-[11px] font-medium text-white sm:px-6">
+          <p className="truncate">{t.demoBanner}</p>
+          <button
+            type="button"
+            onClick={() => setBannerOpen(false)}
+            aria-label="Ẩn thanh thông báo demo"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-white/15"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Clean 3-zone top bar contract */}
+      <header className="sticky top-0 z-30 border-b border-[#E4E8F0] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 px-4 sm:h-16 sm:px-6">
+          {/* Zone 1: Brand wordmark only */}
+          <Link to="/" className="shrink-0" ariaLabel="NEXA Trang chủ">
+            <NexaLogo variant="primary" size="sm" />
+          </Link>
+
+          {/* Zone 2: 4–5 clean single-line nav links (desktop) */}
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#55627A] md:flex" aria-label="Điều hướng chính">
+            <Link
+              to="/market"
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#0A1D4F] ${
+                path.startsWith('/market') || path.startsWith('/products') || path.startsWith('/smart-basket')
+                  ? 'text-[#0A1D4F] underline decoration-[#174A91] decoration-2 underline-offset-8'
+                  : ''
+              }`}
+            >
+              {t.nav.market}
+            </Link>
+            <Link
+              to="/around-me"
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#0A1D4F] ${
+                isAround ? 'text-[#0A1D4F] underline decoration-[#174A91] decoration-2 underline-offset-8' : ''
+              }`}
+            >
+              {t.nav.aroundMe}
+            </Link>
+            <Link
+              to="/partners"
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#0A1D4F] ${
+                path.startsWith('/partner') || path.startsWith('/s/')
+                  ? 'text-[#0A1D4F] underline decoration-[#174A91] decoration-2 underline-offset-8'
+                  : ''
+              }`}
+            >
+              {t.nav.shop}
+            </Link>
+            <Link
+              to="/community"
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#0A1D4F] ${
+                path.startsWith('/community') || path.startsWith('/academy')
+                  ? 'text-[#0A1D4F] underline decoration-[#174A91] decoration-2 underline-offset-8'
+                  : ''
+              }`}
+            >
+              {t.nav.community}
+            </Link>
+            {canSeeAdmin && (
+              <Link
+                to="/admin"
+                className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#0A1D4F] ${
+                  isAdminRoute ? 'text-[#0A1D4F] underline decoration-[#174A91] decoration-2 underline-offset-8' : ''
+                }`}
+              >
+                {t.nav.admin}
+              </Link>
+            )}
+          </nav>
+
+          {/* Zone 3: Compact right action */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <Link
+              to="/cart"
+              ariaLabel={`${t.nav.cart} (${cartCount})`}
+              className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E4E8F0] px-3 text-sm font-semibold text-[#0A1D4F] hover:bg-[#F7F8FA] md:inline-flex whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span className="tabular-nums">{cartCount}</span>
+            </Link>
+            <Link
+              to="/account"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0A1D4F] px-3.5 text-xs font-semibold text-white transition hover:bg-[#174A91] sm:px-4 whitespace-nowrap shrink-0"
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>{user ? user.name.split(' ')[0] : t.nav.account}</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+
+      {/* Offline indicator */}
+      {!isOnline && (
+        <div
+          role="status"
+          className="fixed bottom-20 left-4 z-40 inline-flex items-center gap-2 rounded-xl bg-[#0A1D4F] px-3.5 py-2 text-xs font-medium text-white shadow-lg md:bottom-6"
+        >
+          <WifiOff className="h-4 w-4 text-[#D6A532]" />
+          <span>Đang ngoại tuyến — Hiển thị dữ liệu công khai đã lưu.</span>
+        </div>
+      )}
+
+      {/* Footer (desktop & scrolled mobile) */}
+      <footer className="border-t border-[#E4E8F0] bg-[#F7F8FA] pb-20 md:pb-0">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <NexaLogo variant="corporate" showSlogan size="md" />
+              <p className="mt-4 max-w-md text-xs leading-relaxed text-[#55627A]">{t.footer.note}</p>
+              <p className="mt-2 text-xs text-[#55627A]">{t.footer.ownerNote}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div className="inline-flex rounded-lg border border-[#D4DBE7] bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setLocale('vi')}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      locale === 'vi' ? 'bg-[#0A1D4F] text-white' : 'text-[#55627A] hover:text-[#0A1D4F]'
+                    }`}
+                  >
+                    VI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocale('en')}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      locale === 'en' ? 'bg-[#0A1D4F] text-white' : 'text-[#55627A] hover:text-[#0A1D4F]'
+                    }`}
+                  >
+                    EN
+                  </button>
+                </div>
+                <PWAInstallInline />
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold text-[#0A1D4F]">Hệ sinh thái</h4>
+              <ul className="mt-3 space-y-2 text-sm text-[#55627A]">
+                <li><Link to="/market" className="hover:text-[#0A1D4F]">Cửa hàng thiết yếu</Link></li>
+                <li><Link to="/smart-basket" className="hover:text-[#0A1D4F]">Smart Basket</Link></li>
+                <li><Link to="/around-me" className="hover:text-[#0A1D4F]">Xung quanh tôi (Phase 2 DEMO)</Link></li>
+                <li><Link to="/partners" className="hover:text-[#0A1D4F]">NEXA Shop & Đối tác</Link></li>
+                <li><Link to="/assistant" className="hover:text-[#0A1D4F]">Trợ lý tra cứu nội bộ</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold text-[#0A1D4F]">{t.footer.policies}</h4>
+              <ul className="mt-3 space-y-2 text-sm text-[#55627A]">
+                <li><Link to="/rewards" className="hover:text-[#0A1D4F]">Quyền lợi & Sổ cái</Link></li>
+                <li><Link to="/roadmap/digital-economy" className="hover:text-[#0A1D4F]">{t.footer.roadmap}</Link></li>
+                <li><Link to="/academy" className="hover:text-[#0A1D4F]">{t.footer.academy}</Link></li>
+                <li><Link to="/community" className="hover:text-[#0A1D4F]">Cộng đồng & Quỹ</Link></li>
+                <li><Link to="/help" className="hover:text-[#0A1D4F]">{t.footer.help}</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E8F0] pt-6 text-xs text-[#55627A]">
+            <span>© 2026 NEXA LIFE — THINK FORWARD</span>
+            <span>PREVIEW_DEMO · Indexing OFF · Không thu tiền thật</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile 4-Tab Bottom Navigation (min 44px touch targets + safe area) */}
+      <nav
+        aria-label="Điều hướng di động"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E8F0] bg-white/95 backdrop-blur-md pb-safe md:hidden"
+      >
+        <div className="grid h-14 grid-cols-4 items-center">
+          <Link
+            to="/"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              isHome ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+            }`}
+          >
+            <Home className="h-5 w-5" strokeWidth={isHome ? 2.4 : 1.8} />
+            <span>{t.nav.home}</span>
+          </Link>
+          <Link
+            to="/around-me"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              isAround ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+            }`}
+          >
+            <MapPin className="h-5 w-5" strokeWidth={isAround ? 2.4 : 1.8} />
+            <span>{t.nav.aroundMe}</span>
+          </Link>
+          <Link
+            to="/cart"
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              isCart ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+            }`}
+          >
+            <span className="relative">
+              <ShoppingBag className="h-5 w-5" strokeWidth={isCart ? 2.4 : 1.8} />
+              {cartCount > 0 && (
+                <span className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ED2532] px-1 text-[10px] font-bold text-white tabular-nums">
+                  {cartCount}
+                </span>
+              )}
+            </span>
+            <span>{t.nav.cart}</span>
+          </Link>
+          <Link
+            to="/account"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+              isAccount ? 'text-[#0A1D4F]' : 'text-[#55627A]'
+            }`}
+          >
+            <User className="h-5 w-5" strokeWidth={isAccount ? 2.4 : 1.8} />
+            <span>{t.nav.account}</span>
+          </Link>
+        </div>
+      </nav>
+    </div>
+  );
+};

@@ -25,3 +25,5 @@
 - Triển khai rate limiting, logging tập trung và xác thực webhook PayOS bằng chữ ký HMAC.
 - Xác minh quyền Owner thật trên Supabase Auth và Vercel trước khi mở bất kỳ cờ thương mại nào.
 - Thực hiện kiểm thử xâm nhập (pentest) độc lập trước khi nhận tiền thật.
+- **Loại bỏ tệp đính kèm tạm trước khi deploy Vercel:** Các tệp prompt/PDF trong `/public/assets/aistudio/` do giao diện upload tạo ra phải được xóa hoặc loại trừ khỏi bản build production.
+- **Khóa đơn hàng đa thương hiệu:** Toàn bộ SKU nguồn thật chưa xác minh tồn kho/giá vốn (ROAR, PURE `COMING_SOON`, ONLIN/KITTDY/YURI `REF-ONL-*`) bị chặn tại `quoteCart` và `POST /api/orders` (`409 UNVERIFIED_STOCK`). Trường `costVnd` bị loại khỏi API công khai.

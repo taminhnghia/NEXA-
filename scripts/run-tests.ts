@@ -17,6 +17,9 @@ import {
   filterScopedCatalog,
   runCatalogSync,
 } from '../src/shared/catalog/syncEngine.ts';
+import { PURE_CATALOG_META, PURE_CATALOG_PRODUCTS } from '../src/shared/catalog/pureAdapter.ts';
+import { ONLIN_CATALOG_META, ONLIN_CATALOG_PRODUCTS } from '../src/shared/catalog/onlinAdapter.ts';
+import { SEED_PRODUCTS } from '../src/shared/seed.ts';
 import { assertDurableBackendOrPreview } from '../server/supabaseAdapter.ts';
 
 let passed = 0;
@@ -416,6 +419,103 @@ test('quoteCart preserves skuCode and variantId on returned lines', () => {
   const q = store.quoteCart([{ skuId: 'RC-RST-RHB-250G-PHIN', quantity: 1 }]);
   assert.equal(q.lines[0].skuCode, 'RC-RST-RHB-250G-PHIN');
   assert.equal(q.lines[0].variantId, '1:RC-RST-RHB-250G-PHIN');
+});
+
+test('Multi-brand catalog reconciles cleanly to 182 products and 256 SKUs with zero duplicates', () => {
+  assert.equal(SEED_PRODUCTS.length, 182);
+  const allSkus = SEED_PRODUCTS.flatMap((p) => p.skus);
+  assert.equal(allSkus.length, 256);
+
+  const productIds = new Set(SEED_PRODUCTS.map((p) => p.id));
+  assert.equal(productIds.size, SEED_PRODUCTS.length, 'Duplicate product IDs detected');
+
+  const skuIds = new Set(allSkus.map((s) => s.id));
+  assert.equal(skuIds.size, allSkus.length, 'Duplicate SKU IDs detected');
+
+  const skuCodes = new Set(allSkus.map((s) => s.skuCode));
+  assert.equal(skuCodes.size, allSkus.length, 'Duplicate SKU codes detected');
+
+  const demoProducts = SEED_PRODUCTS.filter((p) => p.isDemo !== false);
+  assert.equal(demoProducts.length, 30);
+});
+
+test('PURE catalog preserves 27 products / 46 variants, Coming Soon items, B2B 1L, single Travel Kit Baby, and zero fake barcodes', () => {
+  assert.equal(PURE_CATALOG_META.productCount, 27);
+  assert.equal(PURE_CATALOG_META.skuCount, 46);
+  assert.equal(PURE_CATALOG_META.comingSoonCount, 2);
+  assert.equal(PURE_CATALOG_META.lines.industrialB2b, 3);
+  assert.equal(PURE_CATALOG_META.lines.gifts, 3);
+  assert.equal(PURE_CATALOG_META.discrepancyCount, 2);
+
+  const travelKits = PURE_CATALOG_PRODUCTS.filter((p) => p.nameVi.toLowerCase().includes('travel kit'));
+  assert.equal(travelKits.length, 1, 'Travel Kit Baby must not be duplicated');
+
+  const comingSoonSkus = PURE_CATALOG_PRODUCTS.flatMap((p) => p.skus).filter((s) => s.availability === 'COMING_SOON');
+  assert.equal(comingSoonSkus.length, 3, 'Expected 3 Coming Soon variants from p.39');
+
+  for (const p of PURE_CATALOG_PRODUCTS) {
+    assert.equal(p.isDemo, false);
+    for (const s of p.skus) {
+      assert.ok(s.skuCode.startsWith('PURE-INT-'), `Expected internal code on ${s.skuCode}`);
+      assert.equal(s.isInternalCode, true);
+      assert.equal(Boolean(s.barcode), false, `Fabricated barcode not allowed on PURE: ${s.skuCode}`);
+      assert.equal(s.orderable, false);
+      assert.equal(s.costVnd, 0);
+      assert.equal(s.costUnverified, true);
+    }
+  }
+});
+
+test('ONLIN/KITTDY/YURI PDF reference keeps all 80 rows (77/2/1), REF-ONL-* codes, and exact g vs ml units', () => {
+  assert.equal(ONLIN_CATALOG_META.totalCount, 80);
+  assert.equal(ONLIN_CATALOG_META.brandCounts.onlin, 77);
+  assert.equal(ONLIN_CATALOG_META.brandCounts.kittdy, 2);
+  assert.equal(ONLIN_CATALOG_META.brandCounts.yuri, 1);
+  assert.equal(ONLIN_CATALOG_META.pendingExcelBlocker, true);
+
+  for (const p of ONLIN_CATALOG_PRODUCTS) {
+    assert.equal(p.skuVerificationStatus, 'PDF_REF_PENDING_EXCEL_05072025');
+    for (const s of p.skus) {
+      assert.ok(s.skuCode.startsWith('REF-ONL-'), `Expected REF-ONL- prefix on ${s.skuCode}`);
+      assert.equal(s.orderable, false);
+      assert.equal(s.costVnd, 0);
+      assert.equal(s.costUnverified, true);
+    }
+  }
+
+  // Ensure 750g dishwash is stored as weightGrams=750, volumeMl=null (never confused with 750ml)
+  const dish750 = ONLIN_CATALOG_PRODUCTS.find((p) => p.skus[0]?.sourcePdfCode === 'ONL-17');
+  assert.ok(dish750, 'Missing ONL-17');
+  assert.equal(dish750!.skus[0].weightGrams, 750);
+  assert.equal(dish750!.skus[0].volumeMl, null);
+
+  // Ensure 600ml mosquito spray is stored as volumeMl=600, weightGrams=0
+  const kittdy600 = ONLIN_CATALOG_PRODUCTS.find((p) => p.skus[0]?.sourcePdfCode === 'ONL-76');
+  assert.ok(kittdy600, 'Missing ONL-76');
+  assert.equal(kittdy600!.skus[0].volumeMl, 600);
+  assert.equal(kittdy600!.skus[0].weightGrams, 0);
+});
+
+test('quoteCart blocks PURE Coming Soon and ONLIN PDF-reference SKUs fail-closed', () => {
+  const comingSoonSku = PURE_CATALOG_PRODUCTS.flatMap((p) => p.skus).find((s) => s.availability === 'COMING_SOON')!;
+  const qPure = store.quoteCart([{ skuId: comingSoonSku.id, quantity: 1 }]);
+  assert.equal(qPure.lines[0].inStock, false);
+  assert.equal(qPure.lines[0].orderable, false);
+  assert.ok(qPure.warnings.some((w) => w.includes('Coming Soon')));
+
+  const qOnlin = store.quoteCart([{ skuId: 'REF-ONL-01', quantity: 1 }]);
+  assert.equal(qOnlin.lines[0].inStock, false);
+  assert.equal(qOnlin.lines[0].orderable, false);
+  assert.equal(qOnlin.lines[0].unverifiedStock, true);
+});
+
+test('Public catalog metadata contains zero owner email leaks', () => {
+  const combined = JSON.stringify({
+    roar: ROAR_CATALOG_META,
+    pure: PURE_CATALOG_META,
+    onlin: ONLIN_CATALOG_META,
+  });
+  assert.equal(combined.includes('taminhnghia.com@gmail.com'), false);
 });
 
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

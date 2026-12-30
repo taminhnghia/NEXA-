@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { VoiceSearchBar } from '../components/VoiceSearchBar.tsx';
+import { ProductThumbnail } from '../components/ProductThumbnail.tsx';
 
 interface AssistantSuggestion {
   kind: string;
@@ -16,7 +17,7 @@ interface AssistantSuggestion {
 }
 
 export const AssistantPage: React.FC = () => {
-  const { api } = useNexa();
+  const { api, bootstrap } = useNexa();
   const initialQ = new URLSearchParams(window.location.search).get('q') || '';
   const [query, setQuery] = useState(initialQ);
   const [reply, setReply] = useState('');
@@ -85,25 +86,43 @@ export const AssistantPage: React.FC = () => {
       )}
 
       <div className="mt-5 space-y-3">
-        {suggestions.map((s) => (
-          <div key={`${s.kind}-${s.id}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E8F0] bg-white p-5">
-            <div className="max-w-xl">
-              <p className="text-xs font-medium text-[#55627A]">{s.reason}</p>
-              <h2 className="mt-1 text-base font-bold text-[#0A1D4F]">{s.title}</h2>
-              <p className="mt-0.5 text-xs text-[#55627A]">{s.subtitle}</p>
+        {suggestions.map((s) => {
+          const matchedProd = (bootstrap?.products || []).find(
+            (p) => p.id === s.id || s.href === `/products/${p.id}`,
+          );
+          return (
+            <div key={`${s.kind}-${s.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E8F0] bg-white p-4 sm:gap-4 sm:p-5">
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <ProductThumbnail
+                  product={
+                    matchedProd || {
+                      nameVi: s.title,
+                      glyphType: s.kind === 'service' ? 'homecare' : s.kind === 'combo' ? 'combo' : 'ocop',
+                      accentColor: s.kind === 'service' ? '#174A91' : '#0A1D4F',
+                    }
+                  }
+                  size="lg"
+                  className="h-14 w-14"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium text-[#55627A]">{s.reason}</p>
+                  <h2 className="mt-0.5 truncate text-base font-bold text-[#0A1D4F]">{s.title}</h2>
+                  <p className="truncate text-xs text-[#55627A]">{s.subtitle}</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                {s.priceLabel && <span className="text-sm font-bold text-[#0A1D4F] tabular-nums">{s.priceLabel}</span>}
+                <Link
+                  to={s.href}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0A1D4F] px-4 text-xs font-semibold text-white"
+                >
+                  <span>{s.ctaLabel}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
-            <div className="flex items-center gap-4">
-              {s.priceLabel && <span className="text-sm font-bold text-[#0A1D4F] tabular-nums">{s.priceLabel}</span>}
-              <Link
-                to={s.href}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0A1D4F] px-4 text-xs font-semibold text-white whitespace-nowrap"
-              >
-                <span>{s.ctaLabel}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

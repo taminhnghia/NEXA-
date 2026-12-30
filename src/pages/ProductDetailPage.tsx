@@ -141,12 +141,34 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
     );
   }
 
-  const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+  const isComingSoon = sku.availability === 'COMING_SOON' || product.lifecycleStatus === 'COMING_SOON';
+  const isUnverified = isComingSoon || sku.orderable === false || sku.availability === 'UNVERIFIED';
   const avail = isUnverified ? 0 : Math.max(0, sku.stockQty - sku.reservedQty);
   const brand = bootstrap?.brands.find((b) => b.id === product.brandId);
   const isRoar = product.brandId === 'br-roar';
+  const isPure = product.brandId === 'br-pure';
+  const isOnlinGroup = product.brandId === 'br-onlin' || product.brandId === 'br-kittdy' || product.brandId === 'br-yuri';
+  const brandStoreLink = isRoar
+    ? '/shop/roar-coffee'
+    : isPure
+      ? '/shop/pure-oils'
+      : product.brandId === 'br-onlin'
+        ? '/shop/onlin'
+        : product.brandId === 'br-kittdy'
+          ? '/shop/kittdy'
+          : product.brandId === 'br-yuri'
+            ? '/shop/yuri'
+            : '/market';
+  const brandStoreLabel = isRoar
+    ? `${t.common.back} gian hàng ROAR Coffee`
+    : isPure
+      ? `${t.common.back} gian hàng PURE Oils`
+      : isOnlinGroup
+        ? `${t.common.back} gian hàng ${brand?.name || 'ONLIN'}`
+        : `${t.common.back} cửa hàng`;
   const per100g = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 100) / sku.weightGrams) : 0;
   const per1kg = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 1000) / sku.weightGrams) : 0;
+  const per100ml = sku.volumeMl && sku.volumeMl > 0 ? Math.round((sku.priceVnd * 100) / sku.volumeMl) : 0;
   const isWished = wishlist.includes(product.id);
   const activeSlide = gallery[activeSlideIdx] || gallery[0];
   const hasPromos = (product.applicablePromotions?.length || 0) > 0;
@@ -233,11 +255,11 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
       {/* Breadcrumb */}
       <div className="flex items-center justify-between gap-3">
         <Link
-          to={isRoar ? '/shop/roar-coffee' : '/market'}
+          to={brandStoreLink}
           className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-medium text-[#55627A] hover:text-[#0A1D4F]"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>{isRoar ? `${t.common.back} gian hàng ROAR Coffee` : `${t.common.back} cửa hàng`}</span>
+          <span>{brandStoreLabel}</span>
         </Link>
         {product.subCategory && (
           <span className="rounded-md bg-[#F2ECE3] px-2.5 py-1 text-[11px] font-semibold text-[#5C341D]">
@@ -341,7 +363,9 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             <span>
               {isRoar
                 ? `Ảnh sản phẩm lấy trực tiếp từ nguồn ${product.sourceRepo || 'ROAR-Coffee-V3'} (cam kết đúng quy cách gốc).`
-                : 'Hình minh họa bao bì mẫu DEMO. Ảnh thực tế cập nhật sau khi xác minh nhà cung cấp.'}
+                : isPure || isOnlinGroup
+                  ? 'Chưa có ảnh bao bì tách nền chính thức từ nhà cung cấp — tuyệt đối không dùng ảnh giả lập.'
+                  : 'Hình minh họa bao bì mẫu DEMO. Ảnh thực tế cập nhật sau khi xác minh nhà cung cấp.'}
             </span>
           </p>
         </div>
@@ -391,16 +415,25 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             <p className="mt-1 text-xs font-medium text-[#174A91] tabular-nums">
               {per100g > 0
                 ? `${formatVnd(per100g, locale)}/100g · ${formatVnd(per1kg, locale)}/kg`
-                : formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)}
+                : per100ml > 0
+                  ? `${formatVnd(per100ml, locale)}/100ml`
+                  : formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)}
               {sku.packCount ? ` · ${sku.packCount} gói/phin mỗi đơn vị` : ''}
+              {sku.packPerCarton ? ` · Thùng ${sku.packPerCarton} sp${sku.cartonWeightKg ? ` (${sku.cartonWeightKg}kg)` : ''}` : ''}
             </p>
 
             {/* Availability & Snapshot Status */}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E4E8F0] pt-3 text-xs">
-              {isUnverified ? (
+              {isComingSoon ? (
+                <span className="rounded-md bg-[#0A1D4F] px-2.5 py-0.5 font-bold uppercase tracking-wide text-[#D6A532]">
+                  Coming Soon · Sắp ra mắt (chưa mở đặt hàng)
+                </span>
+              ) : isUnverified ? (
                 <>
                   <span className="rounded-md bg-[#92400E]/12 px-2 py-0.5 font-semibold text-[#92400E]">
-                    Chưa xác nhận kho thật · Tạm khóa đặt hàng
+                    {sku.skuVerificationStatus === 'PDF_REF_PENDING_EXCEL_05072025'
+                      ? 'Mã PDF tham chiếu · Chờ Excel 05/07/2025'
+                      : 'Chưa xác nhận kho thật · Tạm khóa đặt hàng'}
                   </span>
                   {typeof sku.sourceStock === 'number' || typeof product.sourceInventorySnapshot === 'number' ? (
                     <span className="text-[#55627A] tabular-nums">
@@ -427,13 +460,30 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
           {/* Identifiers */}
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
             <div>
-              <dt className="text-[#55627A]">Mã SKU</dt>
+              <dt className="text-[#55627A]">{sku.isInternalCode ? 'Mã nội bộ / tham chiếu' : 'Mã SKU'}</dt>
               <dd className="font-mono-tabular font-semibold text-[#0A1D4F]">{sku.skuCode}</dd>
             </div>
+            {sku.sourcePdfCode ? (
+              <div>
+                <dt className="text-[#55627A]">Mã PDF gốc</dt>
+                <dd className="font-mono-tabular font-semibold text-[#92400E]">{sku.sourcePdfCode}</dd>
+              </div>
+            ) : null}
             {sku.barcode ? (
               <div>
                 <dt className="text-[#55627A]">Barcode</dt>
                 <dd className="font-mono-tabular font-semibold text-[#0A1D4F]">{sku.barcode}</dd>
+              </div>
+            ) : null}
+            {sku.volumeMl ? (
+              <div>
+                <dt className="text-[#55627A]">Dung tích</dt>
+                <dd className="font-mono-tabular font-semibold text-[#0A1D4F]">{sku.volumeMl} ml</dd>
+              </div>
+            ) : sku.weightGrams > 0 ? (
+              <div>
+                <dt className="text-[#55627A]">Khối lượng</dt>
+                <dd className="font-mono-tabular font-semibold text-[#0A1D4F]">{sku.weightGrams} g</dd>
               </div>
             ) : null}
             {sku.variantId ? (
@@ -549,10 +599,23 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
           </div>
 
           {isUnverified && (
-            <p className="mt-3 rounded-xl border border-[#92400E]/20 bg-[#92400E]/6 px-3.5 py-2.5 text-xs leading-relaxed text-[#7C3A10]">
-              Bạn có thể xem đầy đủ thông số, mã vạch, biến thể và lưu vào <strong>Yêu thích</strong>. Nút{' '}
-              <em>Thêm vào giỏ</em> / <em>Mua ngay</em> sẽ mở tự động khi tồn kho và giá vốn thực tế được TIM xác nhận.
-            </p>
+            <div className="mt-3 space-y-2">
+              <p className="rounded-xl border border-[#92400E]/20 bg-[#92400E]/6 px-3.5 py-2.5 text-xs leading-relaxed text-[#7C3A10]">
+                {isComingSoon
+                  ? 'Sản phẩm được gắn nhãn Coming Soon trên hồ sơ nhà sản xuất. Hiện chỉ hiển thị thông tin tham khảo và chưa mở đặt hàng.'
+                  : 'Bạn có thể xem đầy đủ thông số, quy cách và lưu vào Yêu thích. Nút Thêm vào giỏ / Mua ngay sẽ mở khi tồn kho, mã SKU chính thức và giá vốn được duyệt.'}
+              </p>
+              {product.sourceDiscrepancyNote && (
+                <p className="rounded-xl border border-[#D6A532]/35 bg-[#D6A532]/10 px-3.5 py-2 text-xs leading-relaxed text-[#6B500F]">
+                  <strong>Lưu ý đối chiếu nguồn:</strong> {product.sourceDiscrepancyNote}
+                </p>
+              )}
+              {product.complianceNote && (
+                <p className="rounded-xl border border-[#174A91]/20 bg-[#174A91]/5 px-3.5 py-2 text-xs leading-relaxed text-[#0A1D4F]">
+                  <strong>Lưu ý tuân thủ:</strong> {product.complianceNote}
+                </p>
+              )}
+            </div>
           )}
 
           {/* Quick Tasting / Roast Highlights */}
@@ -665,7 +728,20 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                 )}
               </div>
 
-              {product.benefits.length > 0 && (
+              {product.giftItems && product.giftItems.length > 0 && (
+                <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-[#0A1D4F]">
+                    Thành phần set quà ({product.giftItems.length} món theo hồ sơ)
+                  </h3>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-[#0A1D4F]">
+                    {product.giftItems.map((gi, idx) => (
+                      <li key={`${gi}-${idx}`}>{gi}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {product.benefits.length > 0 && !product.giftItems && (
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-[#0A1D4F]">
                     Điểm nổi bật từ nguồn
@@ -880,7 +956,7 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
               disabled
               className="min-h-[44px] shrink-0 rounded-xl bg-[#C5CFE0] px-4 text-xs font-semibold text-white"
             >
-              {isUnverified ? 'Chờ xác nhận kho' : 'Chưa mở bán'}
+              {isComingSoon ? 'Coming Soon' : isUnverified ? 'Chờ xác nhận kho' : 'Chưa mở bán'}
             </button>
           ) : (
             <button

@@ -217,15 +217,23 @@ export interface ProductSKU {
   stockQty: number;
   reservedQty: number;
   weightGrams: number;
+  volumeMl?: number | null;
+  packPerCarton?: number | null;
+  cartonWeightKg?: number | null;
   costVnd: number; // COGS integer VND for server-side finance simulation (stripped from public responses)
   costUnverified?: boolean;
   barcode?: string;
+  isInternalCode?: boolean;
+  sourcePdfCode?: string | null;
+  skuVerificationStatus?: string | null;
   packCount?: number | null;
   grindOrForm?: string | null;
   packagingOption?: string | null;
+  scentOrFlavor?: string | null;
   sourceStock?: number | null;
   sourceStatus?: string | null;
-  availability?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNVERIFIED';
+  lifecycleStatus?: 'REAL_VERIFIED' | 'REAL_PENDING_REVIEW' | 'COMING_SOON' | 'DEMO' | 'ARCHIVED';
+  availability?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNVERIFIED' | 'COMING_SOON';
   orderable?: boolean;
   sourceImageKey?: string;
   imageUrl?: string;
@@ -281,6 +289,11 @@ export interface Product {
   sourceStatus?: string | null;
   priceStatus?: string;
   availabilityStatus?: string;
+  lifecycleStatus?: 'REAL_VERIFIED' | 'REAL_PENDING_REVIEW' | 'COMING_SOON' | 'DEMO' | 'ARCHIVED';
+  skuVerificationStatus?: string | null;
+  sourceDiscrepancyNote?: string | null;
+  complianceNote?: string | null;
+  giftItems?: string[];
   sourceImageKey?: string;
   imageUrl?: string;
   sourceRepo?: string;

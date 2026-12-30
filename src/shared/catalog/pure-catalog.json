@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "pure-oils-vn-v1-0512",
+  "source": {
+    "document": "Profile PURE VN - V1 - 0512 (1)_compressed.pdf",
+    "pagesReviewed": "1-52 (product & price lists pages 21-43)",
+    "websiteRef": "https://pureoils.vn/",
+    "legalEntityFromSource": "Công ty Cổ phần Pure Global",
+    "factoryAddressFromSource": "Đường Quốc Lộ N2, Ấp 1, Xã Tân Long, Tỉnh Tây Ninh, Việt Nam",
+    "officeAddressFromSource": "Số 5, Đường 105A Trịnh Quang Nghị, Phường Bình Đông, TP.HCM",
+    "warehouseFromSource": "Số 68 Trịnh Quang Nghị, Xã Bình Hưng, TP.HCM",
+    "verification": "SOURCE_PDF_EXTRACTED_PENDING_TIM_REVIEW"
+  },
+  "brand": {
+    "id": "br-pure",
+    "name": "PURE Oils",
+    "slug": "pure-oils"
+  },
+  "publication": {
+    "catalogStatus": "SOURCE_PDF_STAGED",
+    "priceStatus": "SOURCE_REFERENCE_ONLY_VAT_UNCONFIRMED",
+    "availabilityStatus": "UNVERIFIED_LIVE_INVENTORY",
+    "allowOrders": false,
+    "commercialActivated": false,
+    "assetStatus": "PDF_SOURCE_PENDING_OFFICIAL_PACKSHOTS",
+    "claimStatus": "COMPLIANCE_FILTERED_NO_MEDICAL_OR_FDA_APPROVAL_CLAIMS"
+  },
+  "complianceNotes": [
+    "PDF trang 18 hiển thị Certificate of FDA Registration (MoCRA FEI 3049786815) — đây là ĐĂNG KÝ cơ sở, không đồng nghĩa FDA phê duyệt sản phẩm.",
+    "Không đưa tuyên bố điều trị bệnh hoặc an toàn tuyệt đối cho trẻ nhỏ lên storefront.",
+    "Không tự tạo SKU chính thức hoặc mã vạch; mọi mã PURE-INT-* là mã nội bộ tạm để quản trị dữ liệu."
+  ],
+  "products": [
+    {
+      "id": "pure-eo-tram",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Tràm Thiên Nhiên PURE",
+      "nameEn": "PURE Natural Cajeput Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Tinh dầu tràm 100% thiên nhiên dùng xông phòng, tạo hương thư giãn và chăm sóc không gian sống.",
+      "ingredients": "Tinh dầu tràm thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-TRAM-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 75000 },
+        { "internalCode": "PURE-INT-EO-TRAM-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-cam",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Cam Thiên Nhiên PURE",
+      "nameEn": "PURE Natural Orange Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương cam ngọt mát, phù hợp khuếch tán làm sạch không khí và tạo cảm giác tươi mới.",
+      "ingredients": "Tinh dầu vỏ cam thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-CAM-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 75000 },
+        { "internalCode": "PURE-INT-EO-CAM-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-bac-ha",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Bạc Hà Thiên Nhiên PURE",
+      "nameEn": "PURE Natural Peppermint Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương bạc hà the mát, thích hợp xông phòng làm việc hoặc khử mùi không gian.",
+      "ingredients": "Tinh dầu bạc hà thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-BH-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 75000 },
+        { "internalCode": "PURE-INT-EO-BH-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-sa-chanh",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Sả Chanh Thiên Nhiên PURE",
+      "nameEn": "PURE Natural Lemongrass Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương sả chanh tươi sáng, phù hợp xông phòng, khử mùi và tạo cảm giác dễ chịu.",
+      "ingredients": "Tinh dầu sả chanh thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-SC-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 75000 },
+        { "internalCode": "PURE-INT-EO-SC-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-que",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Quế Thiên Nhiên PURE",
+      "nameEn": "PURE Natural Cinnamon Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương quế ấm nồng tự nhiên, phù hợp xông phòng dịp lạnh hoặc khử mùi ẩm.",
+      "ingredients": "Tinh dầu quế thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-QUE-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 75000 },
+        { "internalCode": "PURE-INT-EO-QUE-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-ngoc-lan-tay",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Ngọc Lan Tây PURE",
+      "nameEn": "PURE Ylang-Ylang Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương hoa ngọt dịu, phù hợp khuếch tán thư giãn buổi tối.",
+      "ingredients": "Tinh dầu ngọc lan tây thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-NLT-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 85000 },
+        { "internalCode": "PURE-INT-EO-NLT-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-eo-oai-huong",
+      "line": "PURE Essential Oils",
+      "nameVi": "Tinh Dầu Hoa Oải Hương PURE",
+      "nameEn": "PURE Lavender Essential Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "Tinh dầu thiên nhiên",
+      "sourcePages": "32-33",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Hương lavender dịu nhẹ, thích hợp tạo không gian nghỉ ngơi thư thái.",
+      "ingredients": "Tinh dầu hoa oải hương thiên nhiên (theo hồ sơ PURE VN trang 32–33).",
+      "variants": [
+        { "internalCode": "PURE-INT-EO-LAV-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 95000 },
+        { "internalCode": "PURE-INT-EO-LAV-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-tram-con-yeu",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Tràm Con Yêu",
+      "nameEn": "Con Yeu Cajeput Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal · Dòng Con Yêu",
+      "sourcePages": "18, 38",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Dầu tràm chiết xuất từ lá tràm tươi thuộc dòng Con Yêu. Theo hồ sơ trang 18: đạt chứng nhận OCOP 4 sao tỉnh Tây Ninh (mã 80-28072-11-2026).",
+      "ingredients": "Chiết xuất từ lá tràm tươi (theo hồ sơ PURE VN trang 38).",
+      "complianceNote": "Cần kiểm tra hướng dẫn sử dụng trên bao bì trước khi dùng cho trẻ nhỏ; không thay thế tư vấn y tế.",
+      "variants": [
+        { "internalCode": "PURE-INT-CY-TRAM-50", "label": "Chai 50ml", "volumeMl": 50, "priceVnd": 140000 },
+        { "internalCode": "PURE-INT-CY-TRAM-100", "label": "Chai 100ml", "volumeMl": 100, "priceVnd": 265000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-kd-con-yeu",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Khuynh Diệp Con Yêu",
+      "nameEn": "Con Yeu Eucalyptus Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal · Dòng Con Yêu",
+      "sourcePages": "27, 38",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Dầu khuynh diệp dòng Con Yêu ứng dụng công nghệ 2 tầng hương, hỗ trợ giữ ấm và tạo hương dễ chịu.",
+      "ingredients": "Tinh dầu khuynh diệp theo hồ sơ nhà sản xuất.",
+      "complianceNote": "Không thay thế thuốc chữa bệnh; xem hướng dẫn độ tuổi sử dụng trên nhãn gốc.",
+      "variants": [
+        { "internalCode": "PURE-INT-CY-KD-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 99000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-muu",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Mù U M.U.U",
+      "nameEn": "PURE M.U.U Tamanu Oil",
+      "categorySlug": "cham-soc-ca-nhan",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "36, 38",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Dầu mù u chăm sóc da khô, giúp làm dịu da và dưỡng ẩm tự nhiên.",
+      "ingredients": "Dầu hạt mù u (theo hồ sơ PURE VN trang 36).",
+      "complianceNote": "Chỉ mô tả công dụng chăm sóc da mỹ phẩm; không đưa tuyên bố điều trị vết thương hở hay bệnh lý da liễu.",
+      "variants": [
+        { "internalCode": "PURE-INT-MUU-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 55000 },
+        { "internalCode": "PURE-INT-MUU-30", "label": "Chai 30ml", "volumeMl": 30, "priceVnd": 129000 },
+        { "internalCode": "PURE-INT-MUU-50", "label": "Chai 50ml", "volumeMl": 50, "priceVnd": 169000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-nuoc-tam-con-yeu",
+      "line": "PURE Herbal",
+      "nameVi": "Nước Tắm Thảo Dược Con Yêu",
+      "nameEn": "Con Yeu Herbal Bath Wash",
+      "categorySlug": "cham-soc-ca-nhan",
+      "subCategory": "PURE Herbal · Dòng Con Yêu",
+      "sourcePages": "29, 38",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Nước tắm thảo dược dịu nhẹ làm sạch và dưỡng ẩm da bé. Quy cách đóng gói 250ml kèm chai tặng 30ml (tổng 280ml).",
+      "ingredients": "Chiết xuất thảo dược (sài đất, kim ngân, khổ sâm, bồ hòn, kinh giới, tràm, trầu không — theo trang 29).",
+      "sourceDiscrepancyNote": "Hồ sơ PDF trang 29 ghi '7 loại thảo dược', trong khi trang 38 ghi '8 loại thảo dược dân gian'. Chờ nhà sản xuất xác nhận nhãn chính thức.",
+      "variants": [
+        { "internalCode": "PURE-INT-CY-TAM-250", "label": "Chai 250ml + tặng 30ml (280ml)", "volumeMl": 280, "priceVnd": 145000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-dau-nong",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Nóng Thảo Dược PURE",
+      "nameEn": "PURE Herbal Warming Oil",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "37, 39, 40",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Phối trộn 8 loại tinh dầu thiên nhiên không cồn, giúp làm ấm cơ thể và thư giãn.",
+      "ingredients": "8 loại tinh dầu thiên nhiên (theo hồ sơ PURE VN trang 39–40).",
+      "variants": [
+        { "internalCode": "PURE-INT-DN-3", "label": "Chai mini 3ml", "volumeMl": 3, "priceVnd": 29000 },
+        { "internalCode": "PURE-INT-DN-5", "label": "Chai 5ml", "volumeMl": 5, "priceVnd": 55000 },
+        { "internalCode": "PURE-INT-DN-10", "label": "Chai 10ml", "volumeMl": 10, "priceVnd": 89000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-tram-nam-gan-3ml",
+      "line": "PURE Herbal",
+      "nameVi": "Tinh Dầu Tràm Năm Gân Pure Herbal 3ml",
+      "nameEn": "PURE Herbal Niaouli Essential Oil 3ml",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "40",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Phiên bản 3ml tiện mang theo chiết xuất từ lá tràm năm gân tươi.",
+      "ingredients": "Chiết xuất từ lá tràm năm gân tươi (theo trang 40).",
+      "variants": [
+        { "internalCode": "PURE-INT-TNG-3", "label": "Chai mini 3ml", "volumeMl": 3, "priceVnd": 29000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-kd-3ml",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Khuynh Diệp Pure Herbal 3ml",
+      "nameEn": "PURE Herbal Eucalyptus Oil 3ml",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "40",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Phiên bản 3ml nhỏ gọn tiện bỏ túi.",
+      "ingredients": "Dầu khuynh diệp (theo trang 40).",
+      "variants": [
+        { "internalCode": "PURE-INT-KD-3", "label": "Chai mini 3ml", "volumeMl": 3, "priceVnd": 25000 }
+      ]
+    },
+    {
+      "id": "pure-hrb-kd-25ml",
+      "line": "PURE Herbal",
+      "nameVi": "Dầu Khuynh Diệp Pure Herbal (Coming Soon)",
+      "nameEn": "PURE Herbal Eucalyptus Oil 25ml (Coming Soon)",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "31, 39",
+      "lifecycleStatus": "COMING_SOON",
+      "descriptionVi": "Sáng tạo 2 tầng hương thuộc dòng Pure Herbal — được đóng dấu COMING SOON trong hồ sơ PDF trang 39.",
+      "ingredients": "Dầu khuynh diệp (theo nhãn gốc khi ra mắt).",
+      "variants": [
+        { "internalCode": "PURE-INT-PH-KD-25", "label": "Chai 25ml (Sắp ra mắt)", "volumeMl": 25, "priceVnd": 89000, "lifecycleStatus": "COMING_SOON" }
+      ]
+    },
+    {
+      "id": "pure-hrb-tram-25-50",
+      "line": "PURE Herbal",
+      "nameVi": "Tinh Dầu Tràm Pure Herbal (Coming Soon)",
+      "nameEn": "PURE Herbal Cajeput Oil (Coming Soon)",
+      "categorySlug": "tinh-dau-thao-moc",
+      "subCategory": "PURE Herbal",
+      "sourcePages": "28, 39",
+      "lifecycleStatus": "COMING_SOON",
+      "descriptionVi": "Tinh dầu tràm chiết xuất từ lá tràm tươi dòng Pure Herbal — được đóng dấu COMING SOON trong hồ sơ PDF trang 39.",
+      "ingredients": "Chiết xuất từ lá tràm tươi (chờ nhãn chính thức).",
+      "variants": [
+        { "internalCode": "PURE-INT-PH-TRAM-25", "label": "Chai 25ml (Sắp ra mắt)", "volumeMl": 25, "priceVnd": 109000, "lifecycleStatus": "COMING_SOON" },
+        { "internalCode": "PURE-INT-PH-TRAM-50", "label": "Chai 50ml (Sắp ra mắt)", "volumeMl": 50, "priceVnd": 165000, "lifecycleStatus": "COMING_SOON" }
+      ]
+    },
+    {
+      "id": "pure-fresh-floor-3in1",
+      "line": "PURE Fresh",
+      "nameVi": "Nước Lau Sàn Đa Năng 3in1 Pure Fresh",
+      "nameEn": "PURE Fresh 3-in-1 Multi-Surface Floor Cleaner",
+      "categorySlug": "cham-soc-gia-dinh",
+      "subCategory": "PURE Fresh",
+      "sourcePages": "24, 39",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Công thức nền nước chưng cất lá tràm năm gân tươi kết hợp tinh dầu sả chanh, cam và vỏ chanh; dùng lau sàn, xông hoặc xịt khử mùi ẩm.",
+      "ingredients": "Nước chưng cất lá tràm năm gân, tinh dầu sả chanh, cam, vỏ chanh (theo trang 24).",
+      "variants": [
+        { "internalCode": "PURE-INT-FR-LS-1L", "label": "Chai 1L", "volumeMl": 1000, "priceVnd": 165000 },
+        { "internalCode": "PURE-INT-FR-LS-38L", "label": "Can 3,8L", "volumeMl": 3800, "priceVnd": 599000 }
+      ]
+    },
+    {
+      "id": "pure-fresh-insect",
+      "line": "PURE Fresh",
+      "nameVi": "Xịt Xua Đuổi Côn Trùng Pure Fresh",
+      "nameEn": "PURE Fresh Insect Repellent Spray",
+      "categorySlug": "cham-soc-gia-dinh",
+      "subCategory": "PURE Fresh",
+      "sourcePages": "25, 40",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Xịt hương thảo mộc nền nước chưng cất lá tràm năm gân và tinh dầu sả chanh, cam, bạc hà.",
+      "ingredients": "Nước chưng cất tràm năm gân, cồn gạo, phức hợp tinh dầu thảo mộc (theo trang 25).",
+      "variants": [
+        { "internalCode": "PURE-INT-FR-CT-40", "label": "Chai xịt 40ml", "volumeMl": 40, "priceVnd": 99000 }
+      ]
+    },
+    {
+      "id": "pure-fresh-hand-spray",
+      "line": "PURE Fresh",
+      "nameVi": "Xịt Tay Pure Fresh 30ml (5 Mùi Hương)",
+      "nameEn": "PURE Fresh Hand Spray 30ml",
+      "categorySlug": "cham-soc-ca-nhan",
+      "subCategory": "PURE Fresh",
+      "sourcePages": "34, 38",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Dung dịch xịt tay nhỏ gọn có móc treo tiện dụng với đầy đủ 5 hương theo bảng giá trang 38.",
+      "ingredients": "Cồn thực phẩm & hương liệu theo nhãn chính thức.",
+      "variants": [
+        { "internalCode": "PURE-INT-FR-XT-30-HAD", "label": "30ml · Hoa Anh Đào", "volumeMl": 30, "scentOrFlavor": "Hoa Anh Đào", "priceVnd": 89000 },
+        { "internalCode": "PURE-INT-FR-XT-30-DUA", "label": "30ml · Dừa", "volumeMl": 30, "scentOrFlavor": "Dừa", "priceVnd": 89000 },
+        { "internalCode": "PURE-INT-FR-XT-30-VAN", "label": "30ml · Vani", "volumeMl": 30, "scentOrFlavor": "Vani", "priceVnd": 89000 },
+        { "internalCode": "PURE-INT-FR-XT-30-TAO", "label": "30ml · Táo", "volumeMl": 30, "scentOrFlavor": "Táo", "priceVnd": 89000 },
+        { "internalCode": "PURE-INT-FR-XT-30-DH", "label": "30ml · Dưa Hấu", "volumeMl": 30, "scentOrFlavor": "Dưa Hấu", "priceVnd": 89000 }
+      ]
+    },
+    {
+      "id": "pure-fresh-body-mist",
+      "line": "PURE Fresh",
+      "nameVi": "Body Mist Pure Fresh — Bản Sắc Việt",
+      "nameEn": "PURE Fresh Body Mist (Vietnam Heritage)",
+      "categorySlug": "cham-soc-ca-nhan",
+      "subCategory": "PURE Fresh",
+      "sourcePages": "35, 40",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Xịt thơm toàn thân thiết kế minh họa văn hóa Việt Nam, phù hợp dùng cá nhân hoặc làm quà tặng.",
+      "ingredients": "Chờ xác nhận bảng thành phần công bố chính thức.",
+      "sourceDiscrepancyNote": "Bảng giá PDF trang 35 & 40 ghi '100ml', nhưng trên hình minh họa hộp/chai hiển thị '105 mL'. Cần xác nhận dung tích thực tế.",
+      "variants": [
+        { "internalCode": "PURE-INT-FR-BM-100", "label": "Chai 100ml (kiểm nhãn 105ml)", "volumeMl": 100, "priceVnd": 125000 }
+      ]
+    },
+    {
+      "id": "pure-fresh-altar-spray",
+      "line": "PURE Fresh",
+      "nameVi": "Xịt Lau Bàn Thờ Pure Fresh",
+      "nameEn": "PURE Fresh Altar Cleaning Spray",
+      "categorySlug": "cham-soc-gia-dinh",
+      "subCategory": "PURE Fresh",
+      "sourcePages": "39",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Dung dịch xịt lau bàn thờ hương quế, tràm và trầm hương thanh sạch.",
+      "ingredients": "Hương quế, tràm, trầm hương (theo trang 39).",
+      "variants": [
+        { "internalCode": "PURE-INT-FR-BT-250", "label": "Chai 250ml", "volumeMl": 250, "priceVnd": 125000 },
+        { "internalCode": "PURE-INT-FR-BT-450", "label": "Chai 450ml", "volumeMl": 450, "priceVnd": 165000 }
+      ]
+    },
+    {
+      "id": "pure-b2b-tram-nam-gan-1l",
+      "line": "PURE Industrial Ingredients",
+      "nameVi": "Nguyên Liệu Tinh Dầu Tràm Năm Gân 1.000ml (B2B)",
+      "nameEn": "PURE Niaouli Essential Oil Raw Material 1,000ml (B2B)",
+      "categorySlug": "nguyen-lieu-b2b",
+      "subCategory": "Nguyên liệu công nghiệp",
+      "sourcePages": "21",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Tinh dầu tràm năm gân đóng bình nhôm 1.000ml phục vụ sản xuất dược – mỹ phẩm và đối tác OEM/ODM.",
+      "ingredients": "Melaleuca Quinquenervia Leaf Oil (theo nhãn PDF trang 21).",
+      "variants": [
+        { "internalCode": "PURE-INT-B2B-TNG-1000", "label": "Bình nhôm 1.000ml (B2B)", "volumeMl": 1000, "priceVnd": 2499000 }
+      ]
+    },
+    {
+      "id": "pure-b2b-tram-tra-1l",
+      "line": "PURE Industrial Ingredients",
+      "nameVi": "Nguyên Liệu Tinh Dầu Tràm Trà 1.000ml (B2B)",
+      "nameEn": "PURE Tea Tree Essential Oil Raw Material 1,000ml (B2B)",
+      "categorySlug": "nguyen-lieu-b2b",
+      "subCategory": "Nguyên liệu công nghiệp",
+      "sourcePages": "22",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Tinh dầu tràm trà đóng bình nhôm 1.000ml cho khách hàng doanh nghiệp và nhà máy gia công.",
+      "ingredients": "Melaleuca Alternifolia Leaf Oil (theo nhãn PDF trang 22).",
+      "variants": [
+        { "internalCode": "PURE-INT-B2B-TT-1000", "label": "Bình nhôm 1.000ml (B2B)", "volumeMl": 1000, "priceVnd": 2999000 }
+      ]
+    },
+    {
+      "id": "pure-b2b-cam-1l",
+      "line": "PURE Industrial Ingredients",
+      "nameVi": "Nguyên Liệu Tinh Dầu Cam 1.000ml (B2B)",
+      "nameEn": "PURE Orange Essential Oil Raw Material 1,000ml (B2B)",
+      "categorySlug": "nguyen-lieu-b2b",
+      "subCategory": "Nguyên liệu công nghiệp",
+      "sourcePages": "23",
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Tinh dầu cam đóng bình nhôm 1.000ml phục vụ khử mùi, phối hương và sản xuất mỹ phẩm.",
+      "ingredients": "Orange essential oil (theo nhãn PDF trang 23).",
+      "variants": [
+        { "internalCode": "PURE-INT-B2B-CAM-1000", "label": "Bình nhôm 1.000ml (B2B)", "volumeMl": 1000, "priceVnd": 1999000 }
+      ]
+    },
+    {
+      "id": "pure-gift-travel-kit-baby",
+      "line": "PURE Gift Collection",
+      "nameVi": "PURE Herbal Travel Kit Baby (Bộ 3 Sản Phẩm)",
+      "nameEn": "PURE Herbal Travel Kit Baby (3-Piece Set)",
+      "categorySlug": "combo-thiet-yeu",
+      "subCategory": "Bộ quà & Travel Kit",
+      "sourcePages": "30",
+      "isCombo": true,
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Bộ chăm sóc bé nhỏ gọn tiện mang theo (một bản ghi duy nhất, không trùng lặp giữa PURE Herbal và Gift Collection).",
+      "ingredients": "Gồm 3 sản phẩm theo trang 30 hồ sơ PDF.",
+      "giftItems": [
+        "Bọt tắm thảo dược Pure Herbal 30ml",
+        "Dầu khuynh diệp Pure Herbal 12ml",
+        "Tinh dầu tràm năm gân Pure Herbal 12ml"
+      ],
+      "variants": [
+        { "internalCode": "PURE-INT-GIFT-BABY-KIT", "label": "Bộ 3 sản phẩm", "volumeMl": 54, "packCount": 3, "priceVnd": 149000 }
+      ]
+    },
+    {
+      "id": "pure-gift-an-gia",
+      "line": "PURE Gift Collection",
+      "nameVi": "Giỏ Quà \"An Gia\"",
+      "nameEn": "An Gia Gift Basket",
+      "categorySlug": "combo-thiet-yeu",
+      "subCategory": "Bộ quà tặng",
+      "sourcePages": "42",
+      "isCombo": true,
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Giỏ quà sức khỏe và hương thơm thiên nhiên trọn bộ 8 thành phần trong giỏ lục bình (theo trang 42).",
+      "ingredients": "Tổ hợp 8 thành phần theo hồ sơ trang 42.",
+      "giftItems": [
+        "Máy xông tinh dầu 300ml",
+        "Tinh dầu xông phòng 10ml (Cam / Bạc Hà / Quế / Sả Chanh)",
+        "Dầu Khuynh Diệp Pure Herbal 25ml",
+        "Dầu Tràm Pure Herbal 25ml",
+        "Xịt Tay Pure Fresh 30ml",
+        "Xịt lau bàn thờ Pure Fresh 450ml",
+        "Xịt phòng hương Hoa Hồng Pure Fresh 450ml",
+        "Giỏ lục bình"
+      ],
+      "variants": [
+        { "internalCode": "PURE-INT-GIFT-AN-GIA", "label": "Giỏ quà 8 thành phần", "packCount": 8, "priceVnd": 1499000 }
+      ]
+    },
+    {
+      "id": "pure-gift-an-yen",
+      "line": "PURE Gift Collection",
+      "nameVi": "Giỏ Quà \"An Yên\"",
+      "nameEn": "An Yen Gift Basket",
+      "categorySlug": "combo-thiet-yeu",
+      "subCategory": "Bộ quà tặng",
+      "sourcePages": "43",
+      "isCombo": true,
+      "lifecycleStatus": "REAL_PENDING_REVIEW",
+      "descriptionVi": "Set quà Mica kèm hoa và thiệp gồm các dòng tinh dầu và sản phẩm chăm sóc gia đình (theo trang 43).",
+      "ingredients": "Tổ hợp 8 thành phần theo hồ sơ trang 43.",
+      "giftItems": [
+        "Tinh dầu xông phòng 10ml (Cam / Bạc Hà / Quế / Sả Chanh)",
+        "Dầu Khuynh Diệp Pure Herbal 25ml",
+        "Dầu Tràm Pure Herbal 25ml",
+        "Xịt Tay Pure Fresh 30ml",
+        "Xịt lau bàn thờ Pure Fresh 450ml",
+        "Dầu Mù U M.U.U 10ml",
+        "Dầu Nóng 5ml",
+        "Giỏ quà Mica + Hoa + Thiệp"
+      ],
+      "variants": [
+        { "internalCode": "PURE-INT-GIFT-AN-YEN", "label": "Giỏ quà 8 thành phần", "packCount": 8, "priceVnd": 799000 }
+      ]
+    }
+  ]
+}

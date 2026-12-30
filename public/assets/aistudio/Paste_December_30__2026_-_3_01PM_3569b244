@@ -1,0 +1,1729 @@
+# NEXA LIFE
+# MASTER FINAL GO LIVE HARDENING V3.0
+## FULL MULTI-BRAND COMMERCE – REAL PRODUCT DATA – MOBILE FIRST – AI SHOPPING – PRODUCTION READINESS
+
+**Ngày cập nhật: 30/12/2026**
+**Project Owner: TIM**
+**Implementation: Google AI Studio – GitHub – Vercel**
+
+---
+
+# PHẦN 00. MASTER DIRECTIVE
+
+Tiếp tục phát triển và hoàn thiện dự án NEXA LIFE hiện hữu.
+
+GitHub chính thức:
+https://github.com/taminhnghia/NEXA-
+
+Vercel hiện hữu:
+https://nexalife-nine.vercel.app/
+
+Tên miền thương mại định hướng:
+https://nexalife.vn/
+
+Đây là Master Prompt hợp nhất toàn bộ yêu cầu phát triển, cập nhật và nghiệm thu NEXA LIFE.
+
+Prompt này thay thế các chỉ thị trước đó nếu có xung đột, nhưng không loại bỏ các chức năng hiện hữu đã được phát triển và nghiệm thu.
+
+Mục tiêu là thực hiện một đợt cập nhật tổng thể, hoàn thiện toàn bộ mã nguồn, giao diện, dữ liệu sản phẩm, hình ảnh, chức năng và kiểm thử trước khi chuyển sang One-Time Setup và Go Live.
+
+Không chỉ lập kế hoạch hoặc mô tả giải pháp. Phải thực hiện các thay đổi mã nguồn và kiểm thử trong phạm vi workspace được cấp quyền.
+
+Quy trình triển khai bắt buộc:
+
+**CODE FIRST → SERVICES LAST → ONE-TIME SETUP → GO LIVE**
+
+Nguyên tắc:
+
+- Không tạo app mới.
+- Không tạo repository mới.
+- Không viết lại toàn bộ ứng dụng.
+- Không xóa các chức năng đang hoạt động.
+- Không tạo module trùng lặp.
+- Không tạo dịch vụ trả phí.
+- Không tự kích hoạt thanh toán thật.
+- Không tự thay đổi tên miền production.
+- Không tự tạo backend mới khi backend hiện hữu có thể sử dụng.
+- Không đưa dữ liệu giả thành dữ liệu thương mại thật.
+- Không yêu cầu TIM thực hiện cấu hình kỹ thuật trong giai đoạn Code First nếu chưa thực sự cần thiết.
+
+---
+
+# PHẦN 01. GITHUB RECONCILIATION & VERSION CONTROL
+
+## 1.1. GitHub là nguồn mã chính thức
+
+Trước khi thực hiện bất kỳ thay đổi nào:
+
+- Kiểm tra repository NEXA- hiện hữu.
+- Xác định default branch.
+- Kiểm tra commit SHA mới nhất.
+- Kiểm tra GitHub Actions.
+- Kiểm tra các Pull Request đang mở.
+- Kiểm tra trạng thái Vercel deployment.
+- Đối chiếu phiên bản AIS workspace với GitHub.
+- Phát hiện các thay đổi chưa đồng bộ.
+- Phát hiện các module bị xung đột.
+- Bảo toàn những cập nhật hợp lệ từ cả GitHub và AIS.
+
+Không ghi đè toàn bộ GitHub bằng phiên bản AIS cũ.
+
+Không tạo Pull Request trùng với công việc đang triển khai.
+
+Nếu workspace không có Git metadata hoặc không thể truy cập GitHub, báo cáo rõ giới hạn và yêu cầu cung cấp snapshot mới nhất. Không giả định đã đồng bộ thành công.
+
+## 1.2. Conflict Prevention
+
+Thiết lập quy trình chống xung đột giữa AIS và GitHub:
+
+- GitHub là nguồn mã chính thức.
+- AIS phải đồng bộ trước mỗi đợt cập nhật.
+- Mỗi đợt cập nhật có version và changelog.
+- Kiểm tra diff trước khi đồng bộ.
+- Không ghi đè các file không liên quan.
+- Không tạo hai cơ chế xử lý cùng một chức năng.
+- Lưu thông tin rollback trước khi phát hành.
+
+Đặc biệt xử lý xung đột hiện hữu liên quan đến nút cài đặt ứng dụng PWA.
+
+---
+
+# PHẦN 02. PRODUCT VISION & BRAND POSITIONING
+
+NEXA LIFE là nền tảng hỗ trợ cuộc sống và mua sắm thông minh, kết hợp AI với hệ sinh thái thương mại đa thương hiệu.
+
+Không biến NEXA thành website bán hàng đơn thuần.
+
+Giữ và phát triển các chức năng AI, công cụ hỗ trợ người dùng, mua sắm thông minh và các module hiện hữu.
+
+Các trụ cột:
+
+1. AI hỗ trợ cuộc sống.
+2. Mua sắm thông minh.
+3. Quản lý nhu cầu tiêu dùng.
+4. Thương mại đa thương hiệu.
+5. Tiết kiệm chi phí.
+6. Chăm sóc cá nhân và gia đình.
+7. Quà tặng.
+8. Kết nối nhà cung cấp và doanh nghiệp.
+
+Slogan đề xuất, chờ Owner duyệt:
+
+Sống chất lượng mỗi ngày.
+Live Better Every Day.
+
+Không tự thay đổi logo hoặc nhận diện NEXA hiện hữu.
+
+---
+
+# PHẦN 03. UNIVERSAL PRODUCT MASTER DATA
+
+Xây dựng hoặc hoàn thiện hệ thống quản lý sản phẩm dùng chung cho tất cả thương hiệu.
+
+Tái sử dụng schema hiện hữu nếu phù hợp.
+
+Các nhóm dữ liệu:
+
+- Brands.
+- Suppliers.
+- Categories.
+- Products.
+- Product Variants.
+- Product Attributes.
+- Product Images.
+- Product Documents.
+- SKU.
+- Barcodes.
+- Price Lists.
+- Price History.
+- Promotions.
+- Inventory.
+- Bundles.
+- Gift Sets.
+- Source References.
+- Import Jobs.
+- Audit Logs.
+
+Mỗi sản phẩm có thể có nhiều biến thể.
+
+Mỗi biến thể phải hỗ trợ:
+
+- Variant ID.
+- SKU chính thức.
+- Mã vạch.
+- Tên biến thể.
+- Khối lượng.
+- Dung tích.
+- Mùi hương.
+- Màu sắc.
+- Quy cách.
+- Đơn vị tính.
+- Số lượng trong hộp.
+- Số lượng trong thùng.
+- Giá bán lẻ.
+- Giá khuyến mãi.
+- Giá theo số lượng nếu được phép.
+- Hình ảnh tương ứng.
+- Trạng thái kinh doanh.
+- Trạng thái tồn kho.
+- Nguồn dữ liệu.
+
+Không tự tạo các tổ hợp biến thể không tồn tại trong dữ liệu gốc.
+
+Không gộp các SKU khác nhau thành một SKU.
+
+Không tự tạo mã vạch hoặc mã sản phẩm chính thức.
+
+Phân biệt rõ mã nội bộ và mã do nhà cung cấp phát hành.
+
+---
+
+# PHẦN 04. ROAR COFFEE V3 – FULL PRODUCT SYNC
+
+Nguồn chính thức:
+
+https://github.com/taminhnghia/ROAR-Coffee-V3
+
+Website đối chiếu:
+
+https://roarcoffee.vn/shop
+
+Đọc trực tiếp mã nguồn, product master data, catalog, SKU, variants, pricing và hình ảnh từ GitHub ROAR Coffee V3 mới nhất có thể truy cập.
+
+Không chỉ sao chép sản phẩm đang hiển thị trên website.
+
+## 4.1. Danh mục được phép nhập
+
+- Cà phê rang xay.
+- Cà phê hòa tan.
+- Cà phê 3in1.
+- Cà phê phin giấy.
+- Các loại hạt thực phẩm.
+- Các sản phẩm tiêu.
+- Các sản phẩm khác thuộc phạm vi trên có trong dữ liệu chính thức.
+
+Tạm thời không nhập:
+
+- Cà phê nguyên hạt rang.
+- Cà phê nhân xanh.
+- Các SKU chưa được phép kinh doanh.
+
+Lọc ở cả cấp sản phẩm và biến thể.
+
+## 4.2. Các dòng cà phê rang xay
+
+- ROAR Đậm.
+- ROAR Phin.
+- ROAR Espresso.
+- ROAR Espresso Gold.
+
+Bảo toàn đầy đủ quy cách 200g, 500g, 1kg và các biến thể khác nếu có trong GitHub gốc.
+
+Các quy cách trên chỉ là tham chiếu. Dữ liệu GitHub mới nhất là nguồn quyết định.
+
+Đồng bộ:
+
+- Tên sản phẩm.
+- SKU.
+- Giá bán.
+- Khối lượng.
+- Thành phần.
+- Tỷ lệ phối trộn.
+- Phương pháp chế biến.
+- Hướng dẫn sử dụng.
+- Hướng dẫn bảo quản.
+- Hình ảnh bao bì.
+- Mascot.
+- Nhận diện thương hiệu.
+- Mô tả.
+- Chính sách giá được phép công khai.
+
+Không áp dụng giá của một quy cách cho tất cả quy cách.
+
+Không tự suy diễn giá bán hoặc tỷ lệ phối trộn.
+
+## 4.3. Product Sync
+
+Lưu source repository, commit SHA, product ID và variant ID.
+
+Hỗ trợ đồng bộ lần đầu và đồng bộ cập nhật.
+
+Không ghi ngược dữ liệu từ NEXA sang ROAR Coffee khi chưa được duyệt.
+
+Không tạo sản phẩm trùng khi chạy đồng bộ nhiều lần.
+
+Nếu không truy cập được dữ liệu nguồn, báo blocker và không tự dựng catalog ROAR giả.
+
+---
+
+# PHẦN 05. ONLIN – FINAL SKU & PRICE MASTER
+
+Nguồn chính thức cuối cùng:
+
+**BBG_HP_ONLIN_05072025.xlsx**
+
+Nguồn đối chiếu bổ sung:
+
+BBG ONLIN 25062025 SIGNED.pdf
+
+## 5.1. Quy tắc mã sản phẩm bắt buộc
+
+Theo quyết định của TIM:
+
+**MÃ SKU TRONG EXCEL NGÀY 05/07/2025 LÀ MÃ CHÍNH THỨC CUỐI CÙNG.**
+
+- Không sử dụng mã PDF để ghi đè mã Excel.
+- Không đồng bộ chỉ dựa trên số thứ tự ONL trong PDF.
+- PDF chỉ dùng để tham chiếu thông tin bổ sung.
+- Đối chiếu tên, quy cách, mùi hương, dung tích và mã vạch.
+- Rà soát và sửa các SKU đã nhập sai.
+- Bảo toàn ID nội bộ và lịch sử giao dịch.
+- Không tạo sản phẩm trùng khi sửa mã.
+
+## 5.2. Phạm vi danh mục
+
+Nhập đầy đủ 80 mã hàng theo bảng Excel bán lẻ đã cung cấp, bao gồm:
+
+- ONLIN.
+- KITTDY.
+- YURI.
+
+Rà soát các sheet BBG.IN và BBG.05072025 cùng các sheet liên quan.
+
+Các nhóm sản phẩm:
+
+- Nước giặt xả.
+- Nước rửa chén.
+- Nước rửa chén công nghiệp.
+- Nước lau sàn.
+- Nước rửa tay.
+- Nước lau kính.
+- Nước lau bếp.
+- Nước hoa xịt phòng.
+- Xịt thơm quần áo.
+- Nước tẩy quần áo.
+- Nước tẩy Javel.
+- Nước tẩy toilet.
+- Dầu gội.
+- Sữa tắm.
+- Sản phẩm phòng chống côn trùng.
+- Các sản phẩm còn lại trong bảng giá chính thức.
+
+Bảo toàn toàn bộ biến thể:
+
+- Mùi hương.
+- Dung tích.
+- Khối lượng.
+- Màu bao bì.
+- Quy cách chai, túi, can.
+- Quy cách mua lẻ.
+- Quy cách thùng.
+- Mã vạch.
+
+## 5.3. Bảng giá
+
+Nhập chính xác giá bán lẻ theo từng SKU Excel.
+
+Tách riêng:
+
+- Giá bán lẻ.
+- Giá vốn.
+- Giá nhập.
+- Giá đại lý.
+- Giá phân phối.
+- Chiết khấu nội bộ.
+- Chính sách khuyến mãi.
+
+Giá vốn và bảng giá nội bộ không được xuất hiện trong frontend, API công khai hoặc repository công khai.
+
+Giá và chương trình khuyến mãi năm 2025 phải được đánh dấu chờ xác nhận hiệu lực trước khi mở bán.
+
+Không tự kích hoạt các chương trình đã cũ.
+
+## 5.4. Hình ảnh ONLIN
+
+Trích xuất toàn bộ hình ảnh nhúng trong Excel.
+
+Đối chiếu hình ảnh với dòng sản phẩm, mã SKU, quy cách và mùi hương.
+
+Không sử dụng ảnh của một biến thể để đại diện sai cho biến thể khác.
+
+Báo cáo các SKU chưa có ảnh hoặc ảnh chưa xác minh.
+
+---
+
+# PHẦN 06. PURE OILS – FULL CATALOG INTEGRATION
+
+Nguồn chính thức:
+
+Profile PURE VN - V1 - 0512 (1)_compressed.pdf
+
+Website tham chiếu:
+
+https://pureoils.vn/
+
+Đọc toàn bộ hồ sơ 52 trang.
+
+Đối chiếu đặc biệt các trang sản phẩm và bảng giá từ trang 21 đến 43.
+
+## 6.1. PURE Essential Oils
+
+Nhập 7 dòng tinh dầu:
+
+- Tràm.
+- Cam.
+- Bạc hà.
+- Sả chanh.
+- Quế.
+- Ngọc lan tây.
+- Hoa oải hương.
+
+Mỗi loại có biến thể 10ml và 30ml.
+
+Bảng giá tham chiếu từ hồ sơ:
+
+| Sản phẩm | 10ml | 30ml |
+|---|---:|---:|
+| Tràm | 75.000 | 165.000 |
+| Cam | 75.000 | 165.000 |
+| Bạc hà | 75.000 | 165.000 |
+| Sả chanh | 75.000 | 165.000 |
+| Quế | 75.000 | 165.000 |
+| Ngọc lan tây | 85.000 | 165.000 |
+| Hoa oải hương | 95.000 | 165.000 |
+
+Đối chiếu lại bảng giá trong PDF trước khi nhập.
+
+## 6.2. PURE Herbal
+
+| Sản phẩm | Quy cách | Giá VNĐ |
+|---|---|---:|
+| Dầu tràm Con Yêu | 50ml | 140.000 |
+| Dầu tràm Con Yêu | 100ml | 265.000 |
+| Dầu khuynh diệp Con Yêu | 30ml | 99.000 |
+| Dầu mù u M.U.U | 10ml | 55.000 |
+| Dầu mù u M.U.U | 30ml | 129.000 |
+| Dầu mù u M.U.U | 50ml | 169.000 |
+| Nước tắm thảo dược Con Yêu | 250ml + 30ml tặng kèm | 145.000 |
+| Dầu nóng thảo dược | 3ml | 29.000 |
+| Dầu nóng thảo dược | 5ml | 55.000 |
+| Dầu nóng thảo dược | 10ml | 89.000 |
+| Tinh dầu tràm năm gân | 3ml | 29.000 |
+| Dầu khuynh diệp | 3ml | 25.000 |
+| Dầu khuynh diệp Pure Herbal | 25ml | 89.000 |
+| Tinh dầu tràm Pure Herbal | 25ml | 109.000 |
+| Tinh dầu tràm Pure Herbal | 50ml | 165.000 |
+| Travel Kit Baby | Bộ 3 sản phẩm | 149.000 |
+
+Giữ trạng thái Coming Soon đối với các sản phẩm được đánh dấu sắp ra mắt trong hồ sơ gốc.
+
+Phân biệt rõ dòng Con Yêu và Pure Herbal.
+
+Không gộp sản phẩm chỉ vì có cùng thành phần.
+
+## 6.3. PURE Fresh
+
+| Sản phẩm | Quy cách | Giá VNĐ |
+|---|---|---:|
+| Nước lau sàn đa năng 3in1 | 1L | 165.000 |
+| Nước lau sàn đa năng 3in1 | 3,8L | 599.000 |
+| Xịt xua đuổi côn trùng | 40ml | 99.000 |
+| Xịt tay | 30ml | 89.000 |
+| Body Mist | 100ml | 125.000 |
+| Xịt lau bàn thờ | 250ml | 125.000 |
+| Xịt lau bàn thờ | 450ml | 165.000 |
+
+Xịt tay có đầy đủ 5 biến thể hương:
+
+- Hoa anh đào.
+- Dừa.
+- Vani.
+- Táo.
+- Dưa hấu.
+
+## 6.4. PURE Industrial Ingredients
+
+| Sản phẩm | Quy cách | Giá VNĐ |
+|---|---|---:|
+| Tinh dầu tràm năm gân | 1.000ml | 2.499.000 |
+| Tinh dầu tràm trà | 1.000ml | 2.999.000 |
+| Tinh dầu cam | 1.000ml | 1.999.000 |
+
+Đưa vào nhóm nguyên liệu và khách hàng doanh nghiệp.
+
+Không tự suy diễn các mức giá B2B khác.
+
+## 6.5. PURE Gift Collection
+
+- Giỏ quà An Gia: 1.499.000 VNĐ.
+- Giỏ quà An Yên: 799.000 VNĐ.
+- Travel Kit Baby: 149.000 VNĐ.
+
+Nhập đầy đủ thành phần bộ quà theo hồ sơ.
+
+Liên kết với sản phẩm thành phần đã tồn tại.
+
+Không tạo bản ghi trùng cho Travel Kit Baby.
+
+## 6.6. PURE OEM/ODM
+
+Tạo hoặc hoàn thiện trang giới thiệu:
+
+- Gia công tinh dầu.
+- Gia công mỹ phẩm.
+- Phát triển thương hiệu riêng.
+- Quà tặng doanh nghiệp.
+- Yêu cầu báo giá.
+
+Không tự tạo giá dịch vụ gia công.
+
+## 6.7. Kiểm soát thông tin PURE
+
+- PDF gốc là nguồn ưu tiên khi bảng tham chiếu trong prompt có sai khác.
+- Không tự tạo SKU chính thức khi nguồn chưa cung cấp.
+- Không tự tạo mã vạch.
+- Không tự tạo tồn kho.
+- Không mặc định giá đã bao gồm VAT.
+- Đánh dấu thông tin chưa nhất quán trong hồ sơ.
+- Không tự bổ sung tuyên bố điều trị bệnh.
+- Không tự tuyên bố an toàn tuyệt đối cho trẻ nhỏ.
+- Không diễn giải đăng ký FDA thành FDA phê duyệt sản phẩm.
+- Kiểm tra điều kiện pháp lý trước khi mở bán từng nhóm sản phẩm.
+
+---
+
+# PHẦN 07. REAL PRODUCT IMAGE INTEGRATION
+
+Nguyên tắc bắt buộc:
+
+**REAL PRODUCTS – REAL IMAGES – REAL VARIANTS**
+
+## 7.1. Nguồn hình ảnh
+
+ROAR Coffee:
+
+- GitHub ROAR Coffee V3.
+- Tài nguyên chính thức trên roarcoffee.vn.
+
+ONLIN, KITTDY, YURI:
+
+- Hình ảnh nhúng trong Excel chính thức.
+
+PURE Oils:
+
+- Hình ảnh sản phẩm từ hồ sơ PDF.
+- Tài nguyên thương hiệu chính thức đã xác minh.
+
+Các thương hiệu khác:
+
+- Hình ảnh được nhà cung cấp hoặc Owner xác nhận.
+
+## 7.2. Xử lý hình ảnh
+
+- Trích xuất hình ảnh gốc.
+- Đối chiếu đúng SKU.
+- Đối chiếu đúng dung tích.
+- Đối chiếu đúng mùi hương.
+- Đối chiếu đúng bao bì.
+- Giữ nguyên logo.
+- Giữ nguyên mascot.
+- Giữ nguyên màu sắc nhận diện.
+- Giữ nguyên nội dung nhãn.
+- Không kéo giãn hoặc làm biến dạng bao bì.
+- Không cắt mất thông tin quan trọng.
+
+Chuẩn hóa ảnh đại diện tỷ lệ 1:1.
+
+Kích thước mục tiêu 1200 × 1200px nếu chất lượng nguồn cho phép.
+
+Không phóng lớn giả tạo để che giấu chất lượng ảnh thấp.
+
+Tạo các phiên bản WebP hoặc AVIF phù hợp.
+
+Lưu ảnh gốc để sử dụng lâu dài.
+
+## 7.3. Quản lý tài nguyên
+
+Tái sử dụng hệ thống lưu trữ hiện hữu.
+
+Trong giai đoạn Code First, có thể lưu hình ảnh thương mại được phép công khai trong tài nguyên dự án.
+
+Tổ chức theo thương hiệu và SKU.
+
+Không đưa tài liệu nội bộ, giá vốn hoặc file bảng giá gốc vào public assets.
+
+Không phụ thuộc vào hotlink hoặc URL tạm thời.
+
+Không tạo dịch vụ lưu trữ trả phí.
+
+## 7.4. Các hành vi bị cấm
+
+- Không dùng ảnh stock thay sản phẩm thật.
+- Không dùng ảnh Unsplash thay bao bì.
+- Không dùng AI tạo bao bì giả.
+- Không tự thiết kế lại nhãn sản phẩm.
+- Không gắn ảnh sai SKU.
+- Không tạo URL ảnh giả.
+- Không tuyên bố đã nhập ảnh nếu chưa có tài nguyên ảnh thực tế.
+
+Nếu AIS không thể trích xuất ảnh nhúng từ Excel hoặc PDF, phải báo cáo giới hạn và xuất danh sách ảnh cần cung cấp.
+
+Không thay thế bằng hình ảnh bịa đặt.
+
+---
+
+# PHẦN 08. PRODUCT ALWAYS VISUAL – GLOBAL UI STANDARD
+
+Đây là quy chuẩn thiết kế bắt buộc trên toàn bộ NEXA LIFE.
+
+**MỌI VỊ TRÍ HIỂN THỊ SẢN PHẨM PHẢI CÓ HÌNH ẢNH HOẶC ICON NHẬN DIỆN.**
+
+Không giới hạn ở trang bán hàng.
+
+## 8.1. Global ProductThumbnail Component
+
+Xây dựng hoặc tái sử dụng một component dùng chung.
+
+Hỗ trợ:
+
+- XS: 32px.
+- SM: 40px.
+- MD: 48px.
+- LG: 64px.
+- XL: 80px.
+- Card: tỷ lệ 1:1.
+- Hero: hình ảnh chi tiết.
+
+Component hỗ trợ:
+
+- Ảnh sản phẩm.
+- Ảnh biến thể.
+- Responsive.
+- Object-fit contain.
+- Bo góc.
+- Alt text.
+- Lazy loading.
+- Xử lý lỗi ảnh.
+- Fallback icon.
+- Trạng thái đang tải.
+- Liên kết xem chi tiết khi phù hợp.
+
+## 8.2. Phạm vi áp dụng
+
+Rà soát toàn bộ route, page, component, modal, drawer, table và module.
+
+Bổ sung thumbnail tại:
+
+- Trang chủ.
+- Danh mục.
+- Gian hàng thương hiệu.
+- Danh sách mua sắm.
+- Danh sách có checkbox.
+- Danh sách mua sắm AI đề xuất.
+- Trợ lý AI.
+- Kết quả tìm kiếm.
+- Tìm kiếm nhanh.
+- So sánh giá.
+- Gợi ý tiết kiệm.
+- Sản phẩm thay thế.
+- Sản phẩm thường mua.
+- Giỏ hàng.
+- Thanh toán.
+- Lịch sử đơn hàng.
+- Sản phẩm yêu thích.
+- Mua lại.
+- Khuyến mãi.
+- Combo.
+- Bộ quà tặng.
+- Thông báo.
+- Quản trị sản phẩm.
+- Quản lý kho.
+- Báo cáo có danh sách sản phẩm.
+
+Không chỉ sửa màn hình mẫu Owner cung cấp.
+
+## 8.3. Danh sách có checkbox
+
+Bố cục:
+
+Checkbox | Thumbnail | Tên sản phẩm, quy cách, số lượng, giá.
+
+Thumbnail mặc định 56–64px.
+
+Giữ giao diện gọn gàng.
+
+Không làm mất không gian hiển thị nội dung.
+
+Không phát sinh cuộn ngang.
+
+Không ảnh hưởng đến thao tác chọn hoặc bỏ chọn.
+
+## 8.4. Image Fallback
+
+Thứ tự ưu tiên:
+
+1. Ảnh chính thức của đúng biến thể.
+2. Ảnh chính thức của sản phẩm nếu phù hợp.
+3. Icon nhận diện danh mục.
+
+Ví dụ:
+
+- Cà phê: icon cà phê.
+- Gạo: icon hạt gạo.
+- Sữa: icon hộp sữa.
+- Hóa mỹ phẩm: icon chai sản phẩm.
+- Tinh dầu: icon lọ tinh dầu.
+- Quà tặng: icon hộp quà.
+
+Icon chỉ là phương án nhận diện khi chưa có ảnh.
+
+Sản phẩm thương mại chỉ được mở bán khi có ảnh chính thức đã xác minh.
+
+Sản phẩm DEMO giữ nhãn DEMO.
+
+Không biến dữ liệu demo thành dữ liệu thật.
+
+---
+
+# PHẦN 09. MULTI-BRAND STOREFRONT
+
+Hoàn thiện hệ thống thương mại đa thương hiệu.
+
+## 9.1. Trang chủ
+
+- Gian hàng nổi bật.
+- Thương hiệu nổi bật.
+- Danh mục theo nhu cầu.
+- Sản phẩm mới.
+- Sản phẩm phổ biến dựa trên dữ liệu thực nếu có.
+- Sản phẩm được đề xuất.
+- Chương trình khuyến mãi hợp lệ.
+- Combo.
+- Quà tặng.
+- Công cụ mua sắm thông minh.
+
+Không tự tạo số lượt bán hoặc đánh giá khách hàng giả.
+
+## 9.2. Brand Stores
+
+Tạo gian hàng riêng:
+
+- ROAR Coffee.
+- ONLIN.
+- KITTDY.
+- YURI.
+- PURE Oils.
+
+Hỗ trợ mở rộng thương hiệu mới mà không cần sửa lại toàn bộ kiến trúc.
+
+## 9.3. Product Detail
+
+- Ảnh đại diện.
+- Bộ ảnh.
+- Phóng to ảnh.
+- Tên sản phẩm.
+- Thương hiệu.
+- SKU.
+- Giá.
+- Quy cách.
+- Bộ chọn biến thể.
+- Thành phần.
+- Công dụng theo nguồn chính thức.
+- Hướng dẫn sử dụng.
+- Hướng dẫn bảo quản.
+- Xuất xứ.
+- Trạng thái kinh doanh.
+- Tình trạng hàng đã xác minh.
+- Sản phẩm liên quan.
+- Thêm vào giỏ.
+- Mua ngay khi được phép.
+
+Khi chọn biến thể, cập nhật đồng thời:
+
+- Variant ID.
+- SKU.
+- Giá.
+- Hình ảnh.
+- Quy cách.
+- Trạng thái hàng.
+
+## 9.4. Search & Filters
+
+Hỗ trợ tìm kiếm theo:
+
+- Tên sản phẩm.
+- SKU.
+- Mã vạch.
+- Thương hiệu.
+- Danh mục.
+- Công dụng.
+- Thuộc tính biến thể.
+
+Hỗ trợ lọc và sắp xếp theo giá, thương hiệu, quy cách, dung tích và nhu cầu.
+
+Tối ưu tìm kiếm tiếng Việt có dấu và không dấu.
+
+---
+
+# PHẦN 10. AI SHOPPING ASSISTANT
+
+Giữ và hoàn thiện các chức năng AI hiện hữu.
+
+Tích hợp dữ liệu sản phẩm thật vào các module AI mua sắm.
+
+## 10.1. Smart Shopping List
+
+Hỗ trợ:
+
+- Tạo danh sách mua sắm.
+- Chọn sản phẩm.
+- Bỏ chọn sản phẩm.
+- Thay đổi số lượng.
+- Thay đổi biến thể.
+- Ước tính tổng chi phí.
+- Lưu danh sách.
+- Mua lại danh sách.
+- Chuyển danh sách thành giỏ hàng.
+- Chia sẻ danh sách khi phù hợp.
+
+Mỗi dòng phải có thumbnail hoặc icon.
+
+## 10.2. Smart Recommendations
+
+Đề xuất theo:
+
+- Nhu cầu gia đình.
+- Ngân sách.
+- Số lượng thành viên.
+- Tần suất sử dụng.
+- Lịch sử mua sắm khi có sự đồng ý.
+- Thương hiệu yêu thích.
+- Quy cách phù hợp.
+- Sản phẩm thay thế.
+
+Không tự tạo sản phẩm, SKU, giá hoặc khuyến mãi không tồn tại.
+
+Phân biệt rõ sản phẩm đang bán, sản phẩm tham khảo và sản phẩm DEMO.
+
+## 10.3. Smart Price Comparison
+
+Hỗ trợ so sánh giá theo đơn vị chuẩn:
+
+- VNĐ/kg.
+- VNĐ/g.
+- VNĐ/lít.
+- VNĐ/ml.
+- VNĐ/sản phẩm.
+- VNĐ/lần sử dụng nếu có dữ liệu đủ tin cậy.
+
+Phân biệt giá gói và giá đơn vị.
+
+Không nhầm 750g thành 750ml.
+
+Không quy đổi khối lượng sang thể tích khi không có dữ liệu phù hợp.
+
+Không so sánh các quy cách không tương đương.
+
+## 10.4. AI Safety
+
+- Không đưa API key vào frontend.
+- Không tạo dịch vụ AI trả phí.
+- Tái sử dụng tích hợp AI hiện hữu nếu đã được cấu hình.
+- Không gửi thông tin cá nhân không cần thiết sang nhà cung cấp AI.
+- Có cơ chế hoạt động cơ bản khi AI không khả dụng.
+- Không tự thực hiện giao dịch hoặc đặt hàng thay người dùng.
+
+---
+
+# PHẦN 11. CART, CHECKOUT & ORDER MANAGEMENT
+
+Hoàn thiện giỏ hàng đa thương hiệu.
+
+Mỗi dòng giỏ hàng phải lưu:
+
+- Product ID.
+- Variant ID.
+- SKU.
+- Tên sản phẩm.
+- Quy cách.
+- Hình ảnh.
+- Số lượng.
+- Đơn giá.
+- Tổng giá.
+
+Giá và tình trạng hàng phải được xác minh lại phía server trước khi tạo đơn hàng thật.
+
+Lưu snapshot giá và thông tin biến thể tại thời điểm đặt hàng.
+
+Hỗ trợ:
+
+- Giỏ hàng đa thương hiệu.
+- Thay đổi số lượng.
+- Xóa sản phẩm.
+- Chọn biến thể.
+- Áp dụng khuyến mãi hợp lệ.
+- Thông tin giao hàng.
+- Phí giao hàng theo cấu hình.
+- Lịch sử đơn hàng.
+- Theo dõi trạng thái.
+- Mua lại đơn hàng.
+
+Không tự tạo phí giao hàng hoặc tồn kho thật khi chưa có nguồn.
+
+Thanh toán thật giữ OFF.
+
+Các giao dịch thử nghiệm phải được phân biệt rõ với giao dịch thương mại.
+
+Không tự gửi đơn hàng thử nghiệm đến nhà cung cấp hoặc đơn vị vận chuyển thật.
+
+---
+
+# PHẦN 12. AUTHENTICATION & CUSTOMER ONBOARDING
+
+Mục tiêu: đăng ký nhanh, ít thao tác, tối ưu mobile.
+
+## 12.1. Google One-Tap
+
+- Tái sử dụng cơ chế Google Authentication hiện hữu.
+- Hỗ trợ Google One-Tap nếu cấu hình và trình duyệt cho phép.
+- Có nút đăng nhập Google thông thường làm phương án thay thế.
+- Không yêu cầu người dùng nhập lại thông tin đã được xác minh.
+- Không tự tạo OAuth project mới.
+
+## 12.2. Đăng ký nhanh
+
+Hỗ trợ các phương thức phù hợp:
+
+- Email.
+- Số điện thoại.
+- Google.
+- Zalo khi tích hợp chính thức khả dụng.
+
+Chỉ kích hoạt phương thức đã được cấu hình và kiểm thử.
+
+Không giả lập OTP thành công.
+
+Không gửi OTP thật khi chưa có cấu hình và phê duyệt cần thiết.
+
+## 12.3. Zalo Customer Care
+
+Chuẩn bị khả năng tích hợp Zalo OA và chăm sóc khách hàng.
+
+Khi người dùng chủ động cung cấp số điện thoại hoặc thông tin liên hệ:
+
+- Có cơ chế ghi nhận đồng ý nhận thông tin.
+- Phân biệt thông báo giao dịch và nội dung tiếp thị.
+- Hỗ trợ hủy đăng ký nhận thông tin.
+- Tuân thủ chính sách Zalo và quy định liên quan.
+- Không tự động gửi tin nhắn chỉ vì người dùng đã cung cấp số điện thoại.
+- Không sử dụng tài khoản Zalo cá nhân để gửi hàng loạt trái phép.
+
+Giữ tính năng gửi thật OFF đến khi tích hợp được xác minh.
+
+## 12.4. Guest Experience
+
+Cho phép khách chưa đăng nhập:
+
+- Xem sản phẩm.
+- Tìm kiếm.
+- So sánh.
+- Tạo danh sách mua sắm.
+- Trải nghiệm các chức năng công khai.
+
+Chỉ yêu cầu đăng nhập khi cần bảo vệ dữ liệu hoặc thực hiện giao dịch.
+
+---
+
+# PHẦN 13. MOBILE FIRST & GLOBAL UX
+
+Rà soát toàn bộ ứng dụng trên:
+
+- Mobile 360px.
+- Mobile 390px.
+- Mobile 430px.
+- Tablet.
+- Desktop.
+
+Nguyên tắc:
+
+- Giao diện gọn gàng.
+- Hiện đại.
+- Dễ hiểu.
+- Trực quan.
+- Dễ thao tác bằng một tay.
+- Không có cuộn ngang ngoài ý muốn.
+- Không có nội dung tràn khung.
+- Không có nút bị che.
+- Không có modal vượt màn hình.
+- Không có khoảng trắng bất hợp lý.
+- Không có thao tác thừa.
+
+## 13.1. Navigation
+
+Rà soát:
+
+- Header.
+- Bottom navigation.
+- Sidebar.
+- Menu.
+- Search.
+- Cart.
+- Profile.
+- Notifications.
+- AI Assistant.
+
+Ưu tiên điều hướng mobile dễ tiếp cận.
+
+Không tạo nhiều thanh điều hướng trùng chức năng.
+
+## 13.2. Accessibility
+
+- Kích thước vùng chạm phù hợp.
+- Độ tương phản tốt.
+- Alt text.
+- Nhãn cho nút icon.
+- Keyboard navigation.
+- Focus state.
+- Thông báo lỗi dễ hiểu.
+- Hỗ trợ người dùng có nhu cầu tiếp cận khác nhau.
+
+## 13.3. Localization
+
+Bảo toàn các ngôn ngữ hiện hữu.
+
+Rà soát nội dung tiếng Việt để không trộn tiếng Anh không cần thiết.
+
+Sử dụng định dạng tiền tệ và đơn vị phù hợp với ngôn ngữ.
+
+Không tự dịch sai tên thương hiệu hoặc SKU.
+
+---
+
+# PHẦN 14. PWA & INSTALL APP CONFLICT RESOLUTION
+
+Rà soát xung đột nút cài ứng dụng giữa GitHub và AIS.
+
+Chỉ duy trì một cơ chế PWA installation thống nhất.
+
+## 14.1. PWA Requirements
+
+- Manifest hợp lệ.
+- App name.
+- Short name.
+- App icons.
+- Maskable icons.
+- Theme color.
+- Background color.
+- Start URL.
+- Scope.
+- Service worker.
+- Install prompt.
+- Update notification.
+- Offline fallback.
+
+## 14.2. Install Experience
+
+- Hiển thị nút cài app khi thiết bị hỗ trợ.
+- Không hiển thị nút cài đặt trùng lặp.
+- Ẩn nút khi app đã được cài.
+- Hướng dẫn Add to Home Screen trên iOS khi phù hợp.
+- Không giả lập sự kiện cài đặt thành công.
+- Không hiển thị lời nhắc liên tục gây khó chịu.
+
+## 14.3. Cache Safety
+
+- Không cache dữ liệu cá nhân nhạy cảm.
+- Không cache API quản trị.
+- Không cache thông tin thanh toán.
+- Không sử dụng giá hoặc tồn kho cũ làm dữ liệu giao dịch thật.
+- Có cơ chế cập nhật phiên bản ứng dụng.
+- Không để service worker cũ giữ mã nguồn lỗi thời.
+
+---
+
+# PHẦN 15. UNIVERSAL PRODUCT SYNC ENGINE
+
+Tái sử dụng một cơ chế đồng bộ sản phẩm cho tất cả thương hiệu.
+
+Hỗ trợ:
+
+- Initial Import.
+- Incremental Sync.
+- Manual Sync.
+- Dry Run.
+- Excel Import.
+- CSV Import.
+- JSON Import.
+- Source Mapping.
+- Duplicate Detection.
+- Image Mapping.
+- Change History.
+- Sync Error Report.
+- Rollback.
+
+Mỗi lần nhập phải ghi nhận:
+
+- Nguồn dữ liệu.
+- Phiên bản nguồn.
+- Commit SHA nếu có.
+- Thời gian nhập.
+- Số sản phẩm.
+- Số biến thể.
+- Số bản ghi mới.
+- Số bản ghi thay đổi.
+- Số bản ghi bị loại trừ.
+- Số bản ghi lỗi.
+- Số SKU thiếu ảnh.
+
+Chạy đồng bộ lần thứ hai không được tạo bản ghi trùng.
+
+Không xóa cứng sản phẩm đã phát sinh đơn hàng.
+
+Không ghi đè cấu hình thương mại riêng của NEXA khi cập nhật dữ liệu nguồn.
+
+Không tự động mở rộng sang PURE GLOBAL 360, BIZBOX hoặc các nền tảng khác ngoài phạm vi đã duyệt.
+
+Chuẩn bị kiến trúc tích hợp tương lai nhưng giữ các kết nối chưa được phê duyệt ở trạng thái OFF.
+
+---
+
+# PHẦN 16. ADMIN & BUSINESS MANAGEMENT
+
+Hoàn thiện hệ thống quản trị hiện hữu.
+
+## 16.1. Dashboard
+
+Hiển thị số liệu thực hoặc ghi rõ DEMO:
+
+- Tổng sản phẩm.
+- Tổng biến thể.
+- Tổng thương hiệu.
+- Tổng nhà cung cấp.
+- Sản phẩm đang hoạt động.
+- Sản phẩm sắp ra mắt.
+- Sản phẩm thiếu ảnh.
+- Sản phẩm thiếu SKU.
+- Sản phẩm thiếu mã vạch.
+- Sản phẩm chưa xác minh giá.
+- Sản phẩm chưa xác minh tồn kho.
+- Đơn hàng.
+- Khách hàng.
+- Lịch sử đồng bộ.
+
+## 16.2. Product Management
+
+- Thêm sản phẩm.
+- Chỉnh sửa sản phẩm.
+- Quản lý biến thể.
+- Quản lý hình ảnh.
+- Quản lý danh mục.
+- Quản lý thương hiệu.
+- Quản lý nhà cung cấp.
+- Import hàng loạt.
+- Export theo quyền.
+- Xem trước thay đổi.
+- Khôi phục phiên bản dữ liệu.
+
+## 16.3. Price Management
+
+- Bảng giá bán lẻ.
+- Bảng giá đại lý.
+- Bảng giá doanh nghiệp.
+- Giá vốn.
+- Lịch sử giá.
+- Ngày hiệu lực.
+- Ngày hết hiệu lực.
+- Trạng thái chờ duyệt.
+- Cập nhật hàng loạt.
+- Audit log.
+
+Không để lộ giá vốn hoặc giá nội bộ qua API, frontend hoặc file public.
+
+## 16.4. Promotion Engine
+
+Hỗ trợ:
+
+- Giảm giá theo phần trăm.
+- Giảm giá cố định.
+- Mua X tặng Y.
+- Tặng sản phẩm.
+- Combo.
+- Chiết khấu theo số lượng.
+- Mã ưu đãi.
+- Giới hạn thời gian.
+- Giới hạn số lượng.
+- Điều kiện áp dụng.
+
+Chính sách ONLIN năm 2025 chỉ nhập dưới trạng thái chờ duyệt.
+
+Không tự kích hoạt khuyến mãi đã hết hạn hoặc chưa xác nhận.
+
+## 16.5. Role-Based Access Control
+
+Rà soát phân quyền:
+
+- Owner.
+- Super Admin.
+- Admin.
+- Product Manager.
+- Customer Service.
+- Customer.
+
+Tái sử dụng mô hình phân quyền hiện hữu.
+
+Không mở quyền quản trị cho tài khoản thông thường.
+
+Không tin tưởng role do frontend tự gửi lên.
+
+Các quyền quản trị phải được kiểm tra phía server.
+
+Chuẩn bị cơ chế Owner bootstrap an toàn cho tài khoản TIM theo cấu hình được phê duyệt.
+
+---
+
+# PHẦN 17. BACKEND, DATABASE & STORAGE READINESS
+
+Rà soát toàn bộ backend hiện hữu.
+
+Xác định:
+
+- Database provider.
+- Authentication provider.
+- Storage provider.
+- API endpoints.
+- Persistence.
+- Session management.
+- Environment variables.
+- Migrations.
+- Security policies.
+- Backup và rollback.
+
+Không tự tạo database mới khi chưa kiểm tra tài nguyên hiện hữu.
+
+## 17.1. Durable Data
+
+Kiểm tra khả năng lưu bền vững:
+
+- Tài khoản.
+- Hồ sơ khách hàng.
+- Danh sách mua sắm.
+- Giỏ hàng.
+- Sản phẩm.
+- Biến thể.
+- Bảng giá.
+- Đơn hàng.
+- Hình ảnh.
+- Cấu hình quản trị.
+
+Không sử dụng localStorage hoặc bộ nhớ tạm làm nguồn dữ liệu production duy nhất.
+
+Cho phép dữ liệu demo local phục vụ trải nghiệm nhưng phải phân biệt rõ.
+
+## 17.2. Database Security
+
+- Kiểm tra quyền đọc và ghi.
+- Kiểm tra RLS hoặc cơ chế tương đương nếu sử dụng Supabase.
+- Không cho người dùng đọc dữ liệu riêng của người khác.
+- Không cho khách hàng tự sửa giá.
+- Không cho khách hàng tự thay đổi role.
+- Không cho khách hàng truy cập giá vốn.
+- Không để service role key trong frontend.
+
+## 17.3. One-Time Setup Preparation
+
+Chuẩn bị:
+
+- Migration scripts.
+- Seed scripts.
+- .env.example.
+- Danh sách biến môi trường.
+- Setup checklist.
+- Owner setup guide.
+- Rollback guide.
+- Data reset guide.
+- Deployment guide.
+
+Không chứa secret thật trong các file hướng dẫn.
+
+Không tự xoay vòng hoặc ghi đè secret hiện hữu.
+
+Ưu tiên cấu hình một lần và hạn chế thao tác thủ công cho TIM.
+
+---
+
+# PHẦN 18. COMMERCIAL LANDING, WIKI & HELP CENTER
+
+Hoàn thiện các trang giới thiệu và hỗ trợ.
+
+- Giới thiệu NEXA LIFE.
+- Giới thiệu thương hiệu.
+- Hướng dẫn mua sắm.
+- Hướng dẫn sử dụng AI.
+- Hướng dẫn tạo danh sách mua sắm.
+- Hướng dẫn cài ứng dụng.
+- Hướng dẫn quản lý tài khoản.
+- Câu hỏi thường gặp.
+- Chính sách bảo mật.
+- Điều khoản sử dụng.
+- Chính sách giao hàng.
+- Chính sách đổi trả.
+- Chính sách thanh toán.
+- Liên hệ hỗ trợ.
+- Wiki.
+- Help Center.
+- Dành cho nhà cung cấp.
+- Dành cho khách hàng doanh nghiệp.
+
+Không tự tạo thông tin pháp nhân, địa chỉ, mã số thuế hoặc chính sách thương mại chưa được Owner xác nhận.
+
+Sử dụng trạng thái chờ hoàn thiện đối với thông tin pháp lý còn thiếu.
+
+---
+
+# PHẦN 19. SEO & DOMAIN READINESS
+
+Tên miền thương mại định hướng:
+
+https://nexalife.vn/
+
+Chuẩn bị:
+
+- Canonical URL.
+- Page title.
+- Meta description.
+- Open Graph.
+- Social sharing images.
+- Sitemap.
+- Robots.txt.
+- Product structured data.
+- Brand structured data.
+- Breadcrumb.
+- URL thân thiện.
+
+Chỉ sử dụng dữ liệu sản phẩm, giá, tồn kho và đánh giá đã xác minh trong structured data.
+
+Không tự tạo đánh giá hoặc rating giả.
+
+Trong giai đoạn pilot, giữ indexing OFF nếu chưa được Owner phê duyệt.
+
+Không tự chuyển tên miền hoặc thay đổi DNS.
+
+Bảo toàn URL Vercel hiện hữu.
+
+---
+
+# PHẦN 20. PERFORMANCE OPTIMIZATION
+
+Tối ưu toàn bộ ứng dụng.
+
+- Code splitting.
+- Route lazy loading.
+- Image optimization.
+- Thumbnail nhiều kích thước.
+- WebP hoặc AVIF.
+- Cache hợp lý.
+- Giảm bundle size.
+- Giảm request trùng.
+- Giảm JavaScript không cần thiết.
+- Tối ưu font.
+- Tối ưu loading state.
+- Tối ưu danh sách dài.
+- Pagination hoặc virtualization khi phù hợp.
+- Không tải toàn bộ catalog và ảnh gốc trên mỗi màn hình.
+
+Giữ kích thước khung ảnh cố định để tránh nhảy bố cục.
+
+Không lazy load ảnh quan trọng đầu màn hình một cách máy móc.
+
+Đo hiệu năng thực tế và báo cáo kết quả.
+
+Mục tiêu tham chiếu trên mobile:
+
+- LCP không quá 2,5 giây.
+- INP không quá 200ms.
+- CLS không quá 0,1.
+
+Không báo cáo đạt mục tiêu nếu chưa đo.
+
+---
+
+# PHẦN 21. SECURITY & PRIVACY HARDENING
+
+Rà soát:
+
+- Authentication.
+- Authorization.
+- Input validation.
+- Server-side validation.
+- API rate limiting.
+- Session security.
+- CORS.
+- XSS.
+- CSRF khi phù hợp.
+- SQL injection.
+- File upload validation.
+- Secret management.
+- Error handling.
+- Audit logs.
+- Sensitive data exposure.
+- Dependency vulnerabilities.
+
+Không ghi secret vào log.
+
+Không trả stack trace nhạy cảm cho người dùng.
+
+Không cho phép public truy cập file giá vốn.
+
+Không cho phép khách hàng sửa giá hoặc trạng thái đơn hàng trái phép.
+
+Không tự động gửi thông tin tiếp thị khi chưa có sự đồng ý.
+
+Không sử dụng dữ liệu khách hàng thật trong seed hoặc demo.
+
+---
+
+# PHẦN 22. DEMO DATA & REAL DATA SEPARATION
+
+NEXA phải có dữ liệu phong phú để trải nghiệm và kiểm thử.
+
+Tuy nhiên, phân biệt tuyệt đối:
+
+- REAL VERIFIED.
+- REAL PENDING REVIEW.
+- COMING SOON.
+- DEMO.
+- ARCHIVED.
+
+ROAR Coffee, ONLIN và PURE Oils được nhập từ nguồn thật nhưng chỉ chuyển sang trạng thái mở bán khi đủ điều kiện.
+
+Các sản phẩm DEMO hiện hữu như gạo, sữa, đường và sản phẩm giả lập khác phải:
+
+- Giữ nhãn DEMO.
+- Có icon hoặc hình ảnh phù hợp đã được phép sử dụng.
+- Không giả mạo thương hiệu thật.
+- Không xuất hiện như sản phẩm đang mở bán thật.
+- Không phát sinh giao dịch thương mại.
+
+Chuẩn bị công cụ reset dữ liệu demo có kiểm soát trước khi Go Live.
+
+Không tự xóa dữ liệu hiện hữu.
+
+---
+
+# PHẦN 23. PRODUCTION READINESS & FEATURE FLAGS
+
+Rà soát các feature flags hiện hữu.
+
+Nếu chưa có, bổ sung cơ chế kiểm soát phù hợp với kiến trúc dự án.
+
+Các tính năng cần được kiểm soát riêng:
+
+- Commercial activation.
+- Real payments.
+- Real order fulfillment.
+- Real notifications.
+- Zalo messaging.
+- Public indexing.
+- External integrations.
+- Demo mode.
+
+Mặc định giữ các hoạt động thương mại thật chưa được duyệt ở trạng thái OFF.
+
+Chuẩn bị health check và readiness check.
+
+Health check phải phân biệt:
+
+- Ứng dụng hoạt động.
+- Backend kết nối.
+- Database sẵn sàng.
+- Authentication sẵn sàng.
+- Storage sẵn sàng.
+- Commercial readiness.
+
+Không đánh đồng HTTP 200 với đủ điều kiện Go Live.
+
+Không công khai thông tin cấu hình nhạy cảm qua health endpoint.
+
+---
+
+# PHẦN 24. FULL TESTING & ACCEPTANCE
+
+Thực hiện kiểm thử toàn diện.
+
+## 24.1. Code Quality
+
+- Build.
+- Typecheck.
+- Lint.
+- Unit tests.
+- Integration tests.
+- E2E tests.
+- Dependency review.
+
+Không vô hiệu hóa kiểm thử chỉ để CI xanh.
+
+## 24.2. Product Data
+
+ROAR Coffee:
+
+- Đủ sản phẩm hợp lệ.
+- Đủ biến thể.
+- Đúng SKU.
+- Đúng giá.
+- Đúng hình ảnh.
+- Không nhập cà phê nguyên hạt rang và cà phê nhân.
+
+ONLIN:
+
+- Đối chiếu đủ 80 mã hàng nguồn.
+- SKU theo Excel ngày 05/07/2025.
+- Không dùng mã PDF ghi đè.
+- Đúng giá và quy cách.
+- Không lộ giá nội bộ.
+
+PURE Oils:
+
+- Đủ nhóm sản phẩm.
+- Đủ biến thể theo hồ sơ.
+- Đúng giá nguồn.
+- Đúng trạng thái Coming Soon.
+- Không tự tạo SKU chính thức hoặc mã vạch.
+- Đánh dấu thông tin cần xác nhận.
+
+## 24.3. Image Tests
+
+- 100% vị trí hiển thị sản phẩm có ảnh hoặc icon.
+- 100% sản phẩm mở bán có ảnh thật đã xác minh.
+- Không có ảnh lỗi.
+- Không gắn sai ảnh.
+- Không cắt mất bao bì.
+- Không có danh sách sản phẩm chỉ toàn chữ.
+
+## 24.4. User Journey Tests
+
+Kiểm thử:
+
+- Khách chưa đăng nhập.
+- Đăng ký.
+- Đăng nhập.
+- Đăng xuất.
+- Tìm kiếm sản phẩm.
+- Chọn biến thể.
+- So sánh giá.
+- Tạo danh sách mua sắm.
+- Chọn checkbox.
+- Thêm vào giỏ.
+- Giỏ hàng đa thương hiệu.
+- Tạo đơn hàng thử nghiệm.
+- Lịch sử đơn hàng.
+- Mua lại.
+- Cài PWA.
+- Quản trị sản phẩm.
+- Import bảng giá.
+- Đồng bộ sản phẩm lần thứ hai.
+- Kiểm tra phân quyền.
+- Kiểm tra dữ liệu sau reload.
+- Kiểm tra dữ liệu sau cold start nếu có backend thật.
+
+## 24.5. Responsive Tests
+
+Kiểm thử các kích thước:
+
+- 360px.
+- 390px.
+- 430px.
+- Tablet.
+- Desktop.
+
+Chụp ảnh màn hình hoặc xuất bằng chứng kiểm thử nếu môi trường hỗ trợ.
+
+Không báo cáo đã kiểm thử browser nếu chỉ chạy kiểm tra mã nguồn.
+
+---
+
+# PHẦN 25. IMPLEMENTATION ORDER
+
+Thực hiện theo thứ tự trong cùng một đợt cập nhật:
+
+1. Reconcile GitHub và AIS.
+2. Audit toàn bộ codebase.
+3. Sửa xung đột hiện hữu.
+4. Hoàn thiện Product Master Data.
+5. Đồng bộ ROAR Coffee V3.
+6. Nhập ONLIN theo Excel cuối cùng.
+7. Nhập PURE Oils.
+8. Trích xuất và tích hợp hình ảnh thật.
+9. Áp dụng Product Always Visual toàn hệ thống.
+10. Hoàn thiện storefront.
+11. Hoàn thiện AI Shopping.
+12. Hoàn thiện giỏ hàng và đơn hàng.
+13. Hoàn thiện đăng nhập.
+14. Hoàn thiện Mobile UX.
+15. Xử lý PWA.
+16. Hoàn thiện Admin.
+17. Chuẩn bị backend và migrations.
+18. Hoàn thiện Wiki, Help và Commercial Landing.
+19. Tối ưu hiệu năng.
+20. Security hardening.
+21. Kiểm thử toàn diện.
+22. Chuẩn bị release candidate.
+23. Xuất báo cáo nghiệm thu.
+24. Chuẩn bị One-Time Setup.
+
+Không dừng sau khi chỉ hoàn thành giao diện.
+
+Không chuyển sang mở rộng tính năng ngoài phạm vi khi các lỗi cốt lõi chưa được xử lý.
+
+Nếu một bước bị blocker, tiếp tục các bước độc lập có thể thực hiện an toàn và ghi rõ phần chưa hoàn thành.
+
+---
+
+# PHẦN 26. FINAL DELIVERABLES
+
+Cập nhật hoặc tạo các tài liệu phù hợp với cấu trúc repository:
+
+- CHANGELOG.md
+- MASTER_RELEASE_REPORT.md
+- PRODUCT_CATALOG_AUDIT.md
+- PRODUCT_IMAGE_AUDIT.md
+- PRODUCT_SYNC_REPORT.json
+- MOBILE_UX_AUDIT.md
+- SECURITY_AUDIT.md
+- TEST_REPORT.md
+- OWNER_SETUP_GUIDE.md
+- GO_LIVE_CHECKLIST.md
+- ROLLBACK_GUIDE.md
+- .env.example
+
+Tái sử dụng tài liệu hiện hữu nếu đã có.
+
+Không tạo tài liệu trùng lặp không cần thiết.
+
+## 26.1. Product Reconciliation Report
+
+Báo cáo riêng từng thương hiệu:
+
+- Số sản phẩm nguồn.
+- Số sản phẩm hợp lệ.
+- Số sản phẩm đã nhập.
+- Số biến thể nguồn.
+- Số biến thể đã nhập.
+- Số SKU chính thức.
+- Số SKU chờ xác nhận.
+- Số ảnh gốc.
+- Số ảnh đã đối chiếu.
+- Số ảnh thiếu.
+- Số giá đã xác minh.
+- Số giá chờ duyệt.
+- Số bản ghi trùng.
+- Số sản phẩm bị loại trừ.
+- Số sản phẩm Coming Soon.
+- Số lỗi dữ liệu.
+
+## 26.2. Technical Release Report
+
+Báo cáo:
+
+- Phiên bản trước.
+- Phiên bản mới.
+- GitHub commit SHA thực tế.
+- Danh sách file thay đổi.
+- Các module đã hoàn thiện.
+- Các module chưa hoàn thiện.
+- Build result.
+- Typecheck result.
+- Lint result.
+- Unit test result.
+- Integration test result.
+- E2E result.
+- GitHub Actions URL nếu có.
+- Vercel deployment URL nếu có.
+- Backend readiness.
+- Security readiness.
+- Mobile readiness.
+- Product data readiness.
+- Image readiness.
+- Rollback revision.
+- Các blocker.
+- Các quyết định cần TIM duyệt.
+
+Không bịa commit SHA, CI, URL deployment hoặc kết quả kiểm thử.
+
+---
+
+# PHẦN 27. FINAL GO LIVE GATE
+
+Chỉ đề xuất Go Live khi có bằng chứng:
+
+- Mã nguồn đã đồng bộ.
+- CI đạt yêu cầu.
+- Không còn lỗi bảo mật nghiêm trọng.
+- Dữ liệu lưu bền vững.
+- Authentication hoạt động.
+- Phân quyền hoạt động.
+- Sản phẩm và biến thể đúng nguồn.
+- Giá bán đã được duyệt.
+- Hình ảnh thật đầy đủ cho sản phẩm mở bán.
+- Tồn kho và khả năng giao hàng đã xác minh.
+- Giỏ hàng và đơn hàng hoạt động.
+- Mobile UX đạt yêu cầu.
+- PWA không còn xung đột.
+- Chính sách thương mại đã hoàn thiện.
+- Có phương án rollback.
+
+Phân loại kết quả cuối:
+
+- CODE READY.
+- ONE-TIME SETUP REQUIRED.
+- PILOT READY.
+- COMMERCIAL GO LIVE READY.
+- BLOCKED.
+
+Không tự chuyển sang COMMERCIAL GO LIVE.
+
+Không tự bật thanh toán thật.
+
+Không tự bật gửi tin nhắn thật.
+
+Không tự bật public indexing.
+
+Không tự chuyển domain.
+
+Các hành động trên cần phê duyệt riêng của TIM.
+
+---
+
+# FINAL EXECUTION DIRECTIVE
+
+Bắt đầu thực hiện ngay trên NEXA LIFE hiện hữu.
+
+Hoàn thiện tất cả nội dung có thể thực hiện trong một đợt cập nhật mã nguồn.
+
+Không chia nhỏ thành nhiều prompt yêu cầu TIM gửi lại.
+
+Không chỉ trả lời bằng roadmap.
+
+Không yêu cầu TIM cấu hình từng dịch vụ trong khi mã nguồn chưa hoàn thiện.
+
+Tự xử lý các công việc kỹ thuật nằm trong phạm vi được cấp quyền.
+
+Chỉ yêu cầu Owner hỗ trợ khi gặp:
+
+- Thiếu file nguồn.
+- Không có quyền truy cập repository.
+- Không thể trích xuất hình ảnh thật.
+- Thiếu thông tin thương mại bắt buộc.
+- Thiếu quyền hoặc thông tin cấu hình.
+- OTP hoặc xác minh tài khoản.
+- Quyết định phát sinh chi phí.
+- Phê duyệt hành động production.
+
+Bảo toàn tất cả chức năng hiện hữu.
+
+Kết thúc bằng báo cáo nghiệm thu có bằng chứng và danh sách công việc One-Time Setup cần thiết.
+
+**NEXA LIFE: REAL PRODUCTS – REAL IMAGES – SMART SHOPPING – PRODUCT ALWAYS VISUAL – MOBILE FIRST.**
+
+**CODE FIRST → SERVICES LAST → ONE-TIME SETUP → GO LIVE.**
+
+END OF MASTER PROMPT.

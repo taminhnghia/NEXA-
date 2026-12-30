@@ -15,6 +15,8 @@ import {
   verifyZaloWebhookSignature,
 } from './authProviders.ts';
 import { ROAR_CATALOG_META } from '../src/shared/catalog/roarAdapter.ts';
+import { PURE_CATALOG_META } from '../src/shared/catalog/pureAdapter.ts';
+import { ONLIN_CATALOG_META } from '../src/shared/catalog/onlinAdapter.ts';
 import type { Order, OrderStatus, Product, UserProfile, UserRole } from '../src/shared/types.ts';
 
 const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
@@ -103,33 +105,80 @@ app.get('/api/version', (_req, res) => {
     process.env.GITHUB_SHA ||
     process.env.BUILD_COMMIT_SHA ||
     'LOCAL_NO_GIT';
+  const totalProducts = store.state.products.length;
+  const totalSkus = store.state.products.reduce((sum, p) => sum + p.skus.length, 0);
+  const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
   res.json({
     app: 'NEXA-LIFE',
-    version: '3.2.0-pilot-prep',
+    version: '3.3.0-master-golive-hardening',
     mode: store.state.appMode,
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
     catalogSnapshot: {
-      brand: ROAR_CATALOG_META.brandName,
-      sourceRepository: ROAR_CATALOG_META.sourceRepository,
-      sourceCommit: ROAR_CATALOG_META.sourceCommit,
-      prCommit: ROAR_CATALOG_META.nexaPr2Commit,
-      schemaVersion: ROAR_CATALOG_META.schemaVersion,
-      products: ROAR_CATALOG_META.productCount,
-      skus: ROAR_CATALOG_META.skuCount,
-      resolvedImages: ROAR_CATALOG_META.verifiedImageCount,
-      unresolvedImages: ROAR_CATALOG_META.unresolvedImageCount,
-      galleryProducts: ROAR_CATALOG_META.galleryProductsCount,
+      totalProducts,
+      totalSkus,
+      demoProducts: demoProducts.length,
+      demoSkus: demoProducts.reduce((sum, p) => sum + p.skus.length, 0),
+      roar: {
+        sourceRepository: ROAR_CATALOG_META.sourceRepository,
+        sourceCommit: ROAR_CATALOG_META.sourceCommit,
+        products: ROAR_CATALOG_META.productCount,
+        skus: ROAR_CATALOG_META.skuCount,
+        resolvedImages: ROAR_CATALOG_META.verifiedImageCount,
+        unresolvedImages: ROAR_CATALOG_META.unresolvedImageCount,
+      },
+      pure: {
+        sourceDocument: PURE_CATALOG_META.sourceDocument,
+        products: PURE_CATALOG_META.productCount,
+        skus: PURE_CATALOG_META.skuCount,
+        comingSoonCount: PURE_CATALOG_META.comingSoonCount,
+        discrepancyCount: PURE_CATALOG_META.discrepancyCount,
+        resolvedImages: PURE_CATALOG_META.verifiedImageCount,
+        unresolvedImages: PURE_CATALOG_META.unresolvedImageCount,
+      },
+      onlinGroup: {
+        sourceDocument: ONLIN_CATALOG_META.sourceDocument,
+        quoteNumber: ONLIN_CATALOG_META.quoteNumber,
+        quoteDate: ONLIN_CATALOG_META.quoteDate,
+        products: ONLIN_CATALOG_META.totalCount,
+        skus: ONLIN_CATALOG_META.totalCount,
+        brandCounts: ONLIN_CATALOG_META.brandCounts,
+        pendingExcelBlocker: ONLIN_CATALOG_META.pendingExcelBlocker,
+        resolvedImages: ONLIN_CATALOG_META.verifiedImageCount,
+        unresolvedImages: ONLIN_CATALOG_META.unresolvedImageCount,
+      },
     },
     buildDate: '2026-12-30',
   });
 });
 
 app.get('/api/catalog/sync-status', (_req, res) => {
+  const totalProducts = store.state.products.length;
+  const totalSkus = store.state.products.reduce((sum, p) => sum + p.skus.length, 0);
+  const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
+  const demoSkus = demoProducts.reduce((sum, p) => sum + p.skus.length, 0);
+  const comingSoonProducts = store.state.products.filter((p) => p.lifecycleStatus === 'COMING_SOON').length;
+  const missingImageProducts = store.state.products.filter((p) => !p.imageUrl && p.isDemo === false).length;
+
   return res.json({
-    status: 'SOURCE_SNAPSHOT_SYNCED_V3',
+    status: 'MULTI_BRAND_PENDING_FINAL_ASSETS',
     readOnly: true,
     allowOrders: false,
+    totals: {
+      products: totalProducts,
+      skus: totalSkus,
+      demoProducts: demoProducts.length,
+      demoSkus,
+      realSourceProducts: totalProducts - demoProducts.length,
+      realSourceSkus: totalSkus - demoSkus,
+      comingSoonProducts,
+      missingImageRealProducts: missingImageProducts,
+    },
+    blockers: [
+      'Thiếu file Excel gốc BBG_HP_ONLIN_05072025.xlsx — toàn bộ 80 dòng ONLIN/KITTDY/YURI giữ mã REF-ONL-* và khóa đặt hàng.',
+      'Chưa có ảnh bao bì tách nền chính thức cho PURE Oils (27 sp) và ONLIN/KITTDY/YURI (80 sp).',
+      'Chưa xác nhận tồn kho thật, VAT cuối cùng và giá vốn nội bộ nên thương mại vẫn ở chế độ OFF.',
+    ],
     brands: [
       {
         brandId: ROAR_CATALOG_META.brandId,
@@ -146,6 +195,7 @@ app.get('/api/catalog/sync-status', (_req, res) => {
         resolvedImages: ROAR_CATALOG_META.verifiedImageCount,
         unresolvedImages: ROAR_CATALOG_META.unresolvedImageCount,
         galleryProductsCount: ROAR_CATALOG_META.galleryProductsCount,
+        status: 'REAL_PENDING_REVIEW',
         publication: ROAR_CATALOG_META.publication,
         exclusions: {
           categories: ROAR_CATALOG_META.exclusions.categories,
@@ -155,6 +205,50 @@ app.get('/api/catalog/sync-status', (_req, res) => {
           excludedVariantCount: ROAR_CATALOG_META.exclusions.excludedVariantCount ?? 0,
           notes: ROAR_CATALOG_META.exclusions.notes,
         },
+      },
+      {
+        brandId: PURE_CATALOG_META.brandId,
+        brandName: PURE_CATALOG_META.brandName,
+        brandSlug: PURE_CATALOG_META.brandSlug,
+        schemaVersion: PURE_CATALOG_META.schemaVersion,
+        catalogId: PURE_CATALOG_META.catalogId,
+        sourceDocument: PURE_CATALOG_META.sourceDocument,
+        productCount: PURE_CATALOG_META.productCount,
+        skuCount: PURE_CATALOG_META.skuCount,
+        comingSoonCount: PURE_CATALOG_META.comingSoonCount,
+        discrepancyCount: PURE_CATALOG_META.discrepancyCount,
+        lines: PURE_CATALOG_META.lines,
+        resolvedImages: PURE_CATALOG_META.verifiedImageCount,
+        unresolvedImages: PURE_CATALOG_META.unresolvedImageCount,
+        status: 'REAL_PENDING_REVIEW',
+        publication: PURE_CATALOG_META.publication,
+      },
+      {
+        brandId: 'br-onlin-group',
+        brandName: 'ONLIN / KITTDY / YURI',
+        brandSlug: 'onlin',
+        schemaVersion: ONLIN_CATALOG_META.schemaVersion,
+        catalogId: ONLIN_CATALOG_META.catalogId,
+        sourceDocument: ONLIN_CATALOG_META.sourceDocument,
+        quoteNumber: ONLIN_CATALOG_META.quoteNumber,
+        quoteDate: ONLIN_CATALOG_META.quoteDate,
+        productCount: ONLIN_CATALOG_META.totalCount,
+        skuCount: ONLIN_CATALOG_META.totalCount,
+        brandCounts: ONLIN_CATALOG_META.brandCounts,
+        resolvedImages: ONLIN_CATALOG_META.verifiedImageCount,
+        unresolvedImages: ONLIN_CATALOG_META.unresolvedImageCount,
+        pendingExcelBlocker: ONLIN_CATALOG_META.pendingExcelBlocker,
+        skuGovernanceNote: ONLIN_CATALOG_META.skuGovernanceNote,
+        status: 'PDF_REF_PENDING_EXCEL_05072025',
+        publication: ONLIN_CATALOG_META.publication,
+      },
+      {
+        brandId: 'demo-seed',
+        brandName: 'NEXA DEMO Essentials',
+        brandSlug: 'demo',
+        productCount: demoProducts.length,
+        skuCount: demoSkus,
+        status: 'DEMO',
       },
     ],
   });
@@ -215,6 +309,7 @@ app.get('/api/products', (req, res) => {
     return p.skus.some(
       (s) =>
         s.skuCode.toLowerCase().includes(q) ||
+        (s.sourcePdfCode ? s.sourcePdfCode.toLowerCase().includes(q) : false) ||
         (s.barcode ? s.barcode.toLowerCase().includes(q) : false) ||
         s.label.toLowerCase().includes(q),
     );

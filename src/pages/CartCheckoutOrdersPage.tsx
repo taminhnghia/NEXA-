@@ -4,7 +4,7 @@ import { Link, useRouter } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { CartQuote, Order } from '../shared/types.ts';
-import { ProductVisual } from '../components/ProductVisual.tsx';
+import { ProductThumbnail } from '../components/ProductThumbnail.tsx';
 
 function getCartSignature(items: { skuId: string; quantity: number }[], voucherCode: string): string {
   const normalized = [...items]
@@ -169,10 +169,16 @@ export const CartPage: React.FC = () => {
 
             return (
               <div key={item.skuId} className="flex items-start justify-between gap-3 p-4 sm:gap-4 sm:p-5">
-                {prod && (
-                  <Link to={`/products/${prod.id}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E4E8F0]">
-                    <ProductVisual product={prod} className="h-full w-full" compact />
+                {productId ? (
+                  <Link to={`/products/${productId}`} className="shrink-0">
+                    <ProductThumbnail
+                      product={prod || { nameVi: title }}
+                      variantImageUrl={prod?.skus.find((s) => s.id === item.skuId)?.imageUrl}
+                      size="lg"
+                    />
                   </Link>
+                ) : (
+                  <ProductThumbnail product={{ nameVi: title }} size="lg" />
                 )}
                 <div className="min-w-0 flex-1">
                   {productId ? (
@@ -473,6 +479,23 @@ export const CheckoutPage: React.FC = () => {
           <p className="mt-2 text-xs text-[#55627A]">Đang kiểm tra giá và tồn kho...</p>
         ) : quote ? (
           <div className="mt-2 space-y-1 text-xs text-[#55627A]">
+            <div className="space-y-2 border-b border-[#E4E8F0] pb-2.5">
+              {quote.lines.map((line) => {
+                const prod = bootstrap?.products.find((p) => p.id === line.productId);
+                return (
+                  <div key={line.skuId} className="flex items-center gap-2.5">
+                    <ProductThumbnail product={prod || { nameVi: line.productNameVi }} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-[#0A1D4F]">{line.productNameVi}</p>
+                      <p className="truncate text-[11px] text-[#55627A] tabular-nums">{line.skuLabel} × {line.quantity}</p>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold text-[#0A1D4F] tabular-nums">
+                      {formatVnd(line.lineTotalVnd, locale)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
             <div className="flex justify-between">
               <span>Tạm tính</span>
               <span className="font-semibold text-[#0A1D4F] tabular-nums">{formatVnd(quote.subtotalVnd, locale)}</span>
@@ -560,7 +583,7 @@ export const CheckoutPage: React.FC = () => {
 
 
 export const OrdersPage: React.FC<{ orderId?: string }> = ({ orderId }) => {
-  const { user, api, notify, locale, replaceCart } = useNexa();
+  const { user, api, notify, locale, replaceCart, bootstrap } = useNexa();
   const { navigate } = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState<Order | null>(null);
@@ -674,15 +697,19 @@ export const OrdersPage: React.FC<{ orderId?: string }> = ({ orderId }) => {
 
         {/* Line Items */}
         <div className="mt-6 divide-y divide-[#E4E8F0] rounded-2xl border border-[#E4E8F0] bg-white">
-          {selected.items.map((item) => (
-            <div key={item.skuId} className="flex items-center justify-between gap-4 p-4 text-sm">
-              <div>
-                <p className="font-bold text-[#0A1D4F]">{item.productName}</p>
-                <p className="text-xs text-[#55627A] tabular-nums">{item.skuLabel} × {item.quantity}</p>
+          {selected.items.map((item) => {
+            const prod = bootstrap?.products.find((p) => p.skus.some((s) => s.id === item.skuId));
+            return (
+              <div key={item.skuId} className="flex items-center gap-3 p-4 text-sm">
+                <ProductThumbnail product={prod || { nameVi: item.productName }} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-[#0A1D4F]">{item.productName}</p>
+                  <p className="text-xs text-[#55627A] tabular-nums">{item.skuLabel} × {item.quantity}</p>
+                </div>
+                <p className="shrink-0 font-bold tabular-nums">{formatVnd(item.lineTotalVnd, locale)}</p>
               </div>
-              <p className="font-bold tabular-nums">{formatVnd(item.lineTotalVnd, locale)}</p>
-            </div>
-          ))}
+            );
+          })}
           <div className="flex items-center justify-between bg-[#F7F8FA] p-4 text-base font-extrabold text-[#0A1D4F]">
             <span>Tổng cộng</span>
             <span className="tabular-nums">{formatVnd(selected.totalVnd, locale)}</span>

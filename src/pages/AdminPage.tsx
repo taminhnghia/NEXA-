@@ -72,6 +72,27 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
   const [fund, setFund] = useState<{ balance: { allocated: number; committed: number; disbursed: number; available: number }; ledger: CommunityFundLedgerEntry[]; requests: CommunityFundRequest[]; policyNote: string } | null>(null);
   const [tokenLab, setTokenLab] = useState<TokenLabState | null>(null);
   const [readiness, setReadiness] = useState<ReadinessData | null>(null);
+  const [catalogSync, setCatalogSync] = useState<{
+    status: string;
+    totals?: {
+      products: number;
+      skus: number;
+      realSourceProducts: number;
+      demoProducts: number;
+      comingSoonProducts: number;
+      missingImageRealProducts: number;
+    };
+    blockers?: string[];
+    brands?: Array<{
+      brandId: string;
+      brandName: string;
+      productCount: number;
+      skuCount: number;
+      status?: string;
+      resolvedImages?: number;
+      unresolvedImages?: number;
+    }>;
+  } | null>(null);
   const [denied, setDenied] = useState<string | null>(null);
 
   // Token Lab sim form
@@ -92,14 +113,16 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
     }
     setOverview(res.data);
 
-    const [gRes, fRes, tRes] = await Promise.all([
+    const [gRes, fRes, tRes, cRes] = await Promise.all([
       api<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; connectAnalytics?: ConnectAnalytics; modeLabel: string }>('/api/admin/growth'),
       api<{ balance: { allocated: number; committed: number; disbursed: number; available: number }; ledger: CommunityFundLedgerEntry[]; requests: CommunityFundRequest[]; policyNote: string }>('/api/community/fund'),
       api<TokenLabState>('/api/admin/token-lab'),
+      api<NonNullable<typeof catalogSync>>('/api/catalog/sync-status'),
     ]);
     if (gRes.ok) setGrowth(gRes.data);
     if (fRes.ok) setFund(fRes.data);
     if (tRes.ok) setTokenLab(tRes.data);
+    if (cRes.ok) setCatalogSync(cRes.data);
 
     if (user?.roles.includes('superadmin')) {
       const rRes = await api<ReadinessData>('/api/admin/setup');
@@ -312,6 +335,59 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
               </div>
             ))}
           </div>
+
+          {catalogSync && (
+            <section className="rounded-2xl border border-[#E4E8F0] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-[#0A1D4F]">Multi-Brand Catalog Sync &amp; Audit</h2>
+                  <p className="text-xs text-[#55627A]">
+                    Trạng thái: <strong className="font-mono-tabular text-[#0A1D4F]">{catalogSync.status}</strong> · Chỉ đọc (đặt hàng thật OFF)
+                  </p>
+                </div>
+                {catalogSync.totals && (
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold tabular-nums">
+                    <span className="rounded-lg bg-[#F0F3F8] px-2.5 py-1 text-[#0A1D4F]">
+                      Tổng: {catalogSync.totals.products} sp / {catalogSync.totals.skus} SKU
+                    </span>
+                    <span className="rounded-lg bg-[#92400E]/10 px-2.5 py-1 text-[#92400E]">
+                      Thiếu ảnh nguồn: {catalogSync.totals.missingImageRealProducts} sp
+                    </span>
+                    <span className="rounded-lg bg-[#0A1D4F]/10 px-2.5 py-1 text-[#0A1D4F]">
+                      Coming Soon: {catalogSync.totals.comingSoonProducts} sp
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {catalogSync.brands && (
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {catalogSync.brands.map((b) => (
+                    <div key={b.brandId} className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-3.5 text-xs">
+                      <p className="font-bold text-[#0A1D4F]">{b.brandName}</p>
+                      <p className="mt-1 font-mono-tabular text-sm font-extrabold text-[#174A91]">
+                        {b.productCount} sp · {b.skuCount} SKU
+                      </p>
+                      <p className="mt-0.5 font-mono-tabular text-[10px] text-[#55627A]">{b.status}</p>
+                      {typeof b.resolvedImages === 'number' && (
+                        <p className="mt-1 text-[11px] text-[#55627A] tabular-nums">
+                          Ảnh gốc: {b.resolvedImages} / {b.resolvedImages + (b.unresolvedImages || 0)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {catalogSync.blockers && catalogSync.blockers.length > 0 && (
+                <ul className="mt-4 space-y-1.5 rounded-xl border border-[#ED2532]/20 bg-[#ED2532]/5 p-3.5 text-xs text-[#991B1B]">
+                  {catalogSync.blockers.map((bl) => (
+                    <li key={bl}>• {bl}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           {/* Pending Shops Approval Queue */}
           <section className="rounded-2xl border border-[#E4E8F0] bg-white p-6">

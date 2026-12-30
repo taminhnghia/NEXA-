@@ -22,6 +22,8 @@ import {
 } from './pages/CommunityAcademySupplyPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
 import { RoarBrandStorePage } from './pages/RoarBrandStorePage.tsx';
+import { MultiBrandStorePage } from './pages/MultiBrandStorePage.tsx';
+import { PureOemPage } from './pages/PureOemPage.tsx';
 import { AboutCommercialPage, WikiPage } from './pages/AboutWikiPage.tsx';
 
 function RouteSwitch() {
@@ -70,10 +72,21 @@ function RouteSwitch() {
   if (catMatch) return <MarketPage initialCategory={catMatch.slug} />;
 
   if (path === '/shop/roar-coffee') return <RoarBrandStorePage />;
+  if (path === '/shop/pure-oils') return <MultiBrandStorePage brandKey="pure" />;
+  if (path === '/shop/onlin') return <MultiBrandStorePage brandKey="onlin" />;
+  if (path === '/shop/kittdy') return <MultiBrandStorePage brandKey="kittdy" />;
+  if (path === '/shop/yuri') return <MultiBrandStorePage brandKey="yuri" />;
+  if (path === '/oem/pure') return <PureOemPage />;
 
   const brandMatch = matchRoute('/brands/:id', path);
   if (brandMatch) {
     if (brandMatch.id === 'br-roar' || brandMatch.id === 'roar-coffee') return <RoarBrandStorePage />;
+    if (brandMatch.id === 'br-pure' || brandMatch.id === 'pure-oils' || brandMatch.id === 'pure') {
+      return <MultiBrandStorePage brandKey="pure" />;
+    }
+    if (brandMatch.id === 'br-onlin' || brandMatch.id === 'onlin') return <MultiBrandStorePage brandKey="onlin" />;
+    if (brandMatch.id === 'br-kittdy' || brandMatch.id === 'kittdy') return <MultiBrandStorePage brandKey="kittdy" />;
+    if (brandMatch.id === 'br-yuri' || brandMatch.id === 'yuri') return <MultiBrandStorePage brandKey="yuri" />;
     return <MarketPage initialBrand={brandMatch.id} />;
   }
 

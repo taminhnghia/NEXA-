@@ -247,7 +247,8 @@ export const HomePage: React.FC = () => {
             {featuredProducts.map((p) => {
               const sku = p.skus[0];
               if (!sku) return null;
-              const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+              const isComingSoon = sku.availability === 'COMING_SOON' || p.lifecycleStatus === 'COMING_SOON';
+              const isUnverified = isComingSoon || sku.orderable === false || sku.availability === 'UNVERIFIED';
               const available = !isUnverified && Math.max(0, sku.stockQty - sku.reservedQty) > 0;
               const isJustAdded = justAddedId === sku.id;
               return (
@@ -257,7 +258,7 @@ export const HomePage: React.FC = () => {
                   </Link>
                   <div className="flex flex-1 flex-col p-3 sm:p-4">
                     <p className="truncate text-[11px] text-[#55627A]">
-                      {sku.label}{isUnverified ? (en ? ' · Ref. only' : ' · Chờ tồn kho') : ''}
+                      {sku.label}{isComingSoon ? ' · Coming Soon' : isUnverified ? (en ? ' · Ref. only' : ' · Chờ tồn kho') : ''}
                     </p>
                     <Link
                       to={`/products/${p.id}`}

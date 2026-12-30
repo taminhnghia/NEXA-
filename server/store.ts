@@ -325,10 +325,13 @@ class NexaStore {
         continue;
       }
       const { product, sku } = found;
-      const isUnverified = sku.orderable === false || sku.availability === 'UNVERIFIED';
+      const isComingSoon = sku.availability === 'COMING_SOON' || product.lifecycleStatus === 'COMING_SOON';
+      const isUnverified = isComingSoon || sku.orderable === false || sku.availability === 'UNVERIFIED';
       const availableStock = isUnverified ? 0 : Math.max(0, sku.stockQty - sku.reservedQty);
       const inStock = !isUnverified && availableStock >= qty;
-      if (isUnverified) {
+      if (isComingSoon) {
+        warnings.push(`${product.nameVi} (${sku.label}): sản phẩm Coming Soon — chưa mở đặt hàng.`);
+      } else if (isUnverified) {
         warnings.push(`${product.nameVi} (${sku.label}): chưa xác nhận tồn kho thật — chưa mở đặt hàng.`);
       } else if (!inStock) {
         warnings.push(`${product.nameVi} (${sku.label}) chỉ còn ${availableStock} sản phẩm khả dụng.`);

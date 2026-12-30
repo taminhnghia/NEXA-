@@ -3,6 +3,7 @@ import { Check, ShoppingBag } from 'lucide-react';
 import { useRouter } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatUnitPrice, formatVnd } from '../shared/i18n.ts';
+import { ProductThumbnail } from '../components/ProductThumbnail.tsx';
 
 export const SmartBasketPage: React.FC = () => {
   const { bootstrap, locale, replaceCart, notify } = useNexa();
@@ -139,8 +140,8 @@ export const SmartBasketPage: React.FC = () => {
       {/* Editable Basket List */}
       <div className="mt-6 divide-y divide-[#E4E8F0] rounded-2xl border border-[#E4E8F0] bg-white">
         {suggestedLines.map(({ product, sku, qty, included }) => (
-          <div key={product.id} className="flex items-center justify-between gap-4 p-4 sm:p-5">
-            <label className="flex cursor-pointer items-center gap-3.5">
+          <div key={product.id} className="flex items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
               <input
                 type="checkbox"
                 checked={included}
@@ -149,13 +150,19 @@ export const SmartBasketPage: React.FC = () => {
                     prev.includes(product.id) ? prev.filter((id) => id !== product.id) : [...prev, product.id],
                   )
                 }
-                className="h-5 w-5 rounded border-[#D4DBE7] accent-[#0A1D4F]"
+                className="h-5 w-5 shrink-0 rounded border-[#D4DBE7] accent-[#0A1D4F]"
               />
-              <div>
-                <p className={`text-sm font-bold ${included ? 'text-[#0A1D4F]' : 'text-[#76849C] line-through'}`}>
+              <ProductThumbnail
+                product={product}
+                variantImageUrl={sku.imageUrl}
+                size="lg"
+                className={`h-14 w-14 ${included ? '' : 'opacity-50 grayscale'}`}
+              />
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-bold ${included ? 'text-[#0A1D4F]' : 'text-[#76849C] line-through'}`}>
                   {product.nameVi}
                 </p>
-                <p className="text-xs text-[#55627A] tabular-nums">
+                <p className="truncate text-xs text-[#55627A] tabular-nums">
                   {sku.label} · SL gợi ý: {qty} · {formatUnitPrice(sku.priceVnd, sku.unitType, sku.unitQuantity)}
                 </p>
               </div>

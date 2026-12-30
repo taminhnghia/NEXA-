@@ -232,8 +232,8 @@ export const RoarBrandStorePage: React.FC = () => {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F5D28B]" />
           <p>
             {en
-              ? 'Reference prices only (source snapshot PR #2 · 381550f1). Live inventory, cost price, packaging labels, and checkout ordering are intentionally locked until verified.'
-              : 'Giá đang hiển thị là giá tham khảo theo snapshot nguồn (PR #2 · 381550f1). Tồn kho thật, giá vốn, ảnh bao bì chính thức và chức năng đặt hàng đang tạm khóa an toàn cho đến khi xác nhận xong.'}
+              ? 'Reference prices only (source snapshot ROAR-Coffee-V3 @ d126c42f · 31/31 official images resolved). Live inventory, cost price, and checkout ordering are intentionally locked until verified.'
+              : 'Giá đang hiển thị là giá tham khảo theo snapshot nguồn (ROAR-Coffee-V3 @ d126c42f · đã đồng bộ 31/31 ảnh gốc). Tồn kho thật, giá vốn và chức năng đặt hàng đang tạm khóa an toàn cho đến khi xác nhận xong.'}
           </p>
         </div>
       </section>

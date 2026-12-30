@@ -30,6 +30,8 @@ import type {
   WarehouseHub,
 } from './types.ts';
 import { ROAR_CATALOG_META, ROAR_CATALOG_PRODUCTS } from './catalog/roarAdapter.ts';
+import { PURE_CATALOG_META, PURE_CATALOG_PRODUCTS } from './catalog/pureAdapter.ts';
+import { ONLIN_CATALOG_META, ONLIN_CATALOG_PRODUCTS } from './catalog/onlinAdapter.ts';
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   commercialActivated: false,
@@ -76,6 +78,8 @@ export const SEED_CATEGORIES: Category[] = [
   { id: 'cat-combo', slug: 'combo-thiet-yeu', nameVi: 'Combo thiết yếu', nameEn: 'Essential Bundles', iconKey: 'Package', accentColor: '#0A1D4F', descriptionVi: 'Gói tiêu dùng định kỳ cho gia đình, văn phòng và khu trọ.', descriptionEn: 'Ready bundles for families, offices, and shared rooms.' },
   { id: 'cat-ocop', slug: 'ocop-vung-trong', nameVi: 'OCOP & Vùng trồng', nameEn: 'OCOP & Origin', iconKey: 'Leaf', accentColor: '#166534', descriptionVi: 'Sản phẩm địa phương có truy xuất nguồn gốc chờ xác minh.', descriptionEn: 'Regional specialties pending origin verification.' },
   { id: 'cat-nuts', slug: 'hat-dinh-duong', nameVi: 'Hạt dinh dưỡng', nameEn: 'Nuts & Snacks', iconKey: 'Sparkles', accentColor: '#92400E', descriptionVi: 'Hạt điều, mắc ca, hạnh nhân và chế phẩm từ hạt (snapshot ROAR Coffee).', descriptionEn: 'Cashew, macadamia, almond, and roasted nut snacks.' },
+  { id: 'cat-essential-oils', slug: 'tinh-dau-thao-moc', nameVi: 'Tinh dầu & Thảo mộc', nameEn: 'Essential Oils & Herbal', iconKey: 'Leaf', accentColor: '#2D5A27', descriptionVi: 'Tinh dầu thiên nhiên và thảo mộc gia đình (hồ sơ nguồn PURE Oils).', descriptionEn: 'Natural essential oils and herbal products.' },
+  { id: 'cat-b2b-raw', slug: 'nguyen-lieu-b2b', nameVi: 'Nguyên liệu B2B', nameEn: 'Industrial Ingredients', iconKey: 'Package', accentColor: '#1E3A5F', descriptionVi: 'Tinh dầu nguyên liệu 1.000ml phục vụ doanh nghiệp và gia công OEM/ODM.', descriptionEn: 'Bulk 1,000ml essential oil ingredients for B2B and OEM/ODM.' },
 ];
 
 export const SEED_BRANDS: Brand[] = [
@@ -84,7 +88,10 @@ export const SEED_BRANDS: Brand[] = [
   { id: 'br-830', slug: '830-cafe', name: '830 Cafe', type: 'own_brand_draft', originLabel: 'Lâm Đồng (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Dòng cà phê tiện lợi văn phòng và quán nhỏ — mẫu DEMO.', summaryEn: 'Convenient coffee line for offices and kiosks.', accentColor: '#5C3A21' },
   { id: 'br-cora', slug: 'cora-milk', name: 'CORA Milk', type: 'own_brand_draft', originLabel: 'Mộc Châu (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Sữa dinh dưỡng gia đình trong hồ sơ NEXA — chờ phê duyệt.', summaryEn: 'Family dairy line pending commercial approval.', accentColor: '#174A91' },
   { id: 'br-suvi', slug: 'suvi-sugar', name: 'SUVI Sugar', type: 'own_brand_draft', originLabel: 'Tây Ninh (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Đường mía tinh luyện & đường phèn — dữ liệu DEMO.', summaryEn: 'Refined cane sugar brand draft.', accentColor: '#D6A532' },
-  { id: 'br-onlin', slug: 'onlin', name: 'ONLIN', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Nhóm hàng chăm sóc nhà cửa và vệ sinh gia đình mẫu.', summaryEn: 'Home care product line (demo).', accentColor: '#0E7490' },
+  { id: 'br-onlin', slug: 'onlin', name: 'ONLIN', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Chăm sóc gia đình & cá nhân (${ONLIN_CATALOG_META.brandCounts.onlin} mục PDF tham chiếu — chờ file Excel 05/07/2025 để khóa SKU cuối cùng & ảnh).`, summaryEn: `Home & personal care (${ONLIN_CATALOG_META.brandCounts.onlin} PDF ref items pending Excel 05/07/2025).`, accentColor: '#0E7490' },
+  { id: 'br-kittdy', slug: 'kittdy', name: 'KITTDY', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Sản phẩm phòng chống muỗi (${ONLIN_CATALOG_META.brandCounts.kittdy} mục PDF tham chiếu — chờ SKU Excel 05/07/2025).`, summaryEn: `Mosquito repellent sprays (${ONLIN_CATALOG_META.brandCounts.kittdy} PDF ref items).`, accentColor: '#168744' },
+  { id: 'br-yuri', slug: 'yuri', name: 'YURI', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Xịt côn trùng (${ONLIN_CATALOG_META.brandCounts.yuri} mục PDF tham chiếu — chờ SKU Excel 05/07/2025).`, summaryEn: `Insect spray (${ONLIN_CATALOG_META.brandCounts.yuri} PDF ref item).`, accentColor: '#B45309' },
+  { id: 'br-pure', slug: 'pure-oils', name: 'PURE Oils', type: 'plus_brand_demo', originLabel: 'Tây Ninh & TP.HCM (Hồ sơ PDF 52 trang)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Tinh dầu thiên nhiên, thảo mộc, PURE Fresh, nguyên liệu B2B & bộ quà (${PURE_CATALOG_META.productCount} SP / ${PURE_CATALOG_META.skuCount} biến thể; chờ ảnh tách nền & SKU gốc).`, summaryEn: `Natural essential oils, herbal care, PURE Fresh, B2B raw oils & gift sets (${PURE_CATALOG_META.productCount} products).`, accentColor: '#2D5A27' },
   { id: 'br-neno', slug: 'neno', name: 'NENO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Nhóm sản phẩm tiêu dùng hàng ngày cho cửa hàng tiện lợi.', summaryEn: 'Everyday household essentials (demo).', accentColor: '#0A1D4F' },
   { id: 'br-yoro', slug: 'yoro', name: 'YORO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Chăm sóc cá nhân dịu nhẹ cho cả gia đình — mẫu DEMO.', summaryEn: 'Gentle personal care essentials (demo).', accentColor: '#ED2532' },
   { id: 'br-dento', slug: 'dento', name: 'DENTO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Chăm sóc răng miệng thiết yếu — dữ liệu hồ sơ.', summaryEn: 'Daily oral care products (demo).', accentColor: '#1D4ED8' },
@@ -93,6 +100,8 @@ export const SEED_BRANDS: Brand[] = [
 
 export const SEED_SUPPLIERS: SupplierRecord[] = [
   { id: 'sup-roar-official', name: 'ROAR Coffee (Source Snapshot)', type: 'own_brand_oem', region: 'Tây Nguyên / TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ROAR_CATALOG_META.skuCount },
+  { id: 'sup-pure-global', name: 'Công ty CP Pure Global (Hồ sơ PDF)', type: 'plus_brand', region: 'Tây Ninh / TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: PURE_CATALOG_META.skuCount },
+  { id: 'sup-ag-invest', name: 'Công ty CP Đầu tư AG — ONLIN/KITTDY/YURI (PDF tham chiếu)', type: 'plus_brand', region: 'TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ONLIN_CATALOG_META.totalCount },
   { id: 'sup-01', name: 'Nhà máy Lúa Gạo Mekong (DEMO)', type: 'own_brand_oem', region: 'Cần Thơ', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 12 },
   { id: 'sup-02', name: 'Xưởng Rang Cà Phê Đắk Lắk (DEMO)', type: 'own_brand_oem', region: 'Đắk Lắk', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 4 },
   { id: 'sup-03', name: 'Đối tác Dinh Dưỡng Sữa Bắc (DEMO)', type: 'own_brand_oem', region: 'Sơn La', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 8 },
@@ -162,6 +171,8 @@ const RAW_PRODUCTS: RawProductDef[] = [
 
 export const SEED_PRODUCTS: Product[] = [
   ...ROAR_CATALOG_PRODUCTS,
+  ...PURE_CATALOG_PRODUCTS,
+  ...ONLIN_CATALOG_PRODUCTS,
   ...RAW_PRODUCTS.map((r, idx): Product => ({
   id: r.id,
   slug: r.id.replace('p-', ''),

@@ -73,22 +73,21 @@ export const MarketPage: React.FC<{ initialCategory?: string; initialBrand?: str
         </Link>
       </div>
 
-      {/* Multi-Brand Flagship Stores */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 4 Official Top-Level Brand Stores */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[
-          { to: '/shop/roar-coffee', label: 'ROAR Coffee', sub: `${products.filter((p) => p.brandId === 'br-roar').length} sp`, bg: 'from-[#2B180E] to-[#5C341D]' },
-          { to: '/shop/pure-oils', label: 'PURE Oils', sub: `${products.filter((p) => p.brandId === 'br-pure').length} sp`, bg: 'from-[#163117] to-[#2D5A27]' },
-          { to: '/shop/onlin', label: 'ONLIN', sub: `${products.filter((p) => p.brandId === 'br-onlin').length} sp (PDF)`, bg: 'from-[#0A2540] to-[#0E7490]' },
-          { to: '/shop/kittdy', label: 'KITTDY', sub: `${products.filter((p) => p.brandId === 'br-kittdy').length} sp (PDF)`, bg: 'from-[#0F3D24] to-[#168744]' },
-          { to: '/shop/yuri', label: 'YURI', sub: `${products.filter((p) => p.brandId === 'br-yuri').length} sp (PDF)`, bg: 'from-[#451A03] to-[#B45309]' },
+          { to: '/shop/roar-coffee', label: 'ROAR Coffee', sub: `${products.filter((p) => p.brandId === 'br-roar').length} sp · Cà phê, hạt, tiêu`, bg: 'from-[#2B180E] to-[#5C341D]' },
+          { to: '/shop/onlin', label: 'ONLIN', sub: `${products.filter((p) => p.brandId === 'br-onlin').length} sp · Gồm KITTDY & YURI`, bg: 'from-[#0A2540] to-[#0E7490]' },
+          { to: '/shop/pure-oils', label: 'PURE Oils', sub: `${products.filter((p) => p.brandId === 'br-pure').length} sp · Tinh dầu & thảo mộc`, bg: 'from-[#163117] to-[#2D5A27]' },
+          { to: '/shop/dalat-natural-food', label: 'Dalat Natural Food', sub: `${products.filter((p) => p.brandId === 'br-dnf').length} sp · Nông sản sấy`, bg: 'from-[#1B4332] to-[#40916C]' },
         ].map((store) => (
           <Link
             key={store.to}
             to={store.to}
-            className={`flex flex-col justify-between rounded-2xl bg-gradient-to-br ${store.bg} px-3.5 py-3 text-white transition hover:brightness-105`}
+            className={`flex flex-col justify-between rounded-2xl bg-gradient-to-br ${store.bg} px-4 py-3 text-white transition hover:brightness-105`}
           >
             <p className="text-sm font-extrabold leading-tight">{store.label}</p>
-            <p className="mt-1 text-[11px] text-white/80 tabular-nums">{store.sub} →</p>
+            <p className="mt-1 truncate text-[11px] text-white/85 tabular-nums">{store.sub} →</p>
           </Link>
         ))}
       </div>

@@ -4,7 +4,7 @@ import type { Product } from '../types.ts';
 interface OnlinRawItem {
   stt: number;
   pdfCode: string;
-  brandId: 'br-onlin' | 'br-kittdy' | 'br-yuri';
+  brandId: 'br-onlin' | 'br-kittdy' | 'br-yuri'; // Legacy source tag mapped into productLineId under br-onlin
   group: string;
   name: string;
   sizeLabel: string;
@@ -56,23 +56,45 @@ export const ONLIN_CATALOG_PRODUCTS: Product[] = RAW.items.map((item) => {
           ? '#BE123C'
           : '#0E7490';
 
+  const productLineId =
+    item.brandId === 'br-kittdy'
+      ? 'pl-kittdy'
+      : item.brandId === 'br-yuri'
+        ? 'pl-yuri'
+        : 'pl-onlin';
+  const productLineName =
+    item.brandId === 'br-kittdy'
+      ? 'KITTDY'
+      : item.brandId === 'br-yuri'
+        ? 'YURI'
+        : 'ONLIN';
+  const isPestSpray = productLineId === 'pl-kittdy' || productLineId === 'pl-yuri';
+
   return {
     id: `onlin-ref-${item.pdfCode.toLowerCase()}`,
     slug: `onlin-ref-${item.pdfCode.toLowerCase()}`,
     nameVi: item.name,
     nameEn: item.name,
     categorySlug,
-    brandId: item.brandId,
+    brandId: 'br-onlin',
+    productLineId,
+    productLineName,
     supplierId: 'sup-ag-invest',
-    specSummary: `${item.group} · ${item.sizeLabel} · Thùng ${item.packPerCarton} ${item.unit.toLowerCase()} (${item.cartonWeightKg}kg)`,
-    descriptionVi: `${item.name}. Trích từ báo giá PDF tham chiếu số ${RAW.source.quoteNumber} ngày ${RAW.source.quoteDate} (Công ty Cổ phần Đầu tư AG). Chờ đối chiếu file Excel chính thức BBG_HP_ONLIN_05072025.xlsx để khóa mã SKU cuối cùng và ảnh sản phẩm nhúng.`,
+    specSummary: `${productLineName} · ${item.group} · ${item.sizeLabel} · Thùng ${item.packPerCarton} ${item.unit.toLowerCase()} (${item.cartonWeightKg}kg)`,
+    descriptionVi: `${item.name} (dòng sản phẩm ${productLineName} thuộc thương hiệu ONLIN). Trích từ báo giá PDF tham chiếu số ${RAW.source.quoteNumber} ngày ${RAW.source.quoteDate} (Công ty Cổ phần Đầu tư AG). Chờ đối chiếu file Excel chính thức BBG_HP_ONLIN_05072025.xlsx để khóa mã SKU cuối cùng và ảnh sản phẩm nhúng.`,
     descriptionEn: item.name,
     benefits: [
+      `Dòng sản phẩm: ${productLineName} (thuộc thương hiệu ONLIN)`,
       `Quy cách: ${item.unit} ${item.sizeLabel} · Thùng ${item.packPerCarton} sản phẩm (${item.cartonWeightKg}kg)`,
       `Mã tham chiếu PDF: ${item.pdfCode} (chờ SKU Excel 05/07/2025)`,
       'Giá PDF tháng 06/2025 (đã VAT theo nguồn) — chờ xác nhận hiệu lực trước khi mở bán',
     ],
-    ingredients: 'Đang chờ xác nhận nhãn bao bì chính thức và ảnh nhúng từ Excel 05/07/2025.',
+    ingredients: isPestSpray
+      ? 'Chưa có bảng hoạt chất chính thức trong PDF báo giá. Không tự bổ sung công dụng diệt côn trùng hay tuyên bố an toàn khi chưa có hồ sơ công bố.'
+      : 'Đang chờ xác nhận nhãn bao bì chính thức và ảnh nhúng từ Excel 05/07/2025.',
+    complianceNote: isPestSpray
+      ? 'Sản phẩm dòng xịt muỗi/côn trùng: không tự tuyên bố hiệu quả bảo vệ hoặc an toàn tuyệt đối. Chỉ mở bán khi có đầy đủ hồ sơ lưu hành theo quy định.'
+      : null,
     accentColor: accent,
     glyphType: isPersonal ? 'personal' : 'homecare',
     isFeatured: item.pdfCode === 'ONL-01' || item.pdfCode === 'ONL-76' || item.pdfCode === 'ONL-80',
@@ -90,7 +112,7 @@ export const ONLIN_CATALOG_PRODUCTS: Product[] = RAW.items.map((item) => {
     skus: [
       {
         id: refSku,
-        variantId: `${item.brandId}:${refSku}`,
+        variantId: `${item.brandId}:${refSku}`, // Preserve original variantId unchanged
         skuCode: refSku,
         productId: `onlin-ref-${item.pdfCode.toLowerCase()}`,
         label: `${item.unit} ${item.sizeLabel}`,
@@ -141,9 +163,14 @@ export const ONLIN_CATALOG_META = {
   skuGovernanceNote: RAW.source.skuGovernanceNote,
   totalCount: ONLIN_CATALOG_PRODUCTS.length,
   brandCounts: {
-    onlin: ONLIN_CATALOG_PRODUCTS.filter((p) => p.brandId === 'br-onlin').length,
-    kittdy: ONLIN_CATALOG_PRODUCTS.filter((p) => p.brandId === 'br-kittdy').length,
-    yuri: ONLIN_CATALOG_PRODUCTS.filter((p) => p.brandId === 'br-yuri').length,
+    onlin: ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-onlin').length,
+    kittdy: ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-kittdy').length,
+    yuri: ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-yuri').length,
+  },
+  lineCounts: {
+    'pl-onlin': ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-onlin').length,
+    'pl-kittdy': ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-kittdy').length,
+    'pl-yuri': ONLIN_CATALOG_PRODUCTS.filter((p) => p.productLineId === 'pl-yuri').length,
   },
   verifiedImageCount: 0,
   unresolvedImageCount: ONLIN_CATALOG_PRODUCTS.length,

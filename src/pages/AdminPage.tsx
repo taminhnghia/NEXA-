@@ -9,6 +9,7 @@ import {
 import { Link } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
+import { AdminContentPimTab } from '../components/AdminContentPimTab.tsx';
 import type {
   AuditEvent,
   CommunityFundLedgerEntry,
@@ -152,6 +153,7 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
 
   const tabs = [
     { key: 'overview', label: 'Tổng quan', to: '/admin' },
+    { key: 'content', label: 'Nội dung PIM', to: '/admin/content' },
     { key: 'growth', label: 'Growth Center', to: '/admin/growth' },
     { key: 'fund', label: 'Quỹ cộng đồng', to: '/admin/community/fund' },
     { key: 'token', label: 'Token Lab (LOCKED)', to: '/admin/token-lab' },
@@ -160,19 +162,21 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
     { key: 'audit', label: 'Audit & Flags', to: '/admin/audit' },
   ];
 
-  const activeKey = subRoute.includes('growth')
-    ? 'growth'
-    : subRoute.includes('fund')
-      ? 'fund'
-      : subRoute.includes('token')
-        ? 'token'
-        : subRoute.includes('roadmap')
-          ? 'roadmap'
-          : subRoute.includes('setup') || subRoute.includes('integrations')
-            ? 'setup'
-            : subRoute.includes('audit')
-              ? 'audit'
-              : 'overview';
+  const activeKey = subRoute.includes('content')
+    ? 'content'
+    : subRoute.includes('growth')
+      ? 'growth'
+      : subRoute.includes('fund')
+        ? 'fund'
+        : subRoute.includes('token')
+          ? 'token'
+          : subRoute.includes('roadmap')
+            ? 'roadmap'
+            : subRoute.includes('setup') || subRoute.includes('integrations')
+              ? 'setup'
+              : subRoute.includes('audit')
+                ? 'audit'
+                : 'overview';
 
   const reviewShop = async (id: string, decision: 'APPROVE' | 'SUSPEND') => {
     const res = await api<{ message?: string }>(`/api/shops/${id}/review`, {
@@ -761,6 +765,9 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
           )}
         </div>
       )}
+
+      {/* PRODUCT CONTENT PIM ADMIN (V3.1 / V3.2) */}
+      {activeKey === 'content' && <AdminContentPimTab />}
 
       {/* AUDIT & FEATURE FLAGS */}
       {activeKey === 'audit' && overview && (

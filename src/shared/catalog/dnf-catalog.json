@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "dalat-natural-food-domestic-dried-v1",
+  "source": {
+    "website": "https://dalatnaturalfood.vn/",
+    "legalEntity": "Công ty Cổ phần Chế biến Thực phẩm Đà Lạt Tự Nhiên",
+    "address": "44A Thôn Phú Trung, Xã Đức Trọng, Lâm Đồng",
+    "foundedYear": 2009,
+    "sourceRegions": [
+      "Lâm Đồng",
+      "Đắk Lắk"
+    ],
+    "fetchedAt": "2026-12-30",
+    "companyCertifications": [
+      "FSSC 22000 (cấp hệ thống nhà máy — theo dalatnaturalfood.vn)",
+      "FDA Registration (đăng ký cơ sở xuất khẩu Hoa Kỳ — theo website nguồn)",
+      "HALAL (theo website nguồn)",
+      "VietGAP / TCVN 11892-1:2017 (theo website nguồn)",
+      "D&B D-U-N-S® (mã định danh doanh nghiệp toàn cầu)",
+      "OCOP 3 sao (một số sản phẩm theo hồ sơ — không tự gắn cho toàn bộ SKU)"
+    ],
+    "verification": "REAL_SOURCE_WEBSITE_PENDING_OWNER_REVIEW"
+  },
+  "brand": {
+    "id": "br-dnf",
+    "slug": "dalat-natural-food",
+    "name": "Dalat Natural Food",
+    "nameVi": "Đà Lạt Tự Nhiên",
+    "code": "DNF"
+  },
+  "publication": {
+    "allowOrders": false,
+    "pricesAreSupplierReferenceOnly": true,
+    "nexaRetailPriceApproved": false,
+    "costPricesVerified": false,
+    "exclusiveDistributorClaim": false
+  },
+  "excludedNonRetail": [
+    {
+      "sourceSku": "1203",
+      "slug": "dua-say-cho-thu-cung",
+      "nameVi": "Dừa Sấy Cho Thú Cưng",
+      "category": "Thức ăn cho thú cưng",
+      "reason": "Pet-treat line without retail price (price=None)"
+    },
+    {
+      "sourceSku": "1202",
+      "slug": "du-du-say-cho-thu-cung",
+      "nameVi": "Đu Đủ Sấy Cho Thú Cưng",
+      "category": "Thức ăn cho thú cưng",
+      "reason": "Pet-treat line without retail price (price=None)"
+    },
+    {
+      "sourceSku": "1201",
+      "slug": "khoai-lang-mat-say-cho-thu-cung",
+      "nameVi": "Khoai Lang Mật Sấy Cho Thú Cưng",
+      "category": "Thức ăn cho thú cưng",
+      "reason": "Pet-treat line without retail price (price=None)"
+    }
+  ],
+  "excludedScopeNotes": [
+    "Không nhập nhóm Sản phẩm đông lạnh / cấp đông IQF (chủ yếu B2B / xuất khẩu).",
+    "Không nhập nhóm Thức ăn cho thú cưng (mã 1201–1203, không có giá bán lẻ công khai trên nguồn)."
+  ],
+  "products": [
+    {
+      "id": "dnf-1016",
+      "slug": "dnf-chuoi-laba-say-gion",
+      "sourceSku": "1016",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/chuoi-laba-say-gion",
+      "nameVi": "Chuối Laba Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Chuối La Ba Sấy được chế biến từ những trái chuối La Ba đặc sản của vùng Tây Nguyên, nổi tiếng với hương vị thơm ngon và độ ngọt tự nhiên.\nSản phẩm được sản xuất từ nguồn nguyên liệu được tuyển chọn kỹ lưỡng, ứng dụng công nghệ chế biến hiện đại, tuân thủ nghiêm ngặt các yêu cầu về vệ sinh an toàn thực phẩm. \nVới hương vị thơm ngon, kết cấu hấp dẫn và tiện lợi khi sử dụng, Chuối LaBa sấy là món ăn nhẹ phù hợp cho mọi lứa tuổi, dễ dàng thưởng thức mọi lúc, mọi nơi",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chuoi-laba.webp",
+      "localImageUrl": "/images/dnf/chuoi-laba-say-gion.webp",
+      "imageBytes": 203228,
+      "variants": [
+        {
+          "variantId": "dnf:1016:1",
+          "nexaInternalCode": "DNF-1016-GOI-100G",
+          "sourceSku": "1016",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chuoi-laba.webp",
+          "localImageUrl": "/images/dnf/chuoi-laba-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1016:2",
+          "nexaInternalCode": "DNF-1016-GOI-500G",
+          "sourceSku": "1016",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chuoi-laba.webp",
+          "localImageUrl": "/images/dnf/chuoi-laba-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1016:3",
+          "nexaInternalCode": "DNF-1016-HU-100G",
+          "sourceSku": "1016",
+          "label": "Hũ 100 gram",
+          "packagingType": "Hũ",
+          "weightGrams": 100,
+          "priceVnd": 55000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chuoi-laba.webp",
+          "localImageUrl": "/images/dnf/chuoi-laba-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1017",
+      "slug": "dnf-mit-say-gion",
+      "sourceSku": "1017",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/mit-say-gion",
+      "nameVi": "Mít Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Mỗi miếng mít sấy giòn mang đến vị ngọt tự nhiên của mít chín cùng hương thơm đặc trưng, kết hợp với độ giòn rụm hấp dẫn, tạo nên trải nghiệm thưởng thức đầy lôi cuốn.\n\nSản phẩm là món ăn nhẹ tiện lợi, thích hợp sử dụng hằng ngày hoặc mang theo khi đi học, đi làm, du lịch và dã ngoại. Với hương vị thơm ngon cùng thiết kế đóng gói tiện dụng, mít sấy giòn cũng là lựa chọn ý nghĩa để làm quà tặng dành cho người thân, bạn bè và đối tác trong những dịp đặc biệt.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/mit.webp",
+      "localImageUrl": "/images/dnf/mit-say-gion.webp",
+      "imageBytes": 198734,
+      "variants": [
+        {
+          "variantId": "dnf:1017:1",
+          "nexaInternalCode": "DNF-1017-GOI-100G",
+          "sourceSku": "1017",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/mit.webp",
+          "localImageUrl": "/images/dnf/mit-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1017:2",
+          "nexaInternalCode": "DNF-1017-GOI-500G",
+          "sourceSku": "1017",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/mit.webp",
+          "localImageUrl": "/images/dnf/mit-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1017:3",
+          "nexaInternalCode": "DNF-1017-HU-50G",
+          "sourceSku": "1017",
+          "label": "Hũ 50 gram",
+          "packagingType": "Hũ",
+          "weightGrams": 50,
+          "priceVnd": 35000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/mit.webp",
+          "localImageUrl": "/images/dnf/mit-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1020",
+      "slug": "dnf-khoai-lang-mat-say-gion",
+      "sourceSku": "1020",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-lang-mat-say-gion",
+      "nameVi": "Khoai Lang Mật Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Được chế biến từ khoai lang mật tươi ngon tuyển chọn, Khoai lang mật sấy giòn sở hữu vị ngọt thanh tự nhiên, hương thơm đặc trưng và kết cấu giòn rụm hấp dẫn. Ứng dụng công nghệ chế biến hiện đại, sản phẩm giữ được hương vị nguyên bản của khoai lang, đồng thời mang đến trải nghiệm thưởng thức thơm ngon và tiện lợi.\nVới bao bì tiện dụng, sản phẩm thích hợp sử dụng hằng ngày hoặc mang theo khi đi học, đi làm, du lịch và dã ngoại",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-mat.webp",
+      "localImageUrl": "/images/dnf/khoai-lang-mat-say-gion.webp",
+      "imageBytes": 199670,
+      "variants": [
+        {
+          "variantId": "dnf:1020:1",
+          "nexaInternalCode": "DNF-1020-GOI-100G",
+          "sourceSku": "1020",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-mat.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-mat-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1020:2",
+          "nexaInternalCode": "DNF-1020-GOI-500G",
+          "sourceSku": "1020",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-mat.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-mat-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1021",
+      "slug": "dnf-khoai-lang-nhat-cat-soi-say-gion",
+      "sourceSku": "1021",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-lang-nhat-cat-soi-say-gion",
+      "nameVi": "Khoai Lang Nhật Cắt Sợi Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Khoai lang Nhật được cắt sợi mỏng trước khi sấy, giúp từng sợi khoai chín đều và giòn tan ngay từ miếng cắn đầu tiên. Cách cắt này cũng làm tăng diện tích bề mặt, giữ được vị ngọt bùi đậm đà hơn so với lát cắt dày.\n\nSản phẩm ứng dụng công nghệ sấy hiện đại, không chiên ngập dầu, giữ trọn màu vàng tự nhiên và hương thơm đặc trưng của khoai lang Nhật. Phù hợp làm món ăn vặt mang theo hoặc nhâm nhi cùng trà, cà phê.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat.webp",
+      "localImageUrl": "/images/dnf/khoai-lang-nhat-cat-soi-say-gion.webp",
+      "imageBytes": 208166,
+      "variants": [
+        {
+          "variantId": "dnf:1021:1",
+          "nexaInternalCode": "DNF-1021-GOI-100G",
+          "sourceSku": "1021",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-nhat-cat-soi-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1021:2",
+          "nexaInternalCode": "DNF-1021-GOI-500G",
+          "sourceSku": "1021",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-nhat-cat-soi-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1031",
+      "slug": "dnf-khoai-lang-nhat-khong-vo-say-gion",
+      "sourceSku": "1031",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-lang-nhat-khong-vo-say-gion",
+      "nameVi": "Khoai Lang Nhật Không Vỏ Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Khoai lang Nhật được gọt sạch vỏ trước khi sấy, cho miếng khoai vàng đều từ trong ra ngoài, vị ngọt thanh và không còn vị hơi chát nơi lớp vỏ. Phù hợp với người thích ăn khoai mềm mịn, không lẫn vỏ.\n\nSản phẩm ứng dụng công nghệ sấy hiện đại, giữ trọn hương vị tự nhiên và độ giòn rụm trong từng miếng, không dùng chất bảo quản. Thích hợp làm quà biếu hoặc dùng làm món ăn nhẹ hằng ngày.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat-khong-vo.webp",
+      "localImageUrl": "/images/dnf/khoai-lang-nhat-khong-vo-say-gion.webp",
+      "imageBytes": 176408,
+      "variants": [
+        {
+          "variantId": "dnf:1031:1",
+          "nexaInternalCode": "DNF-1031-GOI-100G",
+          "sourceSku": "1031",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat-khong-vo.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-nhat-khong-vo-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1031:2",
+          "nexaInternalCode": "DNF-1031-GOI-500G",
+          "sourceSku": "1031",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-nhat-khong-vo.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-nhat-khong-vo-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1022",
+      "slug": "dnf-khoai-mon-say-gion",
+      "sourceSku": "1022",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-mon-say-gion",
+      "nameVi": "Khoai Môn Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Được chế biến từ khoai môn tươi tuyển chọn, Khoai môn sấy giòn mang hương vị bùi béo đặc trưng, hương thơm tự nhiên và kết cấu giòn rụm hấp dẫn. Quy trình chế biến hiện đại giúp tạo nên sản phẩm chất lượng với hương vị hài hòa và cảm giác ngon miệng trong từng miếng khoai.\n\nVới bao bì tiện dụng và hương vị dễ thưởng thức, khoai môn sấy giòn là lựa chọn phù hợp cho những bữa ăn nhẹ hằng ngày cũng như khi đi học, đi làm, du lịch và các hoạt động ngoài trời.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-mon.webp",
+      "localImageUrl": "/images/dnf/khoai-mon-say-gion.webp",
+      "imageBytes": 197448,
+      "variants": [
+        {
+          "variantId": "dnf:1022:1",
+          "nexaInternalCode": "DNF-1022-GOI-100G",
+          "sourceSku": "1022",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-mon.webp",
+          "localImageUrl": "/images/dnf/khoai-mon-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1022:2",
+          "nexaInternalCode": "DNF-1022-GOI-500G",
+          "sourceSku": "1022",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-mon.webp",
+          "localImageUrl": "/images/dnf/khoai-mon-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1023",
+      "slug": "dnf-thap-cam-say-gion",
+      "sourceSku": "1023",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/thap-cam-say-gion",
+      "nameVi": "Thập Cẩm Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Sản phẩm là sự hòa quyện tinh tế giữa vị ngọt tự nhiên của chuối La Ba, vị bùi béo đặc trưng của khoai môn và vị ngọt thanh dịu của khoai lang. Sự kết hợp hài hòa này không chỉ tạo nên hương vị thơm ngon, hấp dẫn mà còn mang đến sự đa dạng về màu sắc, đem lại trải nghiệm thưởng thức thú vị trong từng sản phẩm.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/thap-cam.webp",
+      "localImageUrl": "/images/dnf/thap-cam-say-gion.webp",
+      "imageBytes": 206092,
+      "variants": [
+        {
+          "variantId": "dnf:1023:1",
+          "nexaInternalCode": "DNF-1023-GOI-100G",
+          "sourceSku": "1023",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/thap-cam.webp",
+          "localImageUrl": "/images/dnf/thap-cam-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1023:2",
+          "nexaInternalCode": "DNF-1023-GOI-500G",
+          "sourceSku": "1023",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/thap-cam.webp",
+          "localImageUrl": "/images/dnf/thap-cam-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1023:3",
+          "nexaInternalCode": "DNF-1023-HU-90G",
+          "sourceSku": "1023",
+          "label": "Hũ 90 g",
+          "packagingType": "Hũ",
+          "weightGrams": 90,
+          "priceVnd": 55000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/thap-cam.webp",
+          "localImageUrl": "/images/dnf/thap-cam-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1024",
+      "slug": "dnf-khoai-lang-tim-say-gion",
+      "sourceSku": "1024",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-lang-tim-say-gion",
+      "nameVi": "Khoai Lang Tím Sấy Giòn",
+      "category": "Sấy giòn",
+      "descriptionVi": "Được chế biến từ khoai lang tím tươi tuyển chọn, Khoai lang tím sấy giòn mang đến sắc tím tự nhiên, vị ngọt bùi hài hòa cùng kết cấu giòn rụm đặc trưng. Quy trình chế biến hiện đại góp phần tạo nên sản phẩm có hương vị thơm ngon, màu sắc hấp dẫn và chất lượng ổn định.\n\nVới thiết kế đóng gói tiện lợi, sản phẩm thích hợp làm món ăn nhẹ hằng ngày, đồng thời dễ dàng mang theo khi đi học, đi làm, du lịch và các hoạt động ngoài trời.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-tim.webp",
+      "localImageUrl": "/images/dnf/khoai-lang-tim-say-gion.webp",
+      "imageBytes": 167658,
+      "variants": [
+        {
+          "variantId": "dnf:1024:1",
+          "nexaInternalCode": "DNF-1024-GOI-100G",
+          "sourceSku": "1024",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-tim.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-tim-say-gion.webp"
+        },
+        {
+          "variantId": "dnf:1024:2",
+          "nexaInternalCode": "DNF-1024-GOI-500G",
+          "sourceSku": "1024",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-tim.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-tim-say-gion.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1028",
+      "slug": "dnf-banh-quy-khoai-lang-nhat",
+      "sourceSku": "1028",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/banh-quy-khoai-lang-nhat",
+      "nameVi": "Bánh Quy Khoai Lang Nhật",
+      "category": "Sấy giòn",
+      "descriptionVi": "Sản phẩm được sản xuất bằng công nghệ chiên chân không hiện đại kết hợp quy trình chế biến tiên tiến, giúp giữ trọn hương vị tự nhiên, màu sắc hấp dẫn và tối ưu hàm lượng dinh dưỡng của nguyên liệu.\n\nVới kết cấu giòn thơm, vị ngon tự nhiên và tiện lợi khi sử dụng, bánh quy khoai lang là lựa chọn phù hợp cho mọi lứa tuổi. Đặc biệt, sản phẩm thích hợp cho những người hướng đến lối sống lành mạnh và chế độ ăn uống cân bằng.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/banh-quy.webp",
+      "localImageUrl": "/images/dnf/banh-quy-khoai-lang-nhat.webp",
+      "imageBytes": 187198,
+      "variants": [
+        {
+          "variantId": "dnf:1028:1",
+          "nexaInternalCode": "DNF-1028-GOI-100G",
+          "sourceSku": "1028",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/banh-quy.webp",
+          "localImageUrl": "/images/dnf/banh-quy-khoai-lang-nhat.webp"
+        },
+        {
+          "variantId": "dnf:1028:2",
+          "nexaInternalCode": "DNF-1028-GOI-500G",
+          "sourceSku": "1028",
+          "label": "500g",
+          "packagingType": "Gói",
+          "weightGrams": 500,
+          "priceVnd": 199000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/banh-quy.webp",
+          "localImageUrl": "/images/dnf/banh-quy-khoai-lang-nhat.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1032",
+      "slug": "dnf-khoai-lang-mat-say-deo",
+      "sourceSku": "1032",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/khoai-lang-mat-say-deo",
+      "nameVi": "Khoai Lang Mật Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Khoai lang sấy dẻo được chế biến từ những củ khoai lang tươi tuyển chọn, với thành phần chính là khoai lang tự nhiên. Ứng dụng công nghệ sấy hiện đại ở nhiệt độ phù hợp, sản phẩm giữ được hương vị đặc trưng, màu sắc tự nhiên và kết cấu mềm dẻo hấp dẫn của nguyên liệu.\n\nKhoai lang sấy dẻo có vị ngọt thanh tự nhiên, độ mềm dẻo vừa phải cùng vị bùi đặc trưng của khoai lang. Mỗi miếng khoai mang hương vị mộc mạc, thơm ngon, tạo nên trải nghiệm thưởng thức nhẹ nhàng và phù hợp với mọi lứa tuổi. Với bao bì tiện dụng, sản phẩm là lựa chọn thích hợp để sử dụng hằng ngày hoặc mang theo khi đi học, đi làm, du lịch và các hoạt động ngoài trời.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-say-deo.webp",
+      "localImageUrl": "/images/dnf/khoai-lang-mat-say-deo.webp",
+      "imageBytes": 205512,
+      "variants": [
+        {
+          "variantId": "dnf:1032:1",
+          "nexaInternalCode": "DNF-1032-GOI-100G",
+          "sourceSku": "1032",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 49000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/khoai-lang-say-deo.webp",
+          "localImageUrl": "/images/dnf/khoai-lang-mat-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1027",
+      "slug": "dnf-xoai-say-deo",
+      "sourceSku": "1027",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/xoai-say-deo",
+      "nameVi": "Xoài Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Xoài sấy dẻo được sản xuất bằng công nghệ sấy hiện đại, giúp lưu giữ màu sắc, hương vị tự nhiên và chất lượng của nguyên liệu. Sản phẩm không sử dụng chất bảo quản, mang đến vị chua ngọt hài hòa, kết cấu mềm dẻo cùng hương thơm đặc trưng của  xoài. Sản phẩm là sự lựa chọn phù hợp để bổ sung vào chế độ ăn uống cân bằng và lối sống lành mạnh.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/xoai.webp",
+      "localImageUrl": "/images/dnf/xoai-say-deo.webp",
+      "imageBytes": 212788,
+      "variants": [
+        {
+          "variantId": "dnf:1027:1",
+          "nexaInternalCode": "DNF-1027-GOI-100G",
+          "sourceSku": "1027",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 69000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/xoai.webp",
+          "localImageUrl": "/images/dnf/xoai-say-deo.webp"
+        },
+        {
+          "variantId": "dnf:1027:2",
+          "nexaInternalCode": "DNF-1027-HU-150G",
+          "sourceSku": "1027",
+          "label": "Hũ 150 g",
+          "packagingType": "Hũ",
+          "weightGrams": 150,
+          "priceVnd": 99000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/xoai.webp",
+          "localImageUrl": "/images/dnf/xoai-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1025",
+      "slug": "dnf-chanh-day-say-deo",
+      "sourceSku": "1025",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/chanh-day-say-deo",
+      "nameVi": "Chanh Dây Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Chanh dây sấy dẻo được chế biến từ trái chanh dây chọn lọc tại khu vực Lâm Đồng, trải qua quá trình sấy dẻo hiện đại giúp giữ lại hương vị và độ mềm tự nhiên của trái cây. Vị chua thanh dịu, thơm đặc trưng, phù hợp cho nhiều đối tượng khách hàng.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chanh-day.webp",
+      "localImageUrl": "/images/dnf/chanh-day-say-deo.webp",
+      "imageBytes": 238432,
+      "variants": [
+        {
+          "variantId": "dnf:1025:1",
+          "nexaInternalCode": "DNF-1025-GOI-100G",
+          "sourceSku": "1025",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 69000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chanh-day.webp",
+          "localImageUrl": "/images/dnf/chanh-day-say-deo.webp"
+        },
+        {
+          "variantId": "dnf:1025:2",
+          "nexaInternalCode": "DNF-1025-HU-150G",
+          "sourceSku": "1025",
+          "label": "Hũ 150 g",
+          "packagingType": "Hũ",
+          "weightGrams": 150,
+          "priceVnd": 99000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/chanh-day.webp",
+          "localImageUrl": "/images/dnf/chanh-day-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1026",
+      "slug": "dnf-ca-chua-say-deo",
+      "sourceSku": "1026",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/ca-chua-say-deo",
+      "nameVi": "Cà Chua Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Cà chua sấy dẻo được chế biến từ những quả cà chua tươi tuyển chọn, trồng tại địa phương và sản xuất bằng quy trình sấy ở nhiệt độ phù hợp, giúp giữ được hương vị tự nhiên cùng kết cấu mềm dẻo đặc trưng.\n\nSản phẩm không sử dụng chất bảo quản, mang đến vị chua ngọt hài hòa và hương thơm tự nhiên của cà chua. Với bao bì tiện dụng, cà chua sấy dẻo là món ăn nhẹ phù hợp cho mọi lứa tuổi, dễ dàng thưởng thức mọi lúc, mọi nơi.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/ca-chua.webp",
+      "localImageUrl": "/images/dnf/ca-chua-say-deo.webp",
+      "imageBytes": 241008,
+      "variants": [
+        {
+          "variantId": "dnf:1026:1",
+          "nexaInternalCode": "DNF-1026-GOI-100G",
+          "sourceSku": "1026",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 69000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/ca-chua.webp",
+          "localImageUrl": "/images/dnf/ca-chua-say-deo.webp"
+        },
+        {
+          "variantId": "dnf:1026:2",
+          "nexaInternalCode": "DNF-1026-HU-150G",
+          "sourceSku": "1026",
+          "label": "Hũ 150 g",
+          "packagingType": "Hũ",
+          "weightGrams": 150,
+          "priceVnd": 99000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/ca-chua.webp",
+          "localImageUrl": "/images/dnf/ca-chua-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1029",
+      "slug": "dnf-man-say-deo",
+      "sourceSku": "1029",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/man-say-deo",
+      "nameVi": "Mận Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Mận tươi được xử lý, cắt miếng vừa ăn rồi sấy dẻo ở nhiệt độ thấp, giữ trọn vị chua ngọt hài hòa và kết cấu mềm dẻo tự nhiên của trái mận Đà Lạt.\n\nDạng cắt miếng tiện lợi, ăn ngay không cần tách hạt, phù hợp mang theo đi làm, đi học hoặc nhâm nhi mỗi ngày. Không sử dụng chất bảo quản, giữ nguyên hương vị tự nhiên của trái cây.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/man.webp",
+      "localImageUrl": "/images/dnf/man-say-deo.webp",
+      "imageBytes": 237796,
+      "variants": [
+        {
+          "variantId": "dnf:1029:1",
+          "nexaInternalCode": "DNF-1029-GOI-100G",
+          "sourceSku": "1029",
+          "label": "100g",
+          "packagingType": "Gói",
+          "weightGrams": 100,
+          "priceVnd": 69000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/man.webp",
+          "localImageUrl": "/images/dnf/man-say-deo.webp"
+        },
+        {
+          "variantId": "dnf:1029:2",
+          "nexaInternalCode": "DNF-1029-HU-150G",
+          "sourceSku": "1029",
+          "label": "Hũ 150 g",
+          "packagingType": "Hũ",
+          "weightGrams": 150,
+          "priceVnd": 99000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/man.webp",
+          "localImageUrl": "/images/dnf/man-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1033",
+      "slug": "dnf-man-nguyen-trai-say-deo",
+      "sourceSku": "1033",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/man-nguyen-trai-say-deo",
+      "nameVi": "Mận Nguyên Trái Sấy Dẻo",
+      "category": "Sấy dẻo",
+      "descriptionVi": "Mận được sấy dẻo nguyên trái, giữ nguyên hình dáng và hạt bên trong, cho vị chua ngọt đậm đà hơn và trải nghiệm thưởng thức trọn vẹn như trái mận tươi thu nhỏ.\n\nPhù hợp làm quà biếu theo hũ hoặc set quà Tết nhờ hình thức nguyên trái bắt mắt. Sấy ở nhiệt độ thấp, không chất bảo quản, giữ trọn dưỡng chất và hương vị tự nhiên.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/man-nguyen-trai.webp",
+      "localImageUrl": "/images/dnf/man-nguyen-trai-say-deo.webp",
+      "imageBytes": 209424,
+      "variants": [
+        {
+          "variantId": "dnf:1033:1",
+          "nexaInternalCode": "DNF-1033-HU-250G",
+          "sourceSku": "1033",
+          "label": "Hũ 250g",
+          "packagingType": "Hũ",
+          "weightGrams": 250,
+          "priceVnd": 89000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/man-nguyen-trai.webp",
+          "localImageUrl": "/images/dnf/man-nguyen-trai-say-deo.webp"
+        }
+      ]
+    },
+    {
+      "id": "dnf-1030",
+      "slug": "dnf-hop-qua-da-lat-tu-nhien",
+      "sourceSku": "1030",
+      "sourceUrl": "https://dalatnaturalfood.vn/san-pham/hop-qua-da-lat-tu-nhien",
+      "nameVi": "Hộp Quà Đà Lạt Tự Nhiên",
+      "category": "Combo quà tặng",
+      "descriptionVi": "Hộp quà Đà Lạt Tự Nhiên là sự kết tinh của tinh hoa nông sản địa phương và nghệ thuật chế biến hiện đại. Mỗi hộp quà là sự kết hợp hài hòa giữa các dòng sản phẩm sấy giòn và sấy dẻo được tuyển chọn từ nguồn nguyên liệu chất lượng cao, mang đến hương vị tự nhiên cùng trải nghiệm thưởng thức đa dạng và tinh tế.\n\nĐược chế biến bằng công nghệ hiện đại, các sản phẩm vẫn giữ được hương vị đặc trưng, màu sắc hấp dẫn và chất lượng vốn có của nguyên liệu. Thiết kế hộp quà sang trọng, tinh tế không chỉ tôn lên giá trị của sản phẩm mà còn thể hiện sự trân trọng và lời chúc tốt đẹp dành cho người nhận. Đây là lựa chọn ý nghĩa để gửi tặng đối tác, khách hàng, người thân và bạn bè trong các dịp lễ, Tết, hội nghị, sự kiện hoặc những khoảnh khắc đặc biệt.",
+      "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/hop-qua.jpg",
+      "localImageUrl": "/images/dnf/hop-qua-da-lat-tu-nhien.jpg",
+      "imageBytes": 301177,
+      "variants": [
+        {
+          "variantId": "dnf:1030:1",
+          "nexaInternalCode": "DNF-1030-HOPQUA-1775G",
+          "sourceSku": "1030",
+          "label": "1.775g",
+          "packagingType": "Hộp quà",
+          "weightGrams": 1775,
+          "priceVnd": 450000,
+          "sourceImageUrl": "https://dalatnaturalfood.vn/assets/products/hop-qua.jpg",
+          "localImageUrl": "/images/dnf/hop-qua-da-lat-tu-nhien.jpg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,86 +1,17 @@
 {
-  "schemaVersion": 3,
-  "generatedAt": "2026-12-30",
+  "schemaVersion": 3.3,
+  "updatedAt": "2026-12-30",
   "mode": "PREVIEW_DEMO",
-  "allowRealOrders": false,
-  "totals": {
-    "products": 182,
-    "skus": 256,
-    "realSourceProducts": 152,
-    "realSourceSkus": 196,
-    "demoProducts": 30,
-    "demoSkus": 60,
-    "comingSoonProducts": 2,
-    "comingSoonSkus": 3,
-    "missingOfficialImageProducts": 107
-  },
-  "brands": [
-    {
-      "brandId": "br-roar",
-      "name": "ROAR Coffee",
-      "source": "taminhnghia/ROAR-Coffee-V3@d126c42fd20b9b33af613d1ee63a147efcde20e1",
-      "products": 45,
-      "skus": 70,
-      "verifiedImages": 31,
-      "unresolvedImages": 0,
-      "status": "REAL_PENDING_REVIEW"
-    },
-    {
-      "brandId": "br-pure",
-      "name": "PURE Oils",
-      "source": "Profile_PURE_VN_-_V1_-_0512 (pp.21-43)",
-      "products": 27,
-      "skus": 46,
-      "comingSoonProducts": 2,
-      "comingSoonSkus": 3,
-      "discrepancyCount": 2,
-      "verifiedImages": 0,
-      "unresolvedImages": 27,
-      "status": "REAL_PENDING_REVIEW"
-    },
-    {
-      "brandId": "br-onlin",
-      "name": "ONLIN",
-      "source": "019/BBG-HP-ONLIN/2025 (25/06/2025 PDF)",
-      "products": 77,
-      "skus": 77,
-      "verifiedImages": 0,
-      "unresolvedImages": 77,
-      "status": "PDF_REF_PENDING_EXCEL_05072025"
-    },
-    {
-      "brandId": "br-kittdy",
-      "name": "KITTDY",
-      "source": "019/BBG-HP-ONLIN/2025 (25/06/2025 PDF)",
-      "products": 2,
-      "skus": 2,
-      "verifiedImages": 0,
-      "unresolvedImages": 2,
-      "status": "PDF_REF_PENDING_EXCEL_05072025"
-    },
-    {
-      "brandId": "br-yuri",
-      "name": "YURI",
-      "source": "019/BBG-HP-ONLIN/2025 (25/06/2025 PDF)",
-      "products": 1,
-      "skus": 1,
-      "verifiedImages": 0,
-      "unresolvedImages": 1,
-      "status": "PDF_REF_PENDING_EXCEL_05072025"
-    },
-    {
-      "brandId": "demo",
-      "name": "NEXA DEMO Essentials",
-      "source": "src/shared/seed.ts",
-      "products": 30,
-      "skus": 60,
-      "status": "DEMO"
-    }
+  "allowOrders": false,
+  "brandHierarchy": [
+    { "id": "br-roar", "name": "ROAR Coffee", "products": 45, "skus": 70, "resolvedImages": 31 },
+    { "id": "br-onlin", "name": "ONLIN", "productLines": { "pl-onlin": 77, "pl-kittdy": 2, "pl-yuri": 1 }, "products": 80, "skus": 80, "resolvedImages": 0 },
+    { "id": "br-pure", "name": "PURE Oils", "products": 27, "skus": 46, "comingSoonProducts": 2, "resolvedImages": 0 },
+    { "id": "br-dnf", "name": "Dalat Natural Food", "products": 16, "skus": 32, "resolvedImages": 16, "imageStorage": "local:/images/dnf/" }
   ],
-  "blockers": [
-    "Missing official Excel master BBG_HP_ONLIN_05072025.xlsx (80 rows stay REF-ONL-* and non-orderable).",
-    "Official packshots pending for PURE Oils (27 products) and ONLIN/KITTDY/YURI (80 products).",
-    "Workspace has NO_GIT — changes cannot be pushed directly to GitHub taminhnghia/NEXA- from here.",
-    "Uploaded files in /public/assets/aistudio/ must be removed before production deploy."
-  ]
+  "demoSeed": { "products": 30, "skus": 60 },
+  "totals": { "products": 198, "skus": 288, "realSourceProducts": 168, "realSourceSkus": 228 },
+  "storefrontTemplatesCount": 10,
+  "draftCombosCount": 4,
+  "allSafetyGatesOff": true
 }

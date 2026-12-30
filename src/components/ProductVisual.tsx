@@ -36,7 +36,7 @@ const ATLAS: Record<Product['glyphType'], string> = {
   ocop: '100% 100%',
 };
 
-const REAL_BRAND_IDS = new Set(['br-roar', 'br-pure', 'br-onlin', 'br-kittdy', 'br-yuri']);
+const REAL_BRAND_IDS = new Set(['br-roar', 'br-pure', 'br-onlin', 'br-dnf']);
 
 function pickRealBrandIcon(product: ProductVisualProps['product']) {
   if (product.brandId === 'br-roar') {

@@ -74,8 +74,9 @@ function RouteSwitch() {
   if (path === '/shop/roar-coffee') return <RoarBrandStorePage />;
   if (path === '/shop/pure-oils') return <MultiBrandStorePage brandKey="pure" />;
   if (path === '/shop/onlin') return <MultiBrandStorePage brandKey="onlin" />;
-  if (path === '/shop/kittdy') return <MultiBrandStorePage brandKey="kittdy" />;
-  if (path === '/shop/yuri') return <MultiBrandStorePage brandKey="yuri" />;
+  if (path === '/shop/kittdy') return <MultiBrandStorePage brandKey="onlin" initialProductLine="pl-kittdy" />;
+  if (path === '/shop/yuri') return <MultiBrandStorePage brandKey="onlin" initialProductLine="pl-yuri" />;
+  if (path === '/shop/dalat-natural-food' || path === '/shop/dnf') return <MultiBrandStorePage brandKey="dnf" />;
   if (path === '/oem/pure') return <PureOemPage />;
 
   const brandMatch = matchRoute('/brands/:id', path);
@@ -85,8 +86,15 @@ function RouteSwitch() {
       return <MultiBrandStorePage brandKey="pure" />;
     }
     if (brandMatch.id === 'br-onlin' || brandMatch.id === 'onlin') return <MultiBrandStorePage brandKey="onlin" />;
-    if (brandMatch.id === 'br-kittdy' || brandMatch.id === 'kittdy') return <MultiBrandStorePage brandKey="kittdy" />;
-    if (brandMatch.id === 'br-yuri' || brandMatch.id === 'yuri') return <MultiBrandStorePage brandKey="yuri" />;
+    if (brandMatch.id === 'br-kittdy' || brandMatch.id === 'kittdy') {
+      return <MultiBrandStorePage brandKey="onlin" initialProductLine="pl-kittdy" />;
+    }
+    if (brandMatch.id === 'br-yuri' || brandMatch.id === 'yuri') {
+      return <MultiBrandStorePage brandKey="onlin" initialProductLine="pl-yuri" />;
+    }
+    if (brandMatch.id === 'br-dnf' || brandMatch.id === 'dalat-natural-food' || brandMatch.id === 'dnf') {
+      return <MultiBrandStorePage brandKey="dnf" />;
+    }
     return <MarketPage initialBrand={brandMatch.id} />;
   }
 

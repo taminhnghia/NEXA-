@@ -124,6 +124,22 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
     return items;
   }, [product, sku, en, locale]);
 
+  // Update SEO document title & description dynamically (keeps noindex intact)
+  useEffect(() => {
+    if (!product) return;
+    const prevTitle = document.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const prevDesc = metaDesc?.getAttribute('content') || '';
+    document.title = product.seoTitle || `${product.nameVi} | NEXA LIFE`;
+    if (metaDesc && (product.seoDescription || product.shortDescription)) {
+      metaDesc.setAttribute('content', product.seoDescription || product.shortDescription || prevDesc);
+    }
+    return () => {
+      document.title = prevTitle;
+      if (metaDesc && prevDesc) metaDesc.setAttribute('content', prevDesc);
+    };
+  }, [product]);
+
   // Switch back to the selected variant image whenever SKU changes
   useEffect(() => {
     setActiveSlideIdx(0);
@@ -147,25 +163,32 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
   const brand = bootstrap?.brands.find((b) => b.id === product.brandId);
   const isRoar = product.brandId === 'br-roar';
   const isPure = product.brandId === 'br-pure';
-  const isOnlinGroup = product.brandId === 'br-onlin' || product.brandId === 'br-kittdy' || product.brandId === 'br-yuri';
+  const isOnlinGroup = product.brandId === 'br-onlin';
+  const isDnf = product.brandId === 'br-dnf';
+  const lineRoute =
+    product.productLineId === 'pl-kittdy'
+      ? '/shop/kittdy'
+      : product.productLineId === 'pl-yuri'
+        ? '/shop/yuri'
+        : '/shop/onlin';
   const brandStoreLink = isRoar
     ? '/shop/roar-coffee'
     : isPure
       ? '/shop/pure-oils'
-      : product.brandId === 'br-onlin'
-        ? '/shop/onlin'
-        : product.brandId === 'br-kittdy'
-          ? '/shop/kittdy'
-          : product.brandId === 'br-yuri'
-            ? '/shop/yuri'
-            : '/market';
-  const brandStoreLabel = isRoar
-    ? `${t.common.back} gian hàng ROAR Coffee`
-    : isPure
-      ? `${t.common.back} gian hàng PURE Oils`
       : isOnlinGroup
-        ? `${t.common.back} gian hàng ${brand?.name || 'ONLIN'}`
-        : `${t.common.back} cửa hàng`;
+        ? '/shop/onlin'
+        : isDnf
+          ? '/shop/dalat-natural-food'
+          : '/market';
+  const brandStoreLabel = isRoar
+    ? 'ROAR Coffee'
+    : isPure
+      ? 'PURE Oils'
+      : isOnlinGroup
+        ? 'ONLIN'
+        : isDnf
+          ? 'Dalat Natural Food'
+          : 'Cửa hàng';
   const per100g = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 100) / sku.weightGrams) : 0;
   const per1kg = sku.weightGrams > 0 ? Math.round((sku.priceVnd * 1000) / sku.weightGrams) : 0;
   const per100ml = sku.volumeMl && sku.volumeMl > 0 ? Math.round((sku.priceVnd * 100) / sku.volumeMl) : 0;
@@ -179,11 +202,21 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
       (product.brewingMethods && product.brewingMethods.length > 0),
   );
 
-  const roarSuggestions = isRoar
-    ? (bootstrap?.products || [])
+  const relatedProducts = (() => {
+    const all = bootstrap?.products || [];
+    if (product.relatedProductIds && product.relatedProductIds.length > 0) {
+      const mapped = product.relatedProductIds
+        .map((rid) => all.find((p) => p.id === rid))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p && p.id !== product.id));
+      if (mapped.length > 0) return mapped.slice(0, 4);
+    }
+    if (isRoar) {
+      return all
         .filter((p) => p.brandId === 'br-roar' && p.id !== product.id && p.catalogGroup !== product.catalogGroup)
-        .slice(0, 3)
-    : [];
+        .slice(0, 3);
+    }
+    return all.filter((p) => p.brandId === product.brandId && p.id !== product.id).slice(0, 3);
+  })();
 
   const toggleWishlist = () => {
     setWishlist((prev) => {
@@ -240,7 +273,7 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
   };
 
   const tabItems: Array<{ id: DetailTab; label: string }> = [
-    { id: 'overview', label: en ? 'Overview & Blend' : 'Mô tả & Thành phần' },
+    { id: 'overview', label: en ? 'Overview & Specs' : 'Mô tả & Thông số' },
     ...(hasSensory ? [{ id: 'sensory' as const, label: en ? 'Roast & Brewing' : 'Rang & Pha chế' }] : []),
     { id: 'passport', label: 'Product Passport' },
     ...(hasPromos ? [{ id: 'promos' as const, label: en ? 'Source Promos' : 'Ưu đãi nguồn' }] : []),
@@ -252,20 +285,39 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 sm:pb-12 sm:pt-8">
-      {/* Breadcrumb */}
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          to={brandStoreLink}
-          className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-medium text-[#55627A] hover:text-[#0A1D4F]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{brandStoreLabel}</span>
-        </Link>
-        {product.subCategory && (
-          <span className="rounded-md bg-[#F2ECE3] px-2.5 py-1 text-[11px] font-semibold text-[#5C341D]">
-            {product.subCategory}
-          </span>
-        )}
+      {/* Breadcrumb (Brand -> Product Line) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#55627A] sm:text-sm">
+          <Link to={brandStoreLink} className="inline-flex min-h-[34px] items-center gap-1 hover:text-[#0A1D4F]">
+            <ArrowLeft className="h-4 w-4" />
+            <span>{brandStoreLabel}</span>
+          </Link>
+          {product.productLineName && (
+            <>
+              <span className="text-[#B8C2D4]">/</span>
+              {isOnlinGroup ? (
+                <Link to={lineRoute} className="font-semibold text-[#174A91] hover:underline">
+                  {product.productLineName}
+                </Link>
+              ) : (
+                <span className="font-semibold text-[#0A1D4F]">{product.productLineName}</span>
+              )}
+            </>
+          )}
+        </nav>
+        <div className="flex items-center gap-2">
+          {product.subCategory && (
+            <span className="rounded-md bg-[#F2ECE3] px-2.5 py-1 text-[11px] font-semibold text-[#5C341D]">
+              {product.subCategory}
+            </span>
+          )}
+          <Link
+            to="/smart-basket"
+            className="hidden rounded-md border border-[#D4DBE7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#174A91] hover:bg-[#F7F8FA] sm:inline-flex"
+          >
+            + Lập giỏ Smart Basket
+          </Link>
+        </div>
       </div>
 
       {/* Main Split Grid */}
@@ -363,9 +415,11 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             <span>
               {isRoar
                 ? `Ảnh sản phẩm lấy trực tiếp từ nguồn ${product.sourceRepo || 'ROAR-Coffee-V3'} (cam kết đúng quy cách gốc).`
-                : isPure || isOnlinGroup
-                  ? 'Chưa có ảnh bao bì tách nền chính thức từ nhà cung cấp — tuyệt đối không dùng ảnh giả lập.'
-                  : 'Hình minh họa bao bì mẫu DEMO. Ảnh thực tế cập nhật sau khi xác minh nhà cung cấp.'}
+                : isDnf
+                  ? 'Ảnh sản phẩm & logo chính thức tải về cục bộ từ dalatnaturalfood.vn (không dùng hotlink hay ảnh giả lập).'
+                  : isPure || isOnlinGroup
+                    ? 'Chưa có ảnh bao bì tách nền chính thức từ nhà cung cấp — tuyệt đối không dùng ảnh giả lập.'
+                    : 'Hình minh họa bao bì mẫu DEMO. Ảnh thực tế cập nhật sau khi xác minh nhà cung cấp.'}
             </span>
           </p>
         </div>
@@ -678,14 +732,46 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
 
         <div className="p-5 sm:p-6">
           {activeTab === 'overview' && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div>
                 <h2 className="text-sm font-bold text-[#0A1D4F]">Mô tả sản phẩm</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#55627A]">
-                  {en && product.descriptionEn ? product.descriptionEn : product.descriptionVi}
+                {product.shortDescription && (
+                  <p className="mt-2 rounded-xl bg-[#F7F8FA] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#0A1D4F]">
+                    {product.shortDescription}
+                  </p>
+                )}
+                <p className="mt-2.5 text-sm leading-relaxed text-[#55627A]">
+                  {en && product.descriptionEn
+                    ? product.descriptionEn
+                    : product.fullDescription || product.descriptionVi}
                 </p>
               </div>
 
+              {/* Grounded Safety Warning / Intended Use / Suitable Surfaces */}
+              {(product.safetyWarnings || product.intendedUse || product.suitableSurfaces) && (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {product.intendedUse && (
+                    <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
+                      <p className="text-xs font-bold text-[#0A1D4F]">Công dụng / Mục đích sử dụng</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#55627A]">{product.intendedUse}</p>
+                    </div>
+                  )}
+                  {product.suitableSurfaces && (
+                    <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
+                      <p className="text-xs font-bold text-[#0A1D4F]">Đối tượng / Bề mặt phù hợp</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#55627A]">{product.suitableSurfaces}</p>
+                    </div>
+                  )}
+                  {product.safetyWarnings && (
+                    <div className="rounded-xl border border-[#ED2532]/25 bg-[#ED2532]/5 p-4 md:col-span-2">
+                      <p className="text-xs font-bold text-[#9B1C24]">Lưu ý an toàn & Tuân thủ</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#7F1D1D]">{product.safetyWarnings}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Structured Key Specifications */}
               <div className="grid grid-cols-1 gap-4 rounded-xl bg-[#F7F8FA] p-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <p className="text-[11px] font-semibold text-[#55627A]">Thành phần / Tỷ lệ phối trộn</p>
@@ -698,6 +784,38 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                     </span>
                   )}
                 </div>
+                {product.productLineName && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#55627A]">Thương hiệu / Dòng sản phẩm</p>
+                    <p className="mt-1 text-xs font-semibold text-[#0A1D4F]">
+                      {brand?.name || 'NEXA'} · {product.productLineName}
+                    </p>
+                  </div>
+                )}
+                {product.manufacturer && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#55627A]">Đơn vị sản xuất / cung ứng</p>
+                    <p className="mt-1 text-xs font-semibold text-[#0A1D4F]">{product.manufacturer}</p>
+                  </div>
+                )}
+                {product.texture && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#55627A]">Kết cấu</p>
+                    <p className="mt-1 text-xs font-semibold text-[#0A1D4F]">{product.texture}</p>
+                  </div>
+                )}
+                {product.dryingTechnology && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#55627A]">Công nghệ chế biến</p>
+                    <p className="mt-1 text-xs font-semibold text-[#0A1D4F]">{product.dryingTechnology}</p>
+                  </div>
+                )}
+                {product.fragrance && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#55627A]">Hương thơm</p>
+                    <p className="mt-1 text-xs font-semibold text-[#0A1D4F]">{product.fragrance}</p>
+                  </div>
+                )}
                 {product.coffeeType && (
                   <div>
                     <p className="text-[11px] font-semibold text-[#55627A]">Dòng / Phân loại</p>
@@ -728,6 +846,76 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                 )}
               </div>
 
+              {/* SKU Variant Comparison Table when multiple variants exist */}
+              {product.skus.length > 1 && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-[#0A1D4F]">
+                    Bảng so sánh quy cách & đơn giá ({product.skus.length} biến thể)
+                  </h3>
+                  <div className="mt-2.5 overflow-x-auto rounded-xl border border-[#E4E8F0]">
+                    <table className="w-full min-w-[520px] text-left text-xs">
+                      <thead className="bg-[#F7F8FA] text-[#55627A]">
+                        <tr>
+                          <th className="px-3 py-2.5 font-semibold">Quy cách</th>
+                          <th className="px-3 py-2.5 font-semibold">Mã SKU</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">Giá tham khảo</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">Đơn giá quy đổi</th>
+                          <th className="px-3 py-2.5 font-semibold">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E4E8F0]">
+                        {product.skus.map((item, idx) => {
+                          const p100g = item.weightGrams > 0 ? Math.round((item.priceVnd * 100) / item.weightGrams) : 0;
+                          const p100ml = item.volumeMl && item.volumeMl > 0 ? Math.round((item.priceVnd * 100) / item.volumeMl) : 0;
+                          const unitHint = p100g > 0 ? `${formatVnd(p100g, locale)}/100g` : p100ml > 0 ? `${formatVnd(p100ml, locale)}/100ml` : '—';
+                          return (
+                            <tr
+                              key={item.id}
+                              onClick={() => setSelectedSkuIdx(idx)}
+                              className={`cursor-pointer transition ${
+                                selectedSkuIdx === idx ? 'bg-[#0A1D4F]/5 font-semibold' : 'hover:bg-[#F7F8FA]'
+                              }`}
+                            >
+                              <td className="px-3 py-2.5 text-[#0A1D4F]">{item.label}</td>
+                              <td className="px-3 py-2.5 font-mono-tabular text-[#55627A]">{item.skuCode}</td>
+                              <td className="px-3 py-2.5 text-right font-mono-tabular text-[#0A1D4F]">
+                                {formatVnd(item.priceVnd, locale)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono-tabular text-[#174A91]">{unitHint}</td>
+                              <td className="px-3 py-2.5 text-[#55627A]">
+                                {item.availability === 'COMING_SOON'
+                                  ? 'Coming Soon'
+                                  : item.orderable === false
+                                    ? 'Chờ xác nhận kho'
+                                    : 'Khả dụng (DEMO)'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Usage & Storage (Collapsible on mobile, clean details) */}
+              {(product.usageInstructions || product.storageInstructions) && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {product.usageInstructions && (
+                    <details open className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
+                      <summary className="cursor-pointer text-xs font-bold text-[#0A1D4F]">Hướng dẫn sử dụng</summary>
+                      <p className="mt-2 text-xs leading-relaxed text-[#55627A]">{product.usageInstructions}</p>
+                    </details>
+                  )}
+                  {product.storageInstructions && (
+                    <details open className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
+                      <summary className="cursor-pointer text-xs font-bold text-[#0A1D4F]">Hướng dẫn bảo quản</summary>
+                      <p className="mt-2 text-xs leading-relaxed text-[#55627A]">{product.storageInstructions}</p>
+                    </details>
+                  )}
+                </div>
+              )}
+
               {product.giftItems && product.giftItems.length > 0 && (
                 <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-4">
                   <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-[#0A1D4F]">
@@ -754,6 +942,25 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {/* Grounded FAQs (only rendered when populated) */}
+              {product.frequentlyAskedQuestions && product.frequentlyAskedQuestions.length > 0 && (
+                <div className="border-t border-[#E4E8F0] pt-5">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-[#0A1D4F]">
+                    Câu hỏi thường gặp
+                  </h3>
+                  <div className="mt-2.5 space-y-2">
+                    {product.frequentlyAskedQuestions.map((faq, idx) => (
+                      <details key={idx} className="rounded-xl border border-[#E4E8F0] bg-white p-3.5">
+                        <summary className="cursor-pointer text-xs font-semibold text-[#0A1D4F]">
+                          {faq.q}
+                        </summary>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#55627A]">{faq.a}</p>
+                      </details>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -903,23 +1110,33 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
         </div>
       </section>
 
-      {/* Cross-sell Suggestions */}
-      {roarSuggestions.length > 0 && (
-        <section className="mt-8 rounded-2xl border border-[#E6DFD3] bg-[#FBF8F4] p-5">
-          <h2 className="text-base font-bold text-[#0A1D4F]">Gợi ý kết hợp cùng ROAR Coffee</h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {roarSuggestions.map((s) => (
+      {/* Cross-sell / Related Products */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-8 rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#0A1D4F]">
+              Sản phẩm liên quan cùng {brandStoreLabel}
+            </h2>
+            <Link to={brandStoreLink} className="text-xs font-semibold text-[#174A91] hover:underline">
+              Xem tất cả gian hàng →
+            </Link>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {relatedProducts.map((s) => (
               <Link
                 key={s.id}
                 to={`/products/${s.id}`}
-                className="flex items-center gap-3 rounded-xl border border-[#E6DFD3] bg-white p-3 transition hover:border-[#5C341D]"
+                className="flex items-center gap-3 rounded-xl border border-[#E4E8F0] bg-white p-3 transition hover:border-[#174A91]"
               >
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
                   <ProductVisual product={s} className="h-full w-full" compact />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-[#0A1D4F]">{s.nameVi}</p>
-                  <p className="text-xs font-semibold text-[#5C341D] tabular-nums">
+                  <p className="truncate text-xs font-bold text-[#0A1D4F]">{s.nameVi}</p>
+                  {s.productLineName && (
+                    <p className="truncate text-[10px] font-medium text-[#55627A]">{s.productLineName}</p>
+                  )}
+                  <p className="text-xs font-semibold text-[#174A91] tabular-nums">
                     {formatVnd(s.skus[0].priceVnd, locale)}
                   </p>
                 </div>

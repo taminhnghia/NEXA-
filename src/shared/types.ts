@@ -151,16 +151,32 @@ export interface Category {
   itemCount?: number;
 }
 
+export interface ProductLine {
+  id: string;
+  slug: string;
+  name: string;
+  descriptionVi: string;
+  accentColor: string;
+  itemCount?: number;
+}
+
 export interface Brand {
   id: string;
   slug: string;
   name: string;
+  nameVi?: string;
+  code?: string;
   type: 'own_brand_draft' | 'plus_brand_demo' | 'ocop_demo';
   originLabel: string;
+  website?: string;
+  logoUrl?: string;
+  foundedYear?: number;
   verificationStatus: 'DEMO_PENDING_VERIFICATION' | 'SOURCE_SNAPSHOT_PENDING_VERIFICATION' | 'VERIFIED';
   summaryVi: string;
   summaryEn: string;
   accentColor: string;
+  productLines?: ProductLine[];
+  companyCertifications?: string[];
 }
 
 export interface ProductPassport {
@@ -237,8 +253,13 @@ export interface ProductSKU {
   orderable?: boolean;
   sourceImageKey?: string;
   imageUrl?: string;
+  sourceUrl?: string | null;
+  packagingType?: string | null;
   packagingNoteVi?: string | null;
   packagingNoteEn?: string | null;
+  nexaInternalCode?: string | null;
+  supplierReferencePriceVnd?: number | null;
+  wholesalePriceVnd?: number | null;
 }
 
 export type RoarCatalogGroup = 'ground-coffee' | 'instant-coffee' | 'drip-bag' | 'nuts' | 'pepper';
@@ -298,6 +319,59 @@ export interface Product {
   imageUrl?: string;
   sourceRepo?: string;
   sourceUpdatedAt?: string;
+  // V3.1 Brand Hierarchy & PIM Enrichment fields (single unified schema)
+  productLineId?: string | null;
+  productLineName?: string | null;
+  officialProductName?: string | null;
+  displayName?: string | null;
+  shortDescription?: string | null;
+  fullDescription?: string | null;
+  highlights?: string[];
+  specifications?: Array<{ label: string; value: string }>;
+  intendedUse?: string | null;
+  targetCustomers?: string | null;
+  suitableSurfaces?: string | null;
+  usageInstructions?: string | null;
+  dosageInstructions?: string | null;
+  storageInstructions?: string | null;
+  safetyWarnings?: string | null;
+  fragrance?: string | null;
+  flavorProfile?: string | null;
+  texture?: string | null;
+  dryingTechnology?: string | null;
+  nutritionInfo?: {
+    energy?: string | null;
+    sugar?: string | null;
+    fat?: string | null;
+    fiber?: string | null;
+    note?: string | null;
+  } | null;
+  allergens?: string | null;
+  netWeight?: string | null;
+  netVolume?: string | null;
+  packagingType?: string | null;
+  cartonQuantity?: number | null;
+  origin?: string | null;
+  manufacturer?: string | null;
+  distributor?: string | null;
+  certifications?: string[];
+  shelfLife?: string | null;
+  productDocuments?: Array<{ title: string; ref: string; status: string }>;
+  frequentlyAskedQuestions?: Array<{ q: string; a: string }>;
+  relatedProductIds?: string[];
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  sourceReference?: string | null;
+  sourceUrl?: string | null;
+  verificationStatus?: string | null;
+  lastVerifiedAt?: string | null;
+  contentCompletenessScore?: number;
+  contentStatus?: 'DRAFT_PENDING_REVIEW' | 'VERIFIED_SOURCE_DRAFT' | 'NEEDS_ENRICHMENT' | 'APPROVED' | 'COMING_SOON' | 'DEMO';
+  contentRevisionHistory?: Array<{
+    at: string;
+    actor: string;
+    note: string;
+  }>;
   skus: ProductSKU[];
   passport: ProductPassport;
 }
@@ -444,6 +518,16 @@ export interface NexaShop {
   ownerUserId: string;
   name: string;
   shopType: 'grocery' | 'office' | 'personal' | 'community';
+  templateId?: StoreTemplateId;
+  businessMode?: StoreBusinessMode;
+  isZeroCostStorefront?: boolean;
+  avatarUrl?: string;
+  coverUrl?: string;
+  contactPhone?: string;
+  serviceArea?: string;
+  deliveryPolicy?: string;
+  ecosystemMixTargetPct?: number;
+  customMixTargetPct?: number;
   district: string;
   city: string;
   ward: string;
@@ -786,3 +870,160 @@ export interface VoucherDef {
   isDemo: true;
   activeInDemo: boolean;
 }
+
+// ============================================================================
+// V3.3 Zero-Cost Storefront, Ecosystem Product Hub & Distributed Commerce
+// ============================================================================
+export type StoreTemplateId =
+  | 'general_grocery'
+  | 'apartment_grocery'
+  | 'online_grocery'
+  | 'office_store'
+  | 'mom_baby_store'
+  | 'food_store'
+  | 'home_care_store'
+  | 'gift_store'
+  | 'collaborator_store'
+  | 'custom_store';
+
+export type StoreBusinessMode =
+  | 'RESALE_STOCK'
+  | 'DROPSHIP_FULFILLMENT'
+  | 'COLLABORATOR_COMMISSION'
+  | 'CUSTOM_SELF_SOLD';
+
+export interface StoreTemplate {
+  id: StoreTemplateId;
+  nameVi: string;
+  descriptionVi: string;
+  mappedShopType: 'grocery' | 'office' | 'personal' | 'community';
+  defaultCategories: string[];
+  preferredBrandIds: string[];
+  preferredProductLineIds?: string[];
+  preferredSubCategories?: string[];
+  layoutStyle: 'grid_compact' | 'showcase_featured' | 'quick_list';
+  featuredGroupLabel: string;
+  defaultFilters: string[];
+  recommendedEcosystemPct: number;
+  recommendedCustomPct: number;
+  complianceNote?: string;
+}
+
+export interface StoreMember {
+  id: string;
+  storeId: string;
+  userId: string;
+  role: 'owner' | 'manager' | 'staff';
+  createdAt: string;
+}
+
+export interface StoreProductVariant {
+  id: string;
+  storeProductId: string;
+  storeId: string;
+  variantId: string; // Links directly to ProductSKU.id / variantId in Hub
+  skuCode?: string;
+  enabled: boolean;
+  storePriceVnd: number | null; // Null means inherit Hub reference/retail price
+  customStockQty: number | null; // Null means follow Hub availability
+  pricePolicyStatus: 'INHERIT_HUB_REFERENCE' | 'STORE_DRAFT_PENDING_POLICY';
+}
+
+export interface StoreProduct {
+  id: string;
+  storeId: string;
+  sourceType: 'ECOSYSTEM' | 'CUSTOM';
+  productId?: string; // Links to Product Hub id (never duplicates master record!)
+  customProductId?: string; // Links strictly to StoreCustomProduct.id
+  visible: boolean;
+  sellingStatus: 'ACTIVE_DRAFT' | 'HIDDEN' | 'BLOCKED_DISCONTINUED' | 'PENDING_VERIFICATION';
+  sortOrder: number;
+  isFeatured: boolean;
+  businessMode: StoreBusinessMode;
+  fulfillmentSource: 'NEXA_HUB' | 'SUPPLIER_DIRECT' | 'STORE_SELF';
+  pricePolicyStatus: 'REFERENCE_ONLY' | 'LOCKED_PENDING_APPROVAL';
+  lastSyncedHubRevision: number;
+  sourcePriceChangedAlert: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreCustomProduct {
+  id: string;
+  storeId: string;
+  nameVi: string;
+  brandName: string;
+  categorySlug: string;
+  internalSku: string;
+  barcode?: string;
+  descriptionVi: string;
+  imageUrl?: string;
+  unitLabel: string;
+  priceVnd: number;
+  stockQty: number;
+  supplierSource: string;
+  deliveryMethod: string;
+  legalNote?: string;
+  variants?: Array<{ label: string; priceVnd: number; stockQty: number; skuCode?: string }>;
+  scope: 'STORE_ONLY_PRIVATE'; // NEVER auto-added to Ecosystem Product Hub
+  hubSubmissionStatus: 'NOT_SUBMITTED' | 'REQUIRES_SUPPLIER_APPROVAL';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StorePriceOverride {
+  id: string;
+  storeId: string;
+  storeProductId: string;
+  variantId?: string;
+  storePriceVnd: number;
+  reason?: string;
+  status: 'DRAFT_PENDING_POLICY';
+  updatedAt: string;
+}
+
+export interface StorePolicySnapshot {
+  policyType: 'SUPPLIER' | 'FULFILLMENT' | 'COMMISSION';
+  code: string;
+  titleVi: string;
+  status: 'LOCKED_PENDING_APPROVAL';
+  noteVi: string;
+  activeRatePct: null; // Never invent commission or wholesale rates!
+}
+
+export interface ResolvedStorefrontItem {
+  storeProductId: string;
+  sourceType: 'ECOSYSTEM' | 'CUSTOM';
+  productId: string;
+  nameVi: string;
+  brandName: string;
+  productLineName?: string | null;
+  categorySlug: string;
+  subCategory?: string;
+  imageUrl?: string;
+  shortDescription?: string;
+  visible: boolean;
+  isFeatured: boolean;
+  sortOrder: number;
+  sellingStatus: StoreProduct['sellingStatus'];
+  businessMode: StoreBusinessMode;
+  fulfillmentSource: StoreProduct['fulfillmentSource'];
+  orderable: boolean;
+  blockedReason?: string;
+  sourcePriceChangedAlert: boolean;
+  hubLifecycleStatus?: string;
+  variants: Array<{
+    variantId: string;
+    skuCode: string;
+    label: string;
+    referencePriceVnd: number;
+    storeDisplayPriceVnd: number;
+    weightGrams: number;
+    volumeMl?: number;
+    enabled: boolean;
+    orderable: boolean;
+    availability?: string;
+  }>;
+  customProductMeta?: Pick<StoreCustomProduct, 'supplierSource' | 'deliveryMethod' | 'legalNote' | 'hubSubmissionStatus'>;
+}
+

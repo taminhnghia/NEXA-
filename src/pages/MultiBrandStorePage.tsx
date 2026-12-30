@@ -1,14 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Droplets,
   Factory,
   Heart,
+  Leaf,
   Package,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   SprayCan,
 } from 'lucide-react';
 import { Link } from '../lib/router.tsx';
@@ -19,13 +19,15 @@ import { VoiceSearchBar } from '../components/VoiceSearchBar.tsx';
 import { ProductVisual } from '../components/ProductVisual.tsx';
 import { ShareButton } from '../components/ShareButton.tsx';
 
-export type MultiBrandKey = 'pure' | 'onlin' | 'kittdy' | 'yuri';
+export type MultiBrandKey = 'pure' | 'onlin' | 'dnf';
 
 interface BrandStoreConfig {
   key: MultiBrandKey;
   brandId: string;
   path: string;
   title: string;
+  subtitleTitle?: string;
+  logoUrl?: string;
   eyebrowVi: string;
   eyebrowEn: string;
   subtitleVi: string;
@@ -35,9 +37,16 @@ interface BrandStoreConfig {
   noticeVi: string;
   noticeEn: string;
   supplierLabel: string;
-  icon: 'droplets' | 'spray' | 'sparkles';
+  icon: 'droplets' | 'spray' | 'leaf';
   ctaOemLink?: boolean;
   certifications?: string[];
+  certNoteVi?: string;
+  historyBlock?: {
+    founded: string;
+    regions: string;
+    scope: string;
+    excludedNote: string;
+  };
 }
 
 const BRAND_CONFIGS: Record<MultiBrandKey, BrandStoreConfig> = {
@@ -62,7 +71,7 @@ const BRAND_CONFIGS: Record<MultiBrandKey, BrandStoreConfig> = {
     icon: 'droplets',
     ctaOemLink: true,
     certifications: [
-      'ISO 9001:2015 (theo hồ sơ tr.18)',
+      'ISO 9001:2015 (cấp hệ thống theo hồ sơ tr.18)',
       'FDA MoCRA — Đăng ký cơ sở FEI 3049786815 (không phải chứng nhận phê duyệt điều trị)',
       'OCOP 4 sao Tây Ninh: Dầu Tràm Con Yêu (theo hồ sơ tr.18)',
     ],
@@ -72,66 +81,73 @@ const BRAND_CONFIGS: Record<MultiBrandKey, BrandStoreConfig> = {
     brandId: 'br-onlin',
     path: '/shop/onlin',
     title: 'ONLIN',
+    subtitleTitle: 'Bao gồm 3 dòng: ONLIN · KITTDY · YURI',
     eyebrowVi: 'Chăm sóc gia đình & cá nhân · CTCP Đầu tư AG',
     eyebrowEn: 'Home & Personal Care · AG Investment JSC',
     subtitleVi:
-      'Bảng tham chiếu 77 dòng sản phẩm ONLIN từ báo giá PDF 019/BBG-HP-ONLIN/2025 (25/06/2025): nước giặt xả, rửa chén, lau sàn, rửa tay, tẩy rửa, dầu gội & sữa tắm.',
+      'Thương hiệu cấp cao gồm đầy đủ 80 dòng sản phẩm từ báo giá PDF 019/BBG-HP-ONLIN/2025 (25/06/2025): dòng ONLIN (77 sp), dòng KITTDY (2 sp xịt muỗi) và dòng YURI (1 sp xịt côn trùng).',
     subtitleEn:
-      '77 ONLIN reference products from PDF quote 019/BBG-HP-ONLIN/2025 (25/06/2025): laundry, dishwash, floor cleaner, handwash, home cleaners, shampoo & body wash.',
+      'Top-level brand covering all 80 reference rows from PDF quote 019/BBG-HP-ONLIN/2025 (25/06/2025): ONLIN (77), KITTDY (2), and YURI (1).',
     gradientClass: 'from-[#0A2540] via-[#0E4A6D] to-[#0E7490]',
     accentTextClass: 'text-[#A5F3FC]',
     noticeVi:
-      'CHẶN XÁC MINH SKU: Hệ thống đang thiếu file Excel gốc BBG_HP_ONLIN_05072025.xlsx. Toàn bộ mã PDF đều gắn tiền tố REF-ONL-* và giữ nguyên đơn vị g / ml gốc. Chưa mở đặt hàng.',
+      'CHẶN XÁC MINH SKU: Đang chờ file Excel chính thức BBG_HP_ONLIN_05072025.xlsx. Toàn bộ mã PDF đều gắn tiền tố REF-ONL-* và giữ nguyên đơn vị g / ml gốc. Dòng KITTDY & YURI không tự tuyên bố hiệu quả bảo vệ khi chưa có hồ sơ công bố.',
     noticeEn:
-      'SKU VERIFICATION BLOCKER: Official master BBG_HP_ONLIN_05072025.xlsx is not attached yet. All rows remain REF-ONL-* with exact g/ml units from PDF. Ordering is locked.',
+      'SKU VERIFICATION BLOCKER: Official master BBG_HP_ONLIN_05072025.xlsx is pending. All rows remain REF-ONL-* with exact g/ml units from PDF. Ordering is locked.',
     supplierLabel: 'Công ty Cổ phần Đầu tư AG (PDF 25/06/2025)',
     icon: 'spray',
   },
-  kittdy: {
-    key: 'kittdy',
-    brandId: 'br-kittdy',
-    path: '/shop/kittdy',
-    title: 'KITTDY',
-    eyebrowVi: 'Xịt muỗi gia đình · CTCP Đầu tư AG',
-    eyebrowEn: 'Mosquito Repellent Spray · AG Investment JSC',
+  dnf: {
+    key: 'dnf',
+    brandId: 'br-dnf',
+    path: '/shop/dalat-natural-food',
+    title: 'Dalat Natural Food',
+    subtitleTitle: 'Đà Lạt Tự Nhiên (DNF)',
+    logoUrl: '/images/dnf/logo-dnf.png',
+    eyebrowVi: 'Nông sản sấy tự nhiên · Đức Trọng, Lâm Đồng',
+    eyebrowEn: 'Dried Agricultural Products · Lam Dong, Vietnam',
     subtitleVi:
-      'Các dòng xịt muỗi KITTDY 600ml (Không mùi & Hương Chanh) trích từ bảng báo giá tham chiếu PDF 019/BBG-HP-ONLIN/2025.',
-    subtitleEn: 'KITTDY 600ml mosquito spray variants extracted from PDF reference quote 019/BBG-HP-ONLIN/2025.',
-    gradientClass: 'from-[#0F3D24] via-[#166534] to-[#168744]',
-    accentTextClass: 'text-[#BBF7D0]',
+      'Danh mục bán lẻ nội địa trích trực tiếp từ dalatnaturalfood.vn: Sấy giòn, bánh quy khoai lang Nhật, trái cây sấy dẻo & hộp quà. Không nhập hàng cấp đông IQF hoặc hàng chỉ xuất khẩu.',
+    subtitleEn:
+      'Domestic retail dried food catalog sourced from dalatnaturalfood.vn: crispy snacks, cookies, chewy dried fruits, and gift boxes.',
+    gradientClass: 'from-[#1B4332] via-[#2F7A4A] to-[#40916C]',
+    accentTextClass: 'text-[#D8F3DC]',
     noticeVi:
-      'Đang chờ file Excel chính thức BBG_HP_ONLIN_05072025.xlsx để khóa mã SKU, nhãn bao bì và tồn kho thật. Tạm khóa đặt hàng.',
-    noticeEn: 'Pending official BBG_HP_ONLIN_05072025.xlsx to lock SKUs, official labels, and live stock. Ordering is locked.',
-    supplierLabel: 'Công ty Cổ phần Đầu tư AG (PDF 25/06/2025)',
-    icon: 'spray',
-  },
-  yuri: {
-    key: 'yuri',
-    brandId: 'br-yuri',
-    path: '/shop/yuri',
-    title: 'YURI',
-    eyebrowVi: 'Xịt côn trùng gia đình · CTCP Đầu tư AG',
-    eyebrowEn: 'Insect Spray · AG Investment JSC',
-    subtitleVi: 'Dòng xịt côn trùng YURI Cam Chanh 600ml trích từ báo giá tham chiếu PDF 019/BBG-HP-ONLIN/2025.',
-    subtitleEn: 'YURI Citrus 600ml insect spray extracted from PDF reference quote 019/BBG-HP-ONLIN/2025.',
-    gradientClass: 'from-[#451A03] via-[#78350F] to-[#B45309]',
-    accentTextClass: 'text-[#FDE68A]',
-    noticeVi:
-      'Đang chờ file Excel chính thức BBG_HP_ONLIN_05072025.xlsx để khóa mã SKU, nhãn bao bì và tồn kho thật. Tạm khóa đặt hàng.',
-    noticeEn: 'Pending official BBG_HP_ONLIN_05072025.xlsx to lock SKUs, official labels, and live stock. Ordering is locked.',
-    supplierLabel: 'Công ty Cổ phần Đầu tư AG (PDF 25/06/2025)',
-    icon: 'sparkles',
+      'Giá hiển thị là giá tham khảo trên website nguồn dalatnaturalfood.vn (không phải giá bán NEXA đã duyệt). NEXA không tự nhận là nhà phân phối độc quyền. Nút đặt hàng tạm khóa chờ Owner duyệt giá & tồn kho.',
+    noticeEn:
+      'Prices shown are supplier website reference prices only. NEXA makes no exclusive distributor claim. Ordering is locked pending Owner review.',
+    supplierLabel: 'Công ty CP Chế biến Thực phẩm Đà Lạt Tự Nhiên (dalatnaturalfood.vn)',
+    icon: 'leaf',
+    certifications: [
+      'FSSC 22000 (cấp hệ thống nhà máy)',
+      'FDA Registration (đăng ký cơ sở xuất khẩu Hoa Kỳ)',
+      'HALAL (theo website nguồn)',
+      'VietGAP / TCVN 11892-1:2017',
+      'D&B D-U-N-S®',
+    ],
+    certNoteVi:
+      'Lưu ý: Các chứng nhận trên là cấp doanh nghiệp / hệ thống nhà máy theo dalatnaturalfood.vn — không tự động gắn cho từng SKU riêng lẻ khi chưa có hồ sơ công bố.',
+    historyBlock: {
+      founded: 'Thành lập 11/12/2009 tại xã Đức Trọng, Lâm Đồng',
+      regions: 'Vùng nguyên liệu Lâm Đồng & Đắk Lắk',
+      scope: 'Cung cấp nông sản sấy nội địa & xuất khẩu (IQF / Private Label)',
+      excludedNote: 'Giai đoạn này tạm không nhập nhóm cấp đông IQF (xuất khẩu/B2B) và 3 mã thức ăn thú cưng (1201–1203 chưa có giá lẻ).',
+    },
   },
 };
 
 const WISHLIST_STORAGE_KEY = 'nexa_roar_wishlist_v1';
 
-export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ brandKey }) => {
+export const MultiBrandStorePage: React.FC<{
+  brandKey: MultiBrandKey;
+  initialProductLine?: string;
+}> = ({ brandKey, initialProductLine }) => {
   const { bootstrap, locale } = useNexa();
   const en = locale === 'en';
   const cfg = BRAND_CONFIGS[brandKey];
 
   const [query, setQuery] = useState('');
+  const [productLine, setProductLine] = useState(initialProductLine || 'all');
   const [group, setGroup] = useState('all');
   const [lifecycleFilter, setLifecycleFilter] = useState<'all' | 'pending' | 'coming_soon'>('all');
   const [sort, setSort] = useState<'featured' | 'price_asc' | 'price_desc'>('featured');
@@ -145,19 +161,48 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
     }
   });
 
+  useEffect(() => {
+    setProductLine(initialProductLine || 'all');
+    setGroup('all');
+  }, [brandKey, initialProductLine]);
+
+  const brandObj = useMemo(
+    () => (bootstrap?.brands || []).find((b) => b.id === cfg.brandId),
+    [bootstrap?.brands, cfg.brandId],
+  );
+
   const brandProducts = useMemo<Product[]>(
     () => (bootstrap?.products || []).filter((p) => p.brandId === cfg.brandId),
     [bootstrap?.products, cfg.brandId],
   );
 
+  const productLines = useMemo(() => {
+    if (brandObj?.productLines && brandObj.productLines.length > 0) {
+      return brandObj.productLines.map((pl) => ({
+        id: pl.id,
+        name: pl.name,
+        count: brandProducts.filter((p) => p.productLineId === pl.id).length,
+      }));
+    }
+    return [];
+  }, [brandObj?.productLines, brandProducts]);
+
+  const lineScopedProducts = useMemo(
+    () =>
+      productLine === 'all'
+        ? brandProducts
+        : brandProducts.filter((p) => p.productLineId === productLine),
+    [brandProducts, productLine],
+  );
+
   const groups = useMemo(() => {
     const map = new Map<string, number>();
-    for (const p of brandProducts) {
+    for (const p of lineScopedProducts) {
       const key = p.subCategory || 'Khác';
       map.set(key, (map.get(key) || 0) + 1);
     }
     return Array.from(map.entries());
-  }, [brandProducts]);
+  }, [lineScopedProducts]);
 
   const skuCount = useMemo(
     () => brandProducts.reduce((sum, p) => sum + p.skus.length, 0),
@@ -187,12 +232,12 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = brandProducts.filter((p) => {
+    const list = lineScopedProducts.filter((p) => {
       if (group !== 'all' && (p.subCategory || 'Khác') !== group) return false;
       if (lifecycleFilter === 'coming_soon' && p.lifecycleStatus !== 'COMING_SOON') return false;
       if (lifecycleFilter === 'pending' && p.lifecycleStatus === 'COMING_SOON') return false;
       if (!q) return true;
-      const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.subCategory || ''} ${p.sourceProductCode || ''}`.toLowerCase();
+      const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.subCategory || ''} ${p.productLineName || ''} ${p.sourceProductCode || ''} ${p.fragrance || ''}`.toLowerCase();
       if (hay.includes(q)) return true;
       return p.skus.some(
         (s) =>
@@ -204,9 +249,9 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
     if (sort === 'price_asc') return [...list].sort((a, b) => getActiveSku(a).priceVnd - getActiveSku(b).priceVnd);
     if (sort === 'price_desc') return [...list].sort((a, b) => getActiveSku(b).priceVnd - getActiveSku(a).priceVnd);
     return list;
-  }, [brandProducts, group, lifecycleFilter, query, sort, selectedVariantByProduct]);
+  }, [lineScopedProducts, group, lifecycleFilter, query, sort, selectedVariantByProduct]);
 
-  const HeaderIcon = cfg.icon === 'droplets' ? Droplets : cfg.icon === 'sparkles' ? Sparkles : SprayCan;
+  const HeaderIcon = cfg.icon === 'droplets' ? Droplets : cfg.icon === 'leaf' ? Leaf : SprayCan;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
@@ -238,13 +283,27 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
       <section className={`mt-4 overflow-hidden rounded-3xl bg-gradient-to-br ${cfg.gradientClass} p-5 text-white sm:p-8`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${cfg.accentTextClass}`}>
-              <HeaderIcon className="h-3.5 w-3.5" />
-              <span>{en ? cfg.eyebrowEn : cfg.eyebrowVi}</span>
-            </p>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">{cfg.title}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-white/88">{en ? cfg.subtitleEn : cfg.subtitleVi}</p>
-            <p className="mt-2 text-xs text-white/75">{cfg.supplierLabel}</p>
+            <div className="flex items-center gap-3">
+              {cfg.logoUrl && (
+                <img
+                  src={cfg.logoUrl}
+                  alt={cfg.title}
+                  className="h-12 w-auto rounded-xl bg-white p-1.5 object-contain shadow-sm"
+                />
+              )}
+              <div>
+                <p className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${cfg.accentTextClass}`}>
+                  <HeaderIcon className="h-3.5 w-3.5" />
+                  <span>{en ? cfg.eyebrowEn : cfg.eyebrowVi}</span>
+                </p>
+                <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-4xl">{cfg.title}</h1>
+                {cfg.subtitleTitle && (
+                  <p className="text-xs font-medium text-white/85">{cfg.subtitleTitle}</p>
+                )}
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/88">{en ? cfg.subtitleEn : cfg.subtitleVi}</p>
+            <p className="mt-1.5 text-xs text-white/75">{cfg.supplierLabel}</p>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <div className="rounded-2xl bg-white/12 px-3.5 py-2.5 backdrop-blur-xs">
@@ -270,23 +329,88 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
         </div>
 
         {cfg.certifications && cfg.certifications.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {cfg.certifications.map((cert) => (
-              <span
-                key={cert}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/12 px-3 py-1.5 text-[11px] font-medium text-white/95"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C8E6A4]" />
-                {cert}
-              </span>
-            ))}
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              {cfg.certifications.map((cert) => (
+                <span
+                  key={cert}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/12 px-3 py-1.5 text-[11px] font-medium text-white/95"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#D8F3DC]" />
+                  {cert}
+                </span>
+              ))}
+            </div>
+            {cfg.certNoteVi && <p className="text-[11px] text-white/75">{cfg.certNoteVi}</p>}
           </div>
         )}
       </section>
 
+      {/* Dalat Natural Food Brand Profile Block */}
+      {cfg.historyBlock && (
+        <section className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-[#DCE7DF] bg-[#F4F9F5] p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2F7A4A]">Lịch sử</p>
+            <p className="mt-1 text-xs font-medium text-[#0A1D4F]">{cfg.historyBlock.founded}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2F7A4A]">Vùng nguyên liệu</p>
+            <p className="mt-1 text-xs font-medium text-[#0A1D4F]">{cfg.historyBlock.regions}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2F7A4A]">Năng lực</p>
+            <p className="mt-1 text-xs font-medium text-[#0A1D4F]">{cfg.historyBlock.scope}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#92400E]">Phạm vi loại trừ</p>
+            <p className="mt-1 text-xs text-[#55627A]">{cfg.historyBlock.excludedNote}</p>
+          </div>
+        </section>
+      )}
+
+      {/* Product Line Selector (e.g., ONLIN -> ONLIN / KITTDY / YURI) */}
+      {productLines.length > 1 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#55627A]">
+            {en ? 'Product line:' : 'Dòng sản phẩm:'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setProductLine('all');
+              setGroup('all');
+            }}
+            className={`min-h-[38px] rounded-xl px-3.5 text-xs font-semibold transition ${
+              productLine === 'all'
+                ? 'bg-[#0A1D4F] text-white'
+                : 'border border-[#D4DBE7] bg-white text-[#0A1D4F] hover:bg-[#F7F8FA]'
+            }`}
+          >
+            {en ? `All (${brandProducts.length})` : `Tất cả (${brandProducts.length})`}
+          </button>
+          {productLines.map((pl) => (
+            <button
+              key={pl.id}
+              type="button"
+              onClick={() => {
+                setProductLine(pl.id);
+                setGroup('all');
+              }}
+              className={`min-h-[38px] rounded-xl px-3.5 text-xs font-semibold transition ${
+                productLine === pl.id
+                  ? 'bg-[#0E7490] text-white'
+                  : 'border border-[#D4DBE7] bg-white text-[#0A1D4F] hover:bg-[#F7F8FA]'
+              }`}
+            >
+              {pl.name} ({pl.count})
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Group Tabs */}
       {groups.length > 1 && (
-        <div className="mt-5 flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+        <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           <button
             type="button"
             onClick={() => setGroup('all')}
@@ -296,7 +420,7 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
                 : 'border border-[#E4E8F0] bg-white text-[#55627A] hover:text-[#0A1D4F]'
             }`}
           >
-            {en ? `All (${brandProducts.length})` : `Tất cả (${brandProducts.length})`}
+            {en ? `All groups (${lineScopedProducts.length})` : `Tất cả nhóm (${lineScopedProducts.length})`}
           </button>
           {groups.map(([gName, count]) => (
             <button
@@ -322,7 +446,7 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
             value={query}
             onChange={setQuery}
             onSubmit={setQuery}
-            placeholder={en ? 'Search name, ref SKU, volume...' : 'Tìm tên sản phẩm, mã tham chiếu, dung tích...'}
+            placeholder={en ? 'Search name, ref SKU, fragrance...' : 'Tìm tên sản phẩm, mã SKU/PDF, hương thơm...'}
           />
         </div>
         <div className="grid grid-cols-2 gap-2 lg:col-span-6">
@@ -358,11 +482,12 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
               : `Hiển thị ${filtered.length} / ${brandProducts.length} sản phẩm ${cfg.title}`}
           </span>
         </span>
-        {(query || group !== 'all' || lifecycleFilter !== 'all') && (
+        {(query || productLine !== 'all' || group !== 'all' || lifecycleFilter !== 'all') && (
           <button
             type="button"
             onClick={() => {
               setQuery('');
+              setProductLine('all');
               setGroup('all');
               setLifecycleFilter('all');
             }}
@@ -406,10 +531,13 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
 
                 <div className="flex flex-1 flex-col p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-[#55627A]">
-                    <span className="truncate font-mono-tabular">{sku.skuCode}</span>
+                    <span className="truncate font-mono-tabular">
+                      {p.productLineName && p.brandId === 'br-onlin' ? `${p.productLineName} · ` : ''}
+                      {sku.skuCode}
+                    </span>
                     {sku.sourcePdfCode && (
                       <span className="hidden truncate font-mono-tabular text-[#92400E] sm:inline">
-                        PDF: {sku.sourcePdfCode}
+                        {sku.sourcePdfCode}
                       </span>
                     )}
                   </div>
@@ -436,7 +564,7 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
                               : 'border border-[#E4E8F0] bg-[#F7F8FA] text-[#55627A] hover:text-[#0A1D4F]'
                           }`}
                         >
-                          {v.volumeMl ? `${v.volumeMl}ml` : v.weightGrams > 0 ? `${v.weightGrams}g` : v.label}
+                          {v.volumeMl ? `${v.volumeMl}ml` : v.label}
                         </button>
                       ))}
                     </div>
@@ -449,11 +577,7 @@ export const MultiBrandStorePage: React.FC<{ brandKey: MultiBrandKey }> = ({ bra
 
                   <div className="mt-auto pt-3">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
-                      {isComingSoon
-                        ? 'Coming Soon'
-                        : en
-                          ? 'Reference price'
-                          : 'Giá tham khảo'}
+                      {isComingSoon ? 'Coming Soon' : en ? 'Reference price' : 'Giá tham khảo'}
                     </p>
                     <p className="text-[clamp(0.95rem,2vw,1.15rem)] font-extrabold text-[#0A1D4F] tabular-nums">
                       {formatVnd(sku.priceVnd, locale)}

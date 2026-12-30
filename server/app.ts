@@ -17,7 +17,9 @@ import {
 import { ROAR_CATALOG_META } from '../src/shared/catalog/roarAdapter.ts';
 import { PURE_CATALOG_META } from '../src/shared/catalog/pureAdapter.ts';
 import { ONLIN_CATALOG_META } from '../src/shared/catalog/onlinAdapter.ts';
-import type { Order, OrderStatus, Product, UserProfile, UserRole } from '../src/shared/types.ts';
+import { DNF_CATALOG_META } from '../src/shared/catalog/dnfAdapter.ts';
+import { getStoreTemplateById, recommendEcosystemProductsForTemplate } from '../src/shared/storefrontTemplates.ts';
+import type { Order, OrderStatus, Product, StoreTemplateId, UserProfile, UserRole } from '../src/shared/types.ts';
 
 const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
 const isPublicDemoPersona = (user: UserProfile) => user.isDemo && !user.isOwnerBootstrap && PUBLIC_DEMO_IDS.has(user.id) && user.roles.every(role => role === 'customer' || role === 'creator');
@@ -136,16 +138,25 @@ app.get('/api/version', (_req, res) => {
         resolvedImages: PURE_CATALOG_META.verifiedImageCount,
         unresolvedImages: PURE_CATALOG_META.unresolvedImageCount,
       },
-      onlinGroup: {
+      onlin: {
         sourceDocument: ONLIN_CATALOG_META.sourceDocument,
         quoteNumber: ONLIN_CATALOG_META.quoteNumber,
         quoteDate: ONLIN_CATALOG_META.quoteDate,
         products: ONLIN_CATALOG_META.totalCount,
         skus: ONLIN_CATALOG_META.totalCount,
-        brandCounts: ONLIN_CATALOG_META.brandCounts,
+        productLineCounts: ONLIN_CATALOG_META.lineCounts,
         pendingExcelBlocker: ONLIN_CATALOG_META.pendingExcelBlocker,
         resolvedImages: ONLIN_CATALOG_META.verifiedImageCount,
         unresolvedImages: ONLIN_CATALOG_META.unresolvedImageCount,
+      },
+      dalatNaturalFood: {
+        sourceWebsite: DNF_CATALOG_META.sourceWebsite,
+        fetchedAt: DNF_CATALOG_META.fetchedAt,
+        products: DNF_CATALOG_META.productCount,
+        skus: DNF_CATALOG_META.skuCount,
+        groupCounts: DNF_CATALOG_META.groupCounts,
+        resolvedImages: DNF_CATALOG_META.verifiedImageCount,
+        unresolvedImages: DNF_CATALOG_META.unresolvedImageCount,
       },
     },
     buildDate: '2026-12-30',
@@ -164,6 +175,7 @@ app.get('/api/catalog/sync-status', (_req, res) => {
     status: 'MULTI_BRAND_PENDING_FINAL_ASSETS',
     readOnly: true,
     allowOrders: false,
+    brandHierarchyNote: '4 thương hiệu cấp cao: ROAR Coffee, ONLIN (gồm dòng ONLIN, KITTDY, YURI), PURE Oils, Dalat Natural Food.',
     totals: {
       products: totalProducts,
       skus: totalSkus,
@@ -175,8 +187,9 @@ app.get('/api/catalog/sync-status', (_req, res) => {
       missingImageRealProducts: missingImageProducts,
     },
     blockers: [
-      'Thiếu file Excel gốc BBG_HP_ONLIN_05072025.xlsx — toàn bộ 80 dòng ONLIN/KITTDY/YURI giữ mã REF-ONL-* và khóa đặt hàng.',
-      'Chưa có ảnh bao bì tách nền chính thức cho PURE Oils (27 sp) và ONLIN/KITTDY/YURI (80 sp).',
+      'Thiếu file Excel gốc BBG_HP_ONLIN_05072025.xlsx — toàn bộ 80 dòng ONLIN (gồm KITTDY/YURI) giữ mã REF-ONL-* và khóa đặt hàng.',
+      'Chưa có ảnh bao bì tách nền chính thức cho PURE Oils (27 sp) và ONLIN (80 sp).',
+      'Dalat Natural Food (16 sp / 32 biến thể) đang dùng giá tham khảo từ dalatnaturalfood.vn; chờ bảng giá NCC, thành phần/dinh dưỡng từng SKU và tồn kho thật.',
       'Chưa xác nhận tồn kho thật, VAT cuối cùng và giá vốn nội bộ nên thương mại vẫn ở chế độ OFF.',
     ],
     brands: [
@@ -207,6 +220,25 @@ app.get('/api/catalog/sync-status', (_req, res) => {
         },
       },
       {
+        brandId: 'br-onlin',
+        brandName: 'ONLIN',
+        brandSlug: 'onlin',
+        schemaVersion: ONLIN_CATALOG_META.schemaVersion,
+        catalogId: ONLIN_CATALOG_META.catalogId,
+        sourceDocument: ONLIN_CATALOG_META.sourceDocument,
+        quoteNumber: ONLIN_CATALOG_META.quoteNumber,
+        quoteDate: ONLIN_CATALOG_META.quoteDate,
+        productCount: ONLIN_CATALOG_META.totalCount,
+        skuCount: ONLIN_CATALOG_META.totalCount,
+        productLineCounts: ONLIN_CATALOG_META.lineCounts,
+        resolvedImages: ONLIN_CATALOG_META.verifiedImageCount,
+        unresolvedImages: ONLIN_CATALOG_META.unresolvedImageCount,
+        pendingExcelBlocker: ONLIN_CATALOG_META.pendingExcelBlocker,
+        skuGovernanceNote: ONLIN_CATALOG_META.skuGovernanceNote,
+        status: 'PDF_REF_PENDING_EXCEL_05072025',
+        publication: ONLIN_CATALOG_META.publication,
+      },
+      {
         brandId: PURE_CATALOG_META.brandId,
         brandName: PURE_CATALOG_META.brandName,
         brandSlug: PURE_CATALOG_META.brandSlug,
@@ -224,23 +256,21 @@ app.get('/api/catalog/sync-status', (_req, res) => {
         publication: PURE_CATALOG_META.publication,
       },
       {
-        brandId: 'br-onlin-group',
-        brandName: 'ONLIN / KITTDY / YURI',
-        brandSlug: 'onlin',
-        schemaVersion: ONLIN_CATALOG_META.schemaVersion,
-        catalogId: ONLIN_CATALOG_META.catalogId,
-        sourceDocument: ONLIN_CATALOG_META.sourceDocument,
-        quoteNumber: ONLIN_CATALOG_META.quoteNumber,
-        quoteDate: ONLIN_CATALOG_META.quoteDate,
-        productCount: ONLIN_CATALOG_META.totalCount,
-        skuCount: ONLIN_CATALOG_META.totalCount,
-        brandCounts: ONLIN_CATALOG_META.brandCounts,
-        resolvedImages: ONLIN_CATALOG_META.verifiedImageCount,
-        unresolvedImages: ONLIN_CATALOG_META.unresolvedImageCount,
-        pendingExcelBlocker: ONLIN_CATALOG_META.pendingExcelBlocker,
-        skuGovernanceNote: ONLIN_CATALOG_META.skuGovernanceNote,
-        status: 'PDF_REF_PENDING_EXCEL_05072025',
-        publication: ONLIN_CATALOG_META.publication,
+        brandId: DNF_CATALOG_META.brandId,
+        brandName: DNF_CATALOG_META.brandName,
+        brandSlug: DNF_CATALOG_META.brandSlug,
+        schemaVersion: DNF_CATALOG_META.schemaVersion,
+        catalogId: DNF_CATALOG_META.catalogId,
+        sourceWebsite: DNF_CATALOG_META.sourceWebsite,
+        fetchedAt: DNF_CATALOG_META.fetchedAt,
+        productCount: DNF_CATALOG_META.productCount,
+        skuCount: DNF_CATALOG_META.skuCount,
+        groupCounts: DNF_CATALOG_META.groupCounts,
+        excludedNonRetailCount: DNF_CATALOG_META.excludedNonRetail.length,
+        resolvedImages: DNF_CATALOG_META.verifiedImageCount,
+        unresolvedImages: DNF_CATALOG_META.unresolvedImageCount,
+        status: 'WEBSITE_REF_PENDING_SUPPLIER_MASTER',
+        publication: DNF_CATALOG_META.publication,
       },
       {
         brandId: 'demo-seed',
@@ -304,7 +334,7 @@ app.get('/api/products', (req, res) => {
   const items = store.state.products.filter((p) => {
     if (categorySlug && p.categorySlug !== categorySlug) return false;
     if (!q) return true;
-    const hay = `${p.nameVi} ${p.nameEn} ${p.specSummary} ${p.sourceProductCode || ''} ${p.sourceSlug || ''} ${p.subCategory || ''} ${p.blendSummaryVi || ''} ${p.roastProfileVi || ''} ${p.tastingNotesVi || ''} ${p.processingMethod || ''}`.toLowerCase();
+    const hay = `${p.nameVi} ${p.nameEn} ${p.productLineName || ''} ${p.specSummary} ${p.fragrance || ''} ${p.intendedUse || ''} ${p.texture || ''} ${p.sourceProductCode || ''} ${p.sourceSlug || ''} ${p.subCategory || ''} ${p.blendSummaryVi || ''} ${p.roastProfileVi || ''} ${p.tastingNotesVi || ''} ${p.processingMethod || ''}`.toLowerCase();
     if (hay.includes(q)) return true;
     return p.skus.some(
       (s) =>
@@ -1318,18 +1348,128 @@ app.get('/api/shops', (req, res) => {
   });
 });
 
+// V3.3 Zero-Cost Storefront Templates & Ecosystem Product Hub
+app.get('/api/store-templates', (_req, res) => {
+  const templates = store.state.storeTemplates.map((t) => ({
+    ...t,
+    recommendedCount: recommendEcosystemProductsForTemplate(t.id, store.state.products, 12).length,
+  }));
+  return res.json({
+    templates,
+    mixGuidance: {
+      ecosystemPct: 80,
+      customPct: 20,
+      mandatory: false,
+      note: 'Tỷ lệ đề xuất 80/20 có thể cấu hình. Tạp hóa 0đ miễn phí khởi tạo gian hàng — KHÔNG mặc định miễn phí hàng hóa, vận chuyển hoặc dịch vụ khác.',
+    },
+  });
+});
+
+app.get('/api/hub/products', (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const brandId = typeof req.query.brandId === 'string' ? req.query.brandId.trim() : '';
+  const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+  const lineId = typeof req.query.productLineId === 'string' ? req.query.productLineId.trim() : '';
+  const templateId = typeof req.query.templateId === 'string' ? (req.query.templateId as StoreTemplateId) : undefined;
+
+  let items = store.state.products.filter((p) => p.isDemo === false);
+  if (templateId && !q && !brandId && !category && !lineId) {
+    items = recommendEcosystemProductsForTemplate(templateId, store.state.products, 24);
+  } else {
+    items = items.filter((p) => {
+      if (brandId && p.brandId !== brandId) return false;
+      if (category && p.categorySlug !== category) return false;
+      if (lineId && p.productLineId !== lineId) return false;
+      if (!q) return true;
+      const hay = `${p.nameVi} ${p.nameEn} ${p.productLineName || ''} ${p.subCategory || ''} ${p.sourceProductCode || ''} ${p.specSummary}`.toLowerCase();
+      if (hay.includes(q)) return true;
+      return p.skus.some(
+        (s) =>
+          s.skuCode.toLowerCase().includes(q) ||
+          (s.barcode ? s.barcode.toLowerCase().includes(q) : false) ||
+          (s.sourcePdfCode ? s.sourcePdfCode.toLowerCase().includes(q) : false),
+      );
+    });
+  }
+  return res.json({
+    total: items.length,
+    sourceScope: 'ECOSYSTEM_HUB_REAL_SOURCES',
+    products: items.map(sanitizeProductPublic),
+  });
+});
+
+app.get('/api/shops/:slug/catalog', (req, res) => {
+  const user = getBearerUser(req);
+  const shop = store.state.shops.find((s) => s.slug === req.params.slug || s.id === req.params.slug);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (shop.status !== 'APPROVED_DEMO') {
+    if (!store.isStoreOwnerOrMember(shop, user)) {
+      return res.status(403).json({ error: 'SHOP_NOT_PUBLIC', message: 'Gian hàng đang chờ duyệt.' });
+    }
+  }
+  const items = store.resolveStorefrontCatalog(shop, false);
+  return res.json({
+    shop,
+    template: getStoreTemplateById(shop.templateId),
+    mixSummary: store.getStoreMixSummary(shop),
+    items,
+  });
+});
+
+app.get('/api/shops/:id/manage', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Bạn không phải chủ hoặc thành viên gian hàng này.' });
+  }
+  return res.json({
+    shop,
+    template: getStoreTemplateById(shop.templateId),
+    items: store.resolveStorefrontCatalog(shop, true),
+    customProducts: store.state.storeCustomProducts.filter((c) => c.storeId === shop.id),
+    mixSummary: store.getStoreMixSummary(shop),
+    policies: store.state.storePolicies,
+  });
+});
+
 app.post('/api/shops/draft', (req, res) => {
   const user = requireAuth(req, res);
   if (!user) return;
   const schema = z.object({
     name: z.string().trim().min(3).max(80),
     shopType: z.enum(['grocery', 'office', 'personal', 'community']),
+    templateId: z
+      .enum([
+        'general_grocery',
+        'apartment_grocery',
+        'online_grocery',
+        'office_store',
+        'mom_baby_store',
+        'food_store',
+        'home_care_store',
+        'gift_store',
+        'collaborator_store',
+        'custom_store',
+      ])
+      .optional(),
+    businessMode: z
+      .enum(['RESALE_STOCK', 'DROPSHIP_FULFILLMENT', 'COLLABORATOR_COMMISSION', 'CUSTOM_SELF_SOLD'])
+      .optional(),
     district: z.string().trim().min(2).max(60),
     city: z.string().trim().min(2).max(60),
-    categories: z.array(z.string()).min(1),
+    serviceArea: z.string().trim().max(120).optional(),
+    openingHours: z.string().trim().max(80).optional(),
+    deliveryPolicy: z.string().trim().max(240).optional(),
+    contactPhone: z.string().trim().max(24).optional(),
+    categories: z.array(z.string()).min(1).optional(),
+    selectedProductIds: z.array(z.string()).max(60).optional(),
   });
   const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'INVALID_SHOP_DRAFT' });
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_SHOP_DRAFT', message: 'Thông tin gian hàng chưa hợp lệ.' });
+
+  const tpl = getStoreTemplateById(parsed.data.templateId);
   const slugBase = parsed.data.name
     .toLowerCase()
     .normalize('NFD')
@@ -1338,12 +1478,24 @@ app.post('/api/shops/draft', (req, res) => {
     .replace(/^-|-$/g, '')
     .slice(0, 32);
   const slug = `${slugBase || 'nexa-shop'}-${crypto.randomBytes(2).toString('hex')}`;
+  const now = new Date().toISOString();
   const shop = {
     id: `sh-${crypto.randomUUID().slice(0, 8)}`,
     slug,
     ownerUserId: user.id,
     name: parsed.data.name,
-    shopType: parsed.data.shopType,
+    shopType: parsed.data.shopType || tpl.mappedShopType,
+    templateId: tpl.id,
+    businessMode: parsed.data.businessMode || 'DROPSHIP_FULFILLMENT',
+    isZeroCostStorefront: true,
+    contactPhone: parsed.data.contactPhone || undefined,
+    serviceArea: parsed.data.serviceArea || `${parsed.data.district}, ${parsed.data.city}`,
+    openingHours: parsed.data.openingHours || '07:00 – 21:00 (tham khảo)',
+    deliveryPolicy:
+      parsed.data.deliveryPolicy ||
+      'Tạp hóa 0đ miễn phí khởi tạo gian hàng. Phí giao hàng và thực hiện đơn áp dụng theo chính sách khi mở thương mại.',
+    ecosystemMixTargetPct: tpl.recommendedEcosystemPct,
+    customMixTargetPct: tpl.recommendedCustomPct,
     district: parsed.data.district,
     city: parsed.data.city,
     ward: 'Khu vực mẫu',
@@ -1351,17 +1503,255 @@ app.post('/api/shops/draft', (req, res) => {
     lng: 106.7 + (Math.random() - 0.5) * 0.04,
     addressLabel: `${parsed.data.district}, ${parsed.data.city} (Bản nháp chờ duyệt)`,
     status: 'PENDING_REVIEW' as const, // Never auto-approve!
-    categories: parsed.data.categories,
-    featuredProductIds: store.state.products.slice(0, 3).map((p) => p.id),
+    categories: parsed.data.categories && parsed.data.categories.length > 0 ? parsed.data.categories : tpl.defaultCategories,
+    featuredProductIds: [] as string[],
     phoneMask: 'Ẩn đến khi duyệt',
     ordersCountDemo: 0,
     returningRatePctDemo: null,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
     isDemo: true as const,
   };
   store.state.shops.unshift(shop);
-  store.recordAudit(user.id, user.name, user.activeRole, 'SHOP_DRAFT_CREATED', slug, 'SUCCESS', 'Tạo bản nháp NEXA Shop chờ duyệt (không tự publish)');
-  return res.status(201).json({ shop });
+  store.state.storeMembers.push({
+    id: `sm-${shop.id}-${user.id}`,
+    storeId: shop.id,
+    userId: user.id,
+    role: 'owner',
+    createdAt: now,
+  });
+
+  // Link selected or recommended Ecosystem Hub products (NO duplication of master records!)
+  const toLink =
+    parsed.data.selectedProductIds && parsed.data.selectedProductIds.length > 0
+      ? parsed.data.selectedProductIds
+      : recommendEcosystemProductsForTemplate(tpl.id, store.state.products, 12).map((p) => p.id);
+  toLink.forEach((pid, idx) => {
+    store.linkEcosystemProduct(shop.id, pid, {
+      isFeatured: idx < 4,
+      businessMode: shop.businessMode,
+      sortOrder: idx,
+    });
+  });
+
+  store.recordAudit(user.id, user.name, user.activeRole, 'SHOP_DRAFT_CREATED', slug, 'SUCCESS', `Tạo gian hàng Tạp hóa 0đ (${tpl.id}, ${shop.featuredProductIds.length} sp liên kết Hub, chờ duyệt)`);
+  return res.status(201).json({
+    shop,
+    linkedProductCount: shop.featuredProductIds.length,
+    mixSummary: store.getStoreMixSummary(shop),
+  });
+});
+
+app.post('/api/shops/:id/products/link', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const parsed = z
+    .object({
+      productIds: z.array(z.string()).min(1).max(100),
+      businessMode: z.enum(['RESALE_STOCK', 'DROPSHIP_FULFILLMENT', 'COLLABORATOR_COMMISSION', 'CUSTOM_SELF_SOLD']).optional(),
+      selectedVariantIds: z.array(z.string()).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+
+  const linked = parsed.data.productIds
+    .map((pid) =>
+      store.linkEcosystemProduct(shop.id, pid, {
+        businessMode: parsed.data.businessMode,
+        selectedVariantIds: parsed.data.productIds.length === 1 ? parsed.data.selectedVariantIds : undefined,
+      }),
+    )
+    .filter(Boolean);
+  store.recordAudit(user.id, user.name, user.activeRole, 'SHOP_PRODUCTS_LINKED', shop.slug, 'SUCCESS', `Liên kết ${linked.length} sản phẩm từ Product Hub (idempotent)`);
+  return res.json({
+    linkedCount: linked.length,
+    mixSummary: store.getStoreMixSummary(shop),
+    items: store.resolveStorefrontCatalog(shop, true),
+  });
+});
+
+app.patch('/api/shops/:id/products/:storeProductId', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const sp = store.state.storeProducts.find(
+    (x) => x.storeId === shop.id && x.id === req.params.storeProductId,
+  );
+  if (!sp) return res.status(404).json({ error: 'STORE_PRODUCT_NOT_FOUND' });
+
+  const parsed = z
+    .object({
+      visible: z.boolean().optional(),
+      isFeatured: z.boolean().optional(),
+      sortOrder: z.number().int().min(0).max(9999).optional(),
+      businessMode: z.enum(['RESALE_STOCK', 'DROPSHIP_FULFILLMENT', 'COLLABORATOR_COMMISSION', 'CUSTOM_SELF_SOLD']).optional(),
+      draftStorePriceVnd: z.number().int().min(0).max(500000000).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+
+  if (parsed.data.visible !== undefined) {
+    sp.visible = parsed.data.visible;
+    sp.sellingStatus = parsed.data.visible ? 'ACTIVE_DRAFT' : 'HIDDEN';
+  }
+  if (parsed.data.isFeatured !== undefined) sp.isFeatured = parsed.data.isFeatured;
+  if (parsed.data.sortOrder !== undefined) sp.sortOrder = parsed.data.sortOrder;
+  if (parsed.data.businessMode !== undefined) sp.businessMode = parsed.data.businessMode;
+  if (parsed.data.draftStorePriceVnd !== undefined) {
+    // Store price override stays DRAFT_PENDING_POLICY (never alters Hub master price!)
+    store.state.storePriceOverrides.push({
+      id: `po-${crypto.randomUUID().slice(0, 8)}`,
+      storeId: shop.id,
+      storeProductId: sp.id,
+      storePriceVnd: parsed.data.draftStorePriceVnd,
+      status: 'DRAFT_PENDING_POLICY',
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  sp.updatedAt = new Date().toISOString();
+  return res.json({ storeProduct: sp, items: store.resolveStorefrontCatalog(shop, true) });
+});
+
+app.post('/api/shops/:id/products/reorder', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z.object({ orderedStoreProductIds: z.array(z.string()).min(1) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+
+  parsed.data.orderedStoreProductIds.forEach((spId, idx) => {
+    const sp = store.state.storeProducts.find((x) => x.storeId === shop.id && x.id === spId);
+    if (sp) sp.sortOrder = idx;
+  });
+  return res.json({ ok: true, items: store.resolveStorefrontCatalog(shop, true) });
+});
+
+app.post('/api/shops/:id/custom-products', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+
+  const parsed = z
+    .object({
+      nameVi: z.string().trim().min(2).max(120),
+      brandName: z.string().trim().min(1).max(80),
+      categorySlug: z.string().trim().min(1).max(60),
+      internalSku: z.string().trim().min(2).max(50),
+      barcode: z.string().trim().max(50).optional(),
+      descriptionVi: z.string().trim().max(1000).optional(),
+      imageUrl: z.string().trim().max(300).optional(),
+      unitLabel: z.string().trim().min(1).max(40),
+      priceVnd: z.number().int().min(1000).max(500000000),
+      stockQty: z.number().int().min(0).max(100000),
+      supplierSource: z.string().trim().min(2).max(120),
+      deliveryMethod: z.string().trim().min(2).max(120),
+      legalNote: z.string().trim().max(300).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_CUSTOM_PRODUCT', message: 'Vui lòng điền đủ thông tin sản phẩm riêng.' });
+
+  // Unique SKU within THIS store only
+  const dup = store.state.storeCustomProducts.some(
+    (c) => c.storeId === shop.id && c.internalSku.toLowerCase() === parsed.data.internalSku.toLowerCase(),
+  );
+  if (dup) {
+    return res.status(409).json({ error: 'DUPLICATE_STORE_SKU', message: 'Mã SKU nội bộ đã tồn tại trong gian hàng này.' });
+  }
+
+  const now = new Date().toISOString();
+  const customProduct = {
+    id: `scp-${crypto.randomUUID().slice(0, 8)}`,
+    storeId: shop.id,
+    nameVi: parsed.data.nameVi,
+    brandName: parsed.data.brandName,
+    categorySlug: parsed.data.categorySlug,
+    internalSku: parsed.data.internalSku,
+    barcode: parsed.data.barcode || undefined,
+    descriptionVi: parsed.data.descriptionVi || 'Sản phẩm riêng do chủ gian hàng tự khai báo.',
+    imageUrl: parsed.data.imageUrl || undefined,
+    unitLabel: parsed.data.unitLabel,
+    priceVnd: parsed.data.priceVnd,
+    stockQty: parsed.data.stockQty,
+    supplierSource: parsed.data.supplierSource,
+    deliveryMethod: parsed.data.deliveryMethod,
+    legalNote: parsed.data.legalNote || undefined,
+    scope: 'STORE_ONLY_PRIVATE' as const, // NEVER added to Ecosystem Product Hub!
+    hubSubmissionStatus: 'NOT_SUBMITTED' as const,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.state.storeCustomProducts.unshift(customProduct);
+  store.state.storeProducts.push({
+    id: `sp-${shop.id}-${customProduct.id}`,
+    storeId: shop.id,
+    sourceType: 'CUSTOM',
+    customProductId: customProduct.id,
+    visible: true,
+    sellingStatus: 'ACTIVE_DRAFT',
+    sortOrder: store.state.storeProducts.filter((sp) => sp.storeId === shop.id).length,
+    isFeatured: false,
+    businessMode: 'CUSTOM_SELF_SOLD',
+    fulfillmentSource: 'STORE_SELF',
+    pricePolicyStatus: 'LOCKED_PENDING_APPROVAL',
+    lastSyncedHubRevision: 1,
+    sourcePriceChangedAlert: false,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  store.recordAudit(user.id, user.name, user.activeRole, 'STORE_CUSTOM_PRODUCT_CREATED', `${shop.slug}:${customProduct.internalSku}`, 'SUCCESS', 'Tạo sản phẩm riêng cô lập trong gian hàng (không đưa vào Hub chung)');
+  return res.status(201).json({
+    customProduct,
+    mixSummary: store.getStoreMixSummary(shop),
+    items: store.resolveStorefrontCatalog(shop, true),
+  });
+});
+
+app.post('/api/shops/:id/apply-template', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      templateId: z.enum([
+        'general_grocery',
+        'apartment_grocery',
+        'online_grocery',
+        'office_store',
+        'mom_baby_store',
+        'food_store',
+        'home_care_store',
+        'gift_store',
+        'collaborator_store',
+        'custom_store',
+      ]),
+      addRecommended: z.boolean().optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_TEMPLATE' });
+  const result = store.applyStoreTemplate(shop, parsed.data.templateId, {
+    addRecommended: parsed.data.addRecommended ?? false,
+  });
+  return res.json({
+    ...result,
+    shop,
+    mixSummary: store.getStoreMixSummary(shop),
+    items: store.resolveStorefrontCatalog(shop, true),
+  });
 });
 
 app.post('/api/shops/:id/review', (req, res) => {
@@ -1730,6 +2120,134 @@ app.post('/api/admin/flags', (req, res) => {
   return res.status(403).json({
     error: 'GATE_LOCKED',
     message: 'Không thể bật cờ thương mại/tài chính/token trong bản PREVIEW_DEMO trước khi TIM ký duyệt và hoàn tất cổng Readiness.',
+  });
+});
+
+// ============================================================================
+// Product Content PIM Admin (RBAC Protected, Never Exposes costVnd)
+// ============================================================================
+app.get('/api/admin/content/products', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'catalog_manager']);
+  if (!user) return;
+  const descCounts = new Map<string, number>();
+  for (const p of store.state.products) {
+    const key = (p.shortDescription || p.descriptionVi || '').trim().toLowerCase();
+    if (key.length > 20) descCounts.set(key, (descCounts.get(key) || 0) + 1);
+  }
+  const items = store.state.products.map((p) => {
+    const key = (p.shortDescription || p.descriptionVi || '').trim().toLowerCase();
+    const isDuplicate = key.length > 20 && (descCounts.get(key) || 0) > 1;
+    const hasImage = Boolean(p.imageUrl);
+    const hasUnverifiedPrice = p.skus.some((s) => s.orderable === false || s.availability === 'UNVERIFIED');
+    return {
+      id: p.id,
+      nameVi: p.nameVi,
+      brandId: p.brandId,
+      productLineId: p.productLineId,
+      productLineName: p.productLineName,
+      subCategory: p.subCategory,
+      lifecycleStatus: p.lifecycleStatus,
+      contentStatus: p.contentStatus || 'DRAFT_PENDING_REVIEW',
+      contentCompletenessScore: p.contentCompletenessScore ?? 0,
+      hasImage,
+      hasUnverifiedPrice,
+      duplicateDescriptionFlag: isDuplicate,
+      skuCount: p.skus.length,
+      shortDescription: p.shortDescription || '',
+      fullDescription: p.fullDescription || p.descriptionVi || '',
+      usageInstructions: p.usageInstructions || p.passport.usageGuide || '',
+      storageInstructions: p.storageInstructions || p.passport.storageGuide || '',
+      safetyWarnings: p.safetyWarnings || '',
+      seoTitle: p.seoTitle || '',
+      seoDescription: p.seoDescription || '',
+      revisionCount: p.contentRevisionHistory?.length || 0,
+      lastVerifiedAt: p.lastVerifiedAt,
+    };
+  });
+  return res.json({
+    total: items.length,
+    summary: {
+      missingImage: items.filter((i) => !i.hasImage).length,
+      lowScore: items.filter((i) => i.contentCompletenessScore < 70).length,
+      comingSoon: items.filter((i) => i.lifecycleStatus === 'COMING_SOON').length,
+      duplicateDesc: items.filter((i) => i.duplicateDescriptionFlag).length,
+      pendingReview: items.filter((i) => i.contentStatus !== 'APPROVED').length,
+    },
+    products: items,
+  });
+});
+
+app.patch('/api/admin/content/products/:id', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'catalog_manager']);
+  if (!user) return;
+  const product = store.state.products.find((p) => p.id === req.params.id);
+  if (!product) return res.status(404).json({ error: 'PRODUCT_NOT_FOUND' });
+  const schema = z.object({
+    shortDescription: z.string().max(600).optional(),
+    fullDescription: z.string().max(3000).optional(),
+    usageInstructions: z.string().max(1500).optional(),
+    storageInstructions: z.string().max(1000).optional(),
+    safetyWarnings: z.string().max(1500).optional(),
+    seoTitle: z.string().max(160).optional(),
+    seoDescription: z.string().max(320).optional(),
+    contentStatus: z.enum(['DRAFT_PENDING_REVIEW', 'VERIFIED_SOURCE_DRAFT', 'NEEDS_ENRICHMENT', 'APPROVED', 'COMING_SOON', 'DEMO']).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'Dữ liệu biên tập chưa hợp lệ.' });
+
+  const now = new Date().toISOString();
+  const changedFields: string[] = [];
+  if (parsed.data.shortDescription !== undefined) { product.shortDescription = parsed.data.shortDescription; changedFields.push('shortDescription'); }
+  if (parsed.data.fullDescription !== undefined) { product.fullDescription = parsed.data.fullDescription; changedFields.push('fullDescription'); }
+  if (parsed.data.usageInstructions !== undefined) { product.usageInstructions = parsed.data.usageInstructions; changedFields.push('usageInstructions'); }
+  if (parsed.data.storageInstructions !== undefined) { product.storageInstructions = parsed.data.storageInstructions; changedFields.push('storageInstructions'); }
+  if (parsed.data.safetyWarnings !== undefined) { product.safetyWarnings = parsed.data.safetyWarnings; changedFields.push('safetyWarnings'); }
+  if (parsed.data.seoTitle !== undefined) { product.seoTitle = parsed.data.seoTitle; changedFields.push('seoTitle'); }
+  if (parsed.data.seoDescription !== undefined) { product.seoDescription = parsed.data.seoDescription; changedFields.push('seoDescription'); }
+  if (parsed.data.contentStatus !== undefined) { product.contentStatus = parsed.data.contentStatus; changedFields.push('contentStatus'); }
+
+  // NOTE: Editing PIM content NEVER opens orderable or modifies price/stock/internal cost!
+  product.contentRevisionHistory = [
+    ...(product.contentRevisionHistory || []),
+    { at: now, actor: user.name, note: `Cập nhật PIM (${changedFields.join(', ') || 'không đổi'})` },
+  ];
+  product.passport.revision = (product.passport.revision || 1) + 1;
+  product.passport.lastUpdatedAt = now;
+  store.recordAudit(user.id, user.name, user.activeRole, 'PIM_CONTENT_UPDATED', product.id, 'SUCCESS', changedFields.join(', '));
+  return res.json({ product: sanitizeProductPublic(product) });
+});
+
+app.post('/api/admin/content/products/:id/draft-helper', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'catalog_manager']);
+  if (!user) return;
+  const product = store.state.products.find((p) => p.id === req.params.id);
+  if (!product) return res.status(404).json({ error: 'PRODUCT_NOT_FOUND' });
+
+  // Deterministic grounded draft using ONLY existing source facts (zero paid AI calls, zero invented claims)
+  const variants = product.skus.map((s) => s.label).join(', ');
+  const draft = {
+    shortDescription: `${product.nameVi}${product.productLineName ? ` thuộc dòng ${product.productLineName}` : ''}. Quy cách nguồn: ${variants}. Thông tin chờ Owner duyệt trước khi mở bán.`,
+    fullDescription: `${product.nameVi} (${product.sourceProductCode ? `mã nguồn ${product.sourceProductCode}` : product.id}). ${product.specSummary}. Nguồn gốc/đơn vị: ${product.manufacturer || product.passport.originRegion}. Trạng thái dữ liệu: ${product.lifecycleStatus || 'DEMO'}. Không tự bổ sung công dụng y tế hoặc chỉ số dinh dưỡng chưa có trên hồ sơ gốc.`,
+    seoTitle: `${product.nameVi} | ${product.productLineName || 'NEXA LIFE'}`,
+    seoDescription: `${product.nameVi}. Quy cách: ${variants}. Tham khảo thông tin & Product Passport trên NEXA LIFE.`,
+    contentStatus: 'DRAFT_PENDING_REVIEW' as const,
+  };
+  return res.json({
+    mode: 'DETERMINISTIC_GROUNDED_DRAFT',
+    requiresApproval: true,
+    draft,
+  });
+});
+
+app.get('/api/admin/content/export.json', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'catalog_manager']);
+  if (!user) return;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="nexa-pim-content-export.json"');
+  return res.json({
+    exportedAt: new Date().toISOString(),
+    totalProducts: store.state.products.length,
+    products: store.state.products.map(sanitizeProductPublic),
   });
 });
 

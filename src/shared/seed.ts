@@ -32,6 +32,8 @@ import type {
 import { ROAR_CATALOG_META, ROAR_CATALOG_PRODUCTS } from './catalog/roarAdapter.ts';
 import { PURE_CATALOG_META, PURE_CATALOG_PRODUCTS } from './catalog/pureAdapter.ts';
 import { ONLIN_CATALOG_META, ONLIN_CATALOG_PRODUCTS } from './catalog/onlinAdapter.ts';
+import { DNF_CATALOG_META, DNF_CATALOG_PRODUCTS } from './catalog/dnfAdapter.ts';
+import { enrichCatalogWithPim } from './catalog/pimEnricher.ts';
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   commercialActivated: false,
@@ -88,10 +90,45 @@ export const SEED_BRANDS: Brand[] = [
   { id: 'br-830', slug: '830-cafe', name: '830 Cafe', type: 'own_brand_draft', originLabel: 'Lâm Đồng (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Dòng cà phê tiện lợi văn phòng và quán nhỏ — mẫu DEMO.', summaryEn: 'Convenient coffee line for offices and kiosks.', accentColor: '#5C3A21' },
   { id: 'br-cora', slug: 'cora-milk', name: 'CORA Milk', type: 'own_brand_draft', originLabel: 'Mộc Châu (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Sữa dinh dưỡng gia đình trong hồ sơ NEXA — chờ phê duyệt.', summaryEn: 'Family dairy line pending commercial approval.', accentColor: '#174A91' },
   { id: 'br-suvi', slug: 'suvi-sugar', name: 'SUVI Sugar', type: 'own_brand_draft', originLabel: 'Tây Ninh (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Đường mía tinh luyện & đường phèn — dữ liệu DEMO.', summaryEn: 'Refined cane sugar brand draft.', accentColor: '#D6A532' },
-  { id: 'br-onlin', slug: 'onlin', name: 'ONLIN', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Chăm sóc gia đình & cá nhân (${ONLIN_CATALOG_META.brandCounts.onlin} mục PDF tham chiếu — chờ file Excel 05/07/2025 để khóa SKU cuối cùng & ảnh).`, summaryEn: `Home & personal care (${ONLIN_CATALOG_META.brandCounts.onlin} PDF ref items pending Excel 05/07/2025).`, accentColor: '#0E7490' },
-  { id: 'br-kittdy', slug: 'kittdy', name: 'KITTDY', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Sản phẩm phòng chống muỗi (${ONLIN_CATALOG_META.brandCounts.kittdy} mục PDF tham chiếu — chờ SKU Excel 05/07/2025).`, summaryEn: `Mosquito repellent sprays (${ONLIN_CATALOG_META.brandCounts.kittdy} PDF ref items).`, accentColor: '#168744' },
-  { id: 'br-yuri', slug: 'yuri', name: 'YURI', type: 'plus_brand_demo', originLabel: 'Việt Nam (PDF tham chiếu 25/06/2025)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Xịt côn trùng (${ONLIN_CATALOG_META.brandCounts.yuri} mục PDF tham chiếu — chờ SKU Excel 05/07/2025).`, summaryEn: `Insect spray (${ONLIN_CATALOG_META.brandCounts.yuri} PDF ref item).`, accentColor: '#B45309' },
+  {
+    id: 'br-onlin',
+    slug: 'onlin',
+    name: 'ONLIN',
+    type: 'plus_brand_demo',
+    originLabel: 'Việt Nam — CTCP Đầu tư AG (PDF tham chiếu 25/06/2025)',
+    verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION',
+    summaryVi: `Thương hiệu cấp cao gồm 3 dòng: ONLIN (${ONLIN_CATALOG_META.lineCounts['pl-onlin']} sp), KITTDY (${ONLIN_CATALOG_META.lineCounts['pl-kittdy']} sp) và YURI (${ONLIN_CATALOG_META.lineCounts['pl-yuri']} sp) — tổng ${ONLIN_CATALOG_META.totalCount} dòng PDF tham chiếu, chờ file Excel 05/07/2025.`,
+    summaryEn: `Top-level brand with 3 product lines: ONLIN (${ONLIN_CATALOG_META.lineCounts['pl-onlin']}), KITTDY (${ONLIN_CATALOG_META.lineCounts['pl-kittdy']}), and YURI (${ONLIN_CATALOG_META.lineCounts['pl-yuri']}).`,
+    accentColor: '#0E7490',
+    productLines: [
+      { id: 'pl-onlin', slug: 'onlin', name: 'ONLIN', descriptionVi: 'Giặt xả, rửa chén, lau sàn, rửa tay, tẩy rửa, dầu gội & sữa tắm.', accentColor: '#0E7490', itemCount: ONLIN_CATALOG_META.lineCounts['pl-onlin'] },
+      { id: 'pl-kittdy', slug: 'kittdy', name: 'KITTDY', descriptionVi: 'Dòng xịt muỗi gia đình 600ml (Không mùi & Hương Chanh) thuộc ONLIN.', accentColor: '#168744', itemCount: ONLIN_CATALOG_META.lineCounts['pl-kittdy'] },
+      { id: 'pl-yuri', slug: 'yuri', name: 'YURI', descriptionVi: 'Dòng xịt côn trùng Cam Chanh 600ml thuộc ONLIN.', accentColor: '#B45309', itemCount: ONLIN_CATALOG_META.lineCounts['pl-yuri'] },
+    ],
+  },
   { id: 'br-pure', slug: 'pure-oils', name: 'PURE Oils', type: 'plus_brand_demo', originLabel: 'Tây Ninh & TP.HCM (Hồ sơ PDF 52 trang)', verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION', summaryVi: `Tinh dầu thiên nhiên, thảo mộc, PURE Fresh, nguyên liệu B2B & bộ quà (${PURE_CATALOG_META.productCount} SP / ${PURE_CATALOG_META.skuCount} biến thể; chờ ảnh tách nền & SKU gốc).`, summaryEn: `Natural essential oils, herbal care, PURE Fresh, B2B raw oils & gift sets (${PURE_CATALOG_META.productCount} products).`, accentColor: '#2D5A27' },
+  {
+    id: 'br-dnf',
+    slug: 'dalat-natural-food',
+    name: 'Dalat Natural Food',
+    nameVi: 'Đà Lạt Tự Nhiên',
+    code: 'DNF',
+    type: 'plus_brand_demo',
+    originLabel: 'Đức Trọng, Lâm Đồng (dalatnaturalfood.vn)',
+    website: 'https://dalatnaturalfood.vn/',
+    logoUrl: '/images/dnf/logo-dnf.png',
+    foundedYear: 2009,
+    verificationStatus: 'SOURCE_SNAPSHOT_PENDING_VERIFICATION',
+    summaryVi: `Nông sản sấy nội địa (${DNF_CATALOG_META.productCount} SP / ${DNF_CATALOG_META.skuCount} biến thể): sấy giòn, bánh quy khoai lang Nhật, trái cây sấy dẻo & hộp quà. Giá tham khảo website nguồn, chưa phải phân phối độc quyền.`,
+    summaryEn: `Domestic dried agricultural snacks (${DNF_CATALOG_META.productCount} products / ${DNF_CATALOG_META.skuCount} variants) sourced from dalatnaturalfood.vn.`,
+    accentColor: '#2F7A4A',
+    companyCertifications: DNF_CATALOG_META.companyCertifications,
+    productLines: [
+      { id: 'pl-dnf-say-gion', slug: 'say-gion', name: 'Sấy giòn & Bánh quy', descriptionVi: 'Chuối Laba, mít, khoai lang, khoai môn, thập cẩm sấy giòn & bánh quy khoai lang Nhật.', accentColor: '#2F7A4A', itemCount: DNF_CATALOG_META.groupCounts.crispyAndCookie },
+      { id: 'pl-dnf-say-deo', slug: 'say-deo', name: 'Sấy dẻo', descriptionVi: 'Khoai lang mật, xoài, chanh dây, cà chua, mận & mận nguyên trái sấy dẻo.', accentColor: '#C2410C', itemCount: DNF_CATALOG_META.groupCounts.chewyDried },
+      { id: 'pl-dnf-gift', slug: 'combo-qua-tang', name: 'Combo quà tặng', descriptionVi: 'Hộp quà Đà Lạt Tự Nhiên 1.775g.', accentColor: '#B45309', itemCount: DNF_CATALOG_META.groupCounts.giftBox },
+    ],
+  },
   { id: 'br-neno', slug: 'neno', name: 'NENO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Nhóm sản phẩm tiêu dùng hàng ngày cho cửa hàng tiện lợi.', summaryEn: 'Everyday household essentials (demo).', accentColor: '#0A1D4F' },
   { id: 'br-yoro', slug: 'yoro', name: 'YORO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Chăm sóc cá nhân dịu nhẹ cho cả gia đình — mẫu DEMO.', summaryEn: 'Gentle personal care essentials (demo).', accentColor: '#ED2532' },
   { id: 'br-dento', slug: 'dento', name: 'DENTO', type: 'plus_brand_demo', originLabel: 'Việt Nam (DEMO)', verificationStatus: 'DEMO_PENDING_VERIFICATION', summaryVi: 'Chăm sóc răng miệng thiết yếu — dữ liệu hồ sơ.', summaryEn: 'Daily oral care products (demo).', accentColor: '#1D4ED8' },
@@ -101,7 +138,8 @@ export const SEED_BRANDS: Brand[] = [
 export const SEED_SUPPLIERS: SupplierRecord[] = [
   { id: 'sup-roar-official', name: 'ROAR Coffee (Source Snapshot)', type: 'own_brand_oem', region: 'Tây Nguyên / TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ROAR_CATALOG_META.skuCount },
   { id: 'sup-pure-global', name: 'Công ty CP Pure Global (Hồ sơ PDF)', type: 'plus_brand', region: 'Tây Ninh / TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: PURE_CATALOG_META.skuCount },
-  { id: 'sup-ag-invest', name: 'Công ty CP Đầu tư AG — ONLIN/KITTDY/YURI (PDF tham chiếu)', type: 'plus_brand', region: 'TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ONLIN_CATALOG_META.totalCount },
+  { id: 'sup-ag-invest', name: 'Công ty CP Đầu tư AG — ONLIN (gồm KITTDY & YURI, PDF tham chiếu)', type: 'plus_brand', region: 'TP.HCM', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: ONLIN_CATALOG_META.totalCount },
+  { id: 'sup-dnf', name: 'Công ty CP Chế biến Thực phẩm Đà Lạt Tự Nhiên (Website tham chiếu)', type: 'plus_brand', region: 'Đức Trọng, Lâm Đồng', status: 'PENDING_REVIEW', contractStatus: 'DRAFT', skuCount: DNF_CATALOG_META.skuCount },
   { id: 'sup-01', name: 'Nhà máy Lúa Gạo Mekong (DEMO)', type: 'own_brand_oem', region: 'Cần Thơ', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 12 },
   { id: 'sup-02', name: 'Xưởng Rang Cà Phê Đắk Lắk (DEMO)', type: 'own_brand_oem', region: 'Đắk Lắk', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 4 },
   { id: 'sup-03', name: 'Đối tác Dinh Dưỡng Sữa Bắc (DEMO)', type: 'own_brand_oem', region: 'Sơn La', status: 'DEMO_ACTIVE', contractStatus: 'DRAFT', skuCount: 8 },
@@ -169,10 +207,11 @@ const RAW_PRODUCTS: RawProductDef[] = [
   { id: 'p-deal-hist-1k', nameVi: 'Mẫu chiến dịch dùng thử 1K/9K/19K (CHƯA KÍCH HOẠT)', nameEn: 'Historical 1K/9K/19K Campaign Draft', cat: 'combo-thiet-yeu', brand: 'br-neno', sup: 'sup-05', glyph: 'combo', accent: '#64748B', spec: 'Chỉ lưu hồ sơ tham khảo — không bán thật', unit: 'goi', v1: { label: 'Gói mẫu nghiên cứu', qty: 1, price: 19000, stock: 0 }, v2: { label: 'Gói khảo sát', qty: 1, price: 9000, stock: 0 }, isCombo: true, histLabel: 'HISTORICAL — CHƯA ACTIVE', passportStatus: 'unavailable', origin: 'Dữ liệu hồ sơ' },
 ];
 
-export const SEED_PRODUCTS: Product[] = [
+export const SEED_PRODUCTS: Product[] = enrichCatalogWithPim([
   ...ROAR_CATALOG_PRODUCTS,
   ...PURE_CATALOG_PRODUCTS,
   ...ONLIN_CATALOG_PRODUCTS,
+  ...DNF_CATALOG_PRODUCTS,
   ...RAW_PRODUCTS.map((r, idx): Product => ({
   id: r.id,
   slug: r.id.replace('p-', ''),
@@ -237,9 +276,13 @@ export const SEED_PRODUCTS: Product[] = [
     revision: 1,
   },
   })),
-];
+]);
 
 export const SEED_COMBOS: ComboCampaign[] = [
+  { id: 'cmb-nexa-coffee-break', slug: 'nexa-coffee-break', titleVi: 'NEXA Coffee Break (Nháp)', titleEn: 'NEXA Coffee Break (Draft)', audience: 'office', descriptionVi: 'Phối hợp ROAR Coffee và trái cây/rau củ sấy giòn Dalat Natural Food (tách biệt hoàn toàn hóa chất gia dụng).', status: 'DRAFT_INACTIVE', note: 'Combo đa thương hiệu nháp — chờ Owner duyệt giá & tồn kho thật', productIds: ['roar-1', 'dnf-1016', 'dnf-1023'], bundlePriceVnd: 0, peopleCount: 4 },
+  { id: 'cmb-nexa-office-snack', slug: 'nexa-office-snack', titleVi: 'NEXA Office Snack (Nháp)', titleEn: 'NEXA Office Snack (Draft)', audience: 'office', descriptionVi: 'Set ăn nhẹ văn phòng từ Đà Lạt Tự Nhiên: chuối Laba, mít, khoai lang Nhật & thập cẩm sấy giòn.', status: 'DRAFT_INACTIVE', note: 'Combo đa thương hiệu nháp — chưa mở bán', productIds: ['dnf-1016', 'dnf-1017', 'dnf-1021', 'dnf-1023'], bundlePriceVnd: 0, peopleCount: 10 },
+  { id: 'cmb-nexa-natural-gift', slug: 'nexa-natural-gift', titleVi: 'NEXA Natural Gift (Nháp)', titleEn: 'NEXA Natural Gift (Draft)', audience: 'personal', descriptionVi: 'Gợi ý quà tặng thiên nhiên kết hợp Hộp quà Đà Lạt Tự Nhiên và tinh dầu PURE Oils (đóng gói ngăn riêng).', status: 'DRAFT_INACTIVE', note: 'Combo quà tặng nháp — cần duyệt quy cách đóng gói an toàn', productIds: ['dnf-1030', 'pure-gift-an-gia'], bundlePriceVnd: 0, peopleCount: 2 },
+  { id: 'cmb-nexa-family-snack', slug: 'nexa-family-snack', titleVi: 'NEXA Family Snack (Nháp)', titleEn: 'NEXA Family Snack (Draft)', audience: 'family', descriptionVi: 'Snack gia đình từ trái cây sấy giòn, bánh quy khoai lang Nhật và xoài sấy dẻo Dalat Natural Food.', status: 'DRAFT_INACTIVE', note: 'Combo nháp — chưa mở bán', productIds: ['dnf-1020', 'dnf-1028', 'dnf-1027', 'dnf-1023'], bundlePriceVnd: 0, peopleCount: 4 },
   { id: 'cmb-family-basic', slug: 'gia-dinh-co-ban', titleVi: 'Gia đình 3–4 người (Tuần)', titleEn: 'Family Essentials (Weekly)', audience: 'family', descriptionVi: 'Gạo thơm, sữa tươi, đường mía và nước rửa chén cho nhu cầu bếp hàng tuần.', status: 'DEMO_ACTIVE', note: 'Giá minh họa từ pricebook DEMO', productIds: ['p-orya-st25', 'p-cora-uht', 'p-suvi-white', 'p-onlin-dish'], bundlePriceVnd: 353000, peopleCount: 4 },
   { id: 'cmb-office-pantry', slug: 'van-phong-nho', titleVi: 'Văn phòng 10–20 người', titleEn: 'Small Office Pantry', audience: 'office', descriptionVi: 'Cà phê hòa tan, cà phê phin, khăn giấy rút và đường mía pha chế.', status: 'DEMO_ACTIVE', note: 'Phù hợp mô hình Văn phòng 0 đồng (chưa bao gồm tài trợ)', productIds: ['p-830-instant', 'roar-1', 'p-neno-tissue', 'p-suvi-white'], bundlePriceVnd: 208000, peopleCount: 15 },
   { id: 'cmb-room-student', slug: 'khu-tro-tiet-kiem', titleVi: 'Khu trọ 2–3 bạn', titleEn: 'Shared Room Pack', audience: 'student_room', descriptionVi: 'Đồ dùng thiết yếu gọn nhẹ, tối ưu giá theo đơn vị.', status: 'DEMO_ACTIVE', note: 'Không ép mua thêm, chỉnh sửa tự do', productIds: ['p-orya-jasmine', 'p-onlin-laundry', 'p-dento-paste', 'p-neno-tissue'], bundlePriceVnd: 291000, peopleCount: 2 },

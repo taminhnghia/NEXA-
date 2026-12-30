@@ -17,9 +17,13 @@ import {
   filterScopedCatalog,
   runCatalogSync,
 } from '../src/shared/catalog/syncEngine.ts';
+import fs from 'node:fs';
+import path from 'node:path';
 import { PURE_CATALOG_META, PURE_CATALOG_PRODUCTS } from '../src/shared/catalog/pureAdapter.ts';
 import { ONLIN_CATALOG_META, ONLIN_CATALOG_PRODUCTS } from '../src/shared/catalog/onlinAdapter.ts';
-import { SEED_PRODUCTS } from '../src/shared/seed.ts';
+import { DNF_CATALOG_META, DNF_CATALOG_PRODUCTS } from '../src/shared/catalog/dnfAdapter.ts';
+import { SEED_BRANDS, SEED_COMBOS, SEED_PRODUCTS } from '../src/shared/seed.ts';
+import { STORE_TEMPLATES, recommendEcosystemProductsForTemplate } from '../src/shared/storefrontTemplates.ts';
 import { assertDurableBackendOrPreview } from '../server/supabaseAdapter.ts';
 
 let passed = 0;
@@ -421,10 +425,10 @@ test('quoteCart preserves skuCode and variantId on returned lines', () => {
   assert.equal(q.lines[0].variantId, '1:RC-RST-RHB-250G-PHIN');
 });
 
-test('Multi-brand catalog reconciles cleanly to 182 products and 256 SKUs with zero duplicates', () => {
-  assert.equal(SEED_PRODUCTS.length, 182);
+test('Multi-brand catalog reconciles cleanly to 198 products and 288 SKUs with zero duplicates', () => {
+  assert.equal(SEED_PRODUCTS.length, 198);
   const allSkus = SEED_PRODUCTS.flatMap((p) => p.skus);
-  assert.equal(allSkus.length, 256);
+  assert.equal(allSkus.length, 288);
 
   const productIds = new Set(SEED_PRODUCTS.map((p) => p.id));
   assert.equal(productIds.size, SEED_PRODUCTS.length, 'Duplicate product IDs detected');
@@ -437,6 +441,29 @@ test('Multi-brand catalog reconciles cleanly to 182 products and 256 SKUs with z
 
   const demoProducts = SEED_PRODUCTS.filter((p) => p.isDemo !== false);
   assert.equal(demoProducts.length, 30);
+});
+
+test('Official Owner brand hierarchy nests KITTDY and YURI strictly under ONLIN (4 top-level real brands)', () => {
+  assert.equal(SEED_BRANDS.some((b) => b.id === 'br-kittdy'), false, 'Standalone br-kittdy must not exist');
+  assert.equal(SEED_BRANDS.some((b) => b.id === 'br-yuri'), false, 'Standalone br-yuri must not exist');
+
+  const onlinBrand = SEED_BRANDS.find((b) => b.id === 'br-onlin')!;
+  assert.ok(onlinBrand, 'Missing br-onlin');
+  const lineIds = new Set((onlinBrand.productLines || []).map((l) => l.id));
+  assert.ok(lineIds.has('pl-onlin') && lineIds.has('pl-kittdy') && lineIds.has('pl-yuri'));
+
+  assert.equal(ONLIN_CATALOG_META.lineCounts['pl-onlin'], 77);
+  assert.equal(ONLIN_CATALOG_META.lineCounts['pl-kittdy'], 2);
+  assert.equal(ONLIN_CATALOG_META.lineCounts['pl-yuri'], 1);
+
+  for (const p of ONLIN_CATALOG_PRODUCTS) {
+    assert.equal(p.brandId, 'br-onlin', `ONLIN row ${p.id} must have brandId=br-onlin`);
+    assert.ok(['pl-onlin', 'pl-kittdy', 'pl-yuri'].includes(p.productLineId || ''));
+  }
+
+  for (const id of ['br-roar', 'br-onlin', 'br-pure', 'br-dnf']) {
+    assert.ok(SEED_BRANDS.some((b) => b.id === id), `Missing top-level brand ${id}`);
+  }
 });
 
 test('PURE catalog preserves 27 products / 46 variants, Coming Soon items, B2B 1L, single Travel Kit Baby, and zero fake barcodes', () => {
@@ -466,11 +493,8 @@ test('PURE catalog preserves 27 products / 46 variants, Coming Soon items, B2B 1
   }
 });
 
-test('ONLIN/KITTDY/YURI PDF reference keeps all 80 rows (77/2/1), REF-ONL-* codes, and exact g vs ml units', () => {
+test('ONLIN PDF reference keeps all 80 rows (77/2/1), REF-ONL-* codes, and exact g vs ml units', () => {
   assert.equal(ONLIN_CATALOG_META.totalCount, 80);
-  assert.equal(ONLIN_CATALOG_META.brandCounts.onlin, 77);
-  assert.equal(ONLIN_CATALOG_META.brandCounts.kittdy, 2);
-  assert.equal(ONLIN_CATALOG_META.brandCounts.yuri, 1);
   assert.equal(ONLIN_CATALOG_META.pendingExcelBlocker, true);
 
   for (const p of ONLIN_CATALOG_PRODUCTS) {
@@ -483,17 +507,91 @@ test('ONLIN/KITTDY/YURI PDF reference keeps all 80 rows (77/2/1), REF-ONL-* code
     }
   }
 
-  // Ensure 750g dishwash is stored as weightGrams=750, volumeMl=null (never confused with 750ml)
   const dish750 = ONLIN_CATALOG_PRODUCTS.find((p) => p.skus[0]?.sourcePdfCode === 'ONL-17');
   assert.ok(dish750, 'Missing ONL-17');
   assert.equal(dish750!.skus[0].weightGrams, 750);
   assert.equal(dish750!.skus[0].volumeMl, null);
 
-  // Ensure 600ml mosquito spray is stored as volumeMl=600, weightGrams=0
   const kittdy600 = ONLIN_CATALOG_PRODUCTS.find((p) => p.skus[0]?.sourcePdfCode === 'ONL-76');
   assert.ok(kittdy600, 'Missing ONL-76');
   assert.equal(kittdy600!.skus[0].volumeMl, 600);
   assert.equal(kittdy600!.skus[0].weightGrams, 0);
+});
+
+test('Dalat Natural Food (DNF) imports 16 domestic products / 32 variants with 16/16 local photos and excludes IQF/pet treats', () => {
+  assert.equal(DNF_CATALOG_META.productCount, 16);
+  assert.equal(DNF_CATALOG_META.skuCount, 32);
+  assert.equal(DNF_CATALOG_META.groupCounts.crispyAndCookie, 9);
+  assert.equal(DNF_CATALOG_META.groupCounts.chewyDried, 6);
+  assert.equal(DNF_CATALOG_META.groupCounts.giftBox, 1);
+  assert.equal(DNF_CATALOG_META.verifiedImageCount, 16);
+  assert.equal(DNF_CATALOG_META.unresolvedImageCount, 0);
+
+  for (const p of DNF_CATALOG_PRODUCTS) {
+    assert.equal(p.brandId, 'br-dnf');
+    assert.ok(!['1201', '1202', '1203'].includes(p.sourceProductCode || ''), `Unpriced pet treat leaked: ${p.id}`);
+    assert.ok(p.imageUrl?.startsWith('/images/dnf/'), `Expected local image on ${p.id}`);
+    const localPath = path.join(process.cwd(), 'public', p.imageUrl!.replace(/^\//, ''));
+    assert.ok(fs.existsSync(localPath), `Missing local image file: ${localPath}`);
+    assert.equal(p.passport.certifications.length, 0, `Company certs must NOT auto-attach to SKU ${p.id}`);
+    for (const s of p.skus) {
+      assert.equal(s.orderable, false);
+      assert.equal(s.costVnd, 0);
+      assert.equal(s.costUnverified, true);
+    }
+  }
+});
+
+test('4 draft multi-brand combos exist and NEVER mix food with household chemicals', () => {
+  const draftIds = ['cmb-nexa-coffee-break', 'cmb-nexa-office-snack', 'cmb-nexa-natural-gift', 'cmb-nexa-family-snack'];
+  for (const id of draftIds) {
+    const combo = SEED_COMBOS.find((c) => c.id === id);
+    assert.ok(combo, `Missing draft combo: ${id}`);
+    assert.equal(combo!.status, 'DRAFT_INACTIVE');
+    const prods = combo!.productIds.map((pid) => SEED_PRODUCTS.find((p) => p.id === pid)).filter(Boolean);
+    const hasChem = prods.some((p) => p!.brandId === 'br-onlin');
+    const hasFood = prods.some((p) => p!.brandId === 'br-dnf' || p!.brandId === 'br-roar');
+    assert.equal(hasChem && hasFood, false, `Combo ${id} illegally mixes food and household chemicals`);
+  }
+});
+
+test('PIM enrichment populates completeness score, SEO, shortDescription, and revision history for all 198 products', () => {
+  for (const p of SEED_PRODUCTS) {
+    assert.ok(p.shortDescription && p.shortDescription.length > 10, `Missing shortDescription on ${p.id}`);
+    assert.ok(p.seoTitle && p.seoTitle.length > 5, `Missing seoTitle on ${p.id}`);
+    assert.ok(typeof p.contentCompletenessScore === 'number' && p.contentCompletenessScore >= 0 && p.contentCompletenessScore <= 100);
+    assert.ok((p.contentRevisionHistory?.length || 0) >= 1, `Missing revision history on ${p.id}`);
+  }
+});
+
+test('AI Product Knowledge handles KITTDY and DNF budget queries without claiming DEMO stock for real items', () => {
+  const kittdy = store.queryAssistant('xịt muỗi kittdy');
+  assert.ok(kittdy.suggestions.some((s) => s.href === '/shop/kittdy' || s.title.toLowerCase().includes('kittdy')));
+  const kittdyProd = kittdy.suggestions.find((s) => s.kind === 'product');
+  if (kittdyProd) assert.equal(kittdyProd.reason.includes('Tồn kho DEMO'), false);
+
+  const dnfBudget = store.queryAssistant('chuối sấy dalat dưới 60k');
+  assert.ok(dnfBudget.suggestions.some((s) => s.kind === 'product' && s.title.toLowerCase().includes('chuối')));
+});
+
+test('V3.3 Zero-Cost Storefront Hub defines 10 templates, idempotent linking, food safety, and locked policies', () => {
+  assert.equal(STORE_TEMPLATES.length, 10);
+  const foodRecs = recommendEcosystemProductsForTemplate('food_store', SEED_PRODUCTS, 20);
+  assert.equal(foodRecs.some((p) => p.brandId === 'br-onlin'), false, 'food_store must not recommend ONLIN chemicals');
+
+  const demoShop = store.state.shops[0];
+  const beforeCount = store.state.storeProducts.filter((sp) => sp.storeId === demoShop.id).length;
+  store.linkEcosystemProduct(demoShop.id, 'dnf-1016');
+  const afterFirst = store.state.storeProducts.filter((sp) => sp.storeId === demoShop.id).length;
+  store.linkEcosystemProduct(demoShop.id, 'dnf-1016');
+  const afterSecond = store.state.storeProducts.filter((sp) => sp.storeId === demoShop.id).length;
+  assert.equal(afterFirst, afterSecond, 'linkEcosystemProduct must be idempotent');
+  assert.ok(afterFirst >= beforeCount);
+
+  for (const pol of store.state.storePolicies) {
+    assert.equal(pol.status, 'LOCKED_PENDING_APPROVAL');
+    assert.equal(pol.activeRatePct, null);
+  }
 });
 
 test('quoteCart blocks PURE Coming Soon and ONLIN PDF-reference SKUs fail-closed', () => {
@@ -514,6 +612,7 @@ test('Public catalog metadata contains zero owner email leaks', () => {
     roar: ROAR_CATALOG_META,
     pure: PURE_CATALOG_META,
     onlin: ONLIN_CATALOG_META,
+    dnf: DNF_CATALOG_META,
   });
   assert.equal(combined.includes('taminhnghia.com@gmail.com'), false);
 });

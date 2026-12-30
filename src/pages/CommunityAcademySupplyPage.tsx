@@ -137,6 +137,15 @@ export const AcademyPage: React.FC = () => {
 };
 
 interface SupplyOverviewData {
+  suppliers: Array<{
+    id: string;
+    name: string;
+    region: string;
+    status: string;
+    contractStatus: string;
+    priceListStatus?: string;
+    legalDocsStatus?: string;
+  }>;
   warehouses: WarehouseHub[];
   skus: { id: string; skuCode: string; productName: string; label: string; stockQty: number; reservedQty: number }[];
   movements: { id: string; skuCode: string; hubCode: string; type: string; qtyDelta: number; ref: string; createdAt: string }[];
@@ -201,7 +210,34 @@ export const SupplyWarehousePage: React.FC = () => {
         ))}
       </div>
 
-      <div className="mt-8 overflow-x-auto rounded-2xl border border-[#E4E8F0] bg-white">
+      <div className="mt-6 rounded-2xl border border-[#E4E8F0] bg-white p-4">
+        <h2 className="text-sm font-bold text-[#0A1D4F]">Danh bạ Supplier Hub Hệ sinh thái ({data?.suppliers?.length || 0})</h2>
+        <p className="mt-0.5 text-xs text-[#55627A]">Không tự bịa MOQ, liên hệ hay chiết khấu. Các trường chưa xác minh giữ trạng thái chờ duyệt.</p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-xs">
+            <thead className="border-b border-[#E4E8F0] bg-[#F7F8FA] text-[#55627A]">
+              <tr>
+                <th className="px-3 py-2">Nhà cung cấp</th>
+                <th className="px-3 py-2">Khu vực</th>
+                <th className="px-3 py-2">Hồ sơ pháp lý</th>
+                <th className="px-3 py-2">Bảng giá sỉ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E8F0]">
+              {(data?.suppliers || []).slice(0, 12).map((sup) => (
+                <tr key={sup.id}>
+                  <td className="px-3 py-2 font-semibold text-[#0A1D4F]">{sup.name}</td>
+                  <td className="px-3 py-2 text-[#55627A]">{sup.region}</td>
+                  <td className="px-3 py-2 text-[#55627A]">{sup.legalDocsStatus || sup.status}</td>
+                  <td className="px-3 py-2 text-[#92400E]">{sup.priceListStatus || sup.contractStatus}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-[#E4E8F0] bg-white">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-[#E4E8F0] bg-[#F7F8FA] text-xs text-[#55627A]">
             <tr>

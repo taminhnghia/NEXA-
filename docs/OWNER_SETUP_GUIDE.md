@@ -1,33 +1,26 @@
-# Hướng dẫn Thiết lập Một Lần dành cho TIM (Owner Setup Guide)
+# OWNER SETUP GUIDE — ONE-TIME SETUP (V3.5)
 
-> **Lưu ý bảo mật**: Không bao giờ gửi API key, secret hoặc mật khẩu trong chat. Chỉ dán trực tiếp vào **Vercel Environment Variables** hoặc **Supabase Secrets**.
+Thực hiện theo đúng quy trình: **CODE FIRST → SERVICES LAST → ONE-TIME SETUP → LIVE PILOT → COMMERCIAL GO LIVE**.
 
-## Bước 1: Kiểm tra GitHub & Vercel
-1. Xác nhận repo `taminhnghia/NEXA-`, nhánh `main` (baseline SHA `e894af9de92bcdd960e3164d99612797f8e89f8d`).
-2. Quyết định đóng hoặc rebase thủ công PR #1 (`review/nexa-consumer-app-design`).
-3. Kiểm tra GitHub Actions CI chạy xanh trên PR trước khi merge.
+## Bước 1 — Đồng bộ Git & Dọn tệp tạm trước deploy
+1. Xuất/đồng bộ mã nguồn từ AIS sang repo chính `https://github.com/taminhnghia/NEXA-`.
+2. **Xóa thư mục `/public/assets/aistudio/`** (chứa file PDF/text tải lên trong phiên làm việc) trước khi deploy production.
+3. Chạy đầy đủ CI cục bộ: `typecheck`, `run-tests.ts`, `build`, và bundle check `esbuild 'api/[...path].ts'`.
 
-## Bước 2: Thiết lập Supabase (Persistence & Auth)
-1. Sử dụng project Supabase hiện hữu (không tạo project trùng).
-2. Chạy lần lượt migration SQL trong SQL Editor:
-   - `supabase/migrations/001_nexa_core_schema.sql`
-   - `supabase/migrations/002_nexa_auth_connect.sql`
-3. Lấy URL và key điền vào Vercel env:
-   - `SUPABASE_URL`
-   - `SUPABASE_PUBLISHABLE_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (chỉ server-side, tuyệt đối không gắn `VITE_`)
-4. Xác minh tài khoản Owner `taminhnghia.com@gmail.com` và gắn Immutable Auth UUID vào bảng phân quyền server-side.
+## Bước 2 — Cấu hình biến môi trường (Vercel / Server-side only)
+- **Database bền vững**: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (chỉ đọc server-side).
+- **Xác minh Owner bất biến**: `NEXA_OWNER_EMAIL` và `NEXA_OWNER_AUTH_UID` (Auth UUID bất biến từ Supabase Auth).
+- **Xác thực một chạm**:
+  - Google OAuth trên Supabase Auth.
+  - Zalo Login OAuth v4 + PKCE: `ZALO_APP_ID`, `ZALO_APP_SECRET`, `ZALO_REDIRECT_URI`.
+  - Zalo OA Webhook (nếu dùng): `ZALO_OA_WEBHOOK_SECRET`.
+- **Thanh toán (chỉ bật khi duyệt Pilot/Live)**: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`.
 
-## Bước 3: Kết nối One-Touch Auth (khi sẵn sàng mở đăng nhập thật)
-- **Google OAuth**: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (khai báo redirect URL của Supabase/Vercel).
-- **Zalo Login v4 (PKCE)**: `ZALO_APP_ID`, `ZALO_APP_SECRET`, `ZALO_CALLBACK_URL`.
-- **Phone OTP**: `SMS_OTP_PROVIDER`, `SMS_OTP_API_KEY`.
-- **Email Magic Link / OTP**: `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`.
+## Bước 3 — Dữ liệu & Hồ sơ nhà cung cấp bắt buộc trước Pilot
+1. `ONLIN`: cung cấp file Excel gốc `BBG_HP_ONLIN_05072025.xlsx` để thay mã `REF-ONL-*` và xác nhận SKU chính thức.
+2. `PURE Oils` (27 SP) & `ONLIN` (80 SP): cung cấp ảnh bao bì tách nền chính thức.
+3. `Dalat Natural Food` (16 SP): xác nhận bảng giá NCC, thành phần/dinh dưỡng từng SKU và tồn kho thật.
+4. `ROAR Coffee` (45 SP): xác nhận bảng giá sỉ/MOQ, tồn kho thật và VAT cuối cùng.
 
-## Bước 4: Customer Connect & Webhook (tùy chọn Phase 2)
-- `ZALO_OA_ID`, `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_WEBHOOK_SECRET`.
-- Giữ `LIFECYCLE_OUTBOUND_ENABLED=false` cho đến khi template được duyệt và chính sách đồng ý được ký duyệt.
-
-## Bước 5: Thanh toán PayOS (chỉ khi mở `LIVE_PILOT`)
-- `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`.
-- Giữ `REAL_PAYMENTS_ENABLED=false` và `COMMERCIAL_ACTIVATED=false` cho đến khi hoàn tất kiểm thử webhook idempotency & đối soát.
+## Bước 4 — Phê duyệt chính sách trước khi bật cờ thương mại
+- Chỉ Owner ký duyệt mới chuyển từ `false` sang `true`: `commercialActivated`, `realPaymentsEnabled`, `lifecycleOutboundEnabled`, `indexingEnabled`, chính sách hoa hồng/Rewards, và SLA giao vận/đổi trả.

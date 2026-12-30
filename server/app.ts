@@ -112,7 +112,7 @@ app.get('/api/version', (_req, res) => {
   const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
   res.json({
     app: 'NEXA-LIFE',
-    version: '3.3.0-master-golive-hardening',
+    version: '3.5.0-grocery-network',
     mode: store.state.appMode,
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
@@ -1338,13 +1338,37 @@ app.get('/api/shops/:slug', (req, res) => {
 
 app.get('/api/shops', (req, res) => {
   const user = getBearerUser(req);
-  if (user && store.hasRole(user, ['superadmin', 'admin'])) {
-    return res.json({ shops: store.state.shops });
-  }
+  const city = typeof req.query.city === 'string' ? req.query.city.trim().toLowerCase() : '';
+  const district = typeof req.query.district === 'string' ? req.query.district.trim().toLowerCase() : '';
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const hasProductId = typeof req.query.hasProductId === 'string' ? req.query.hasProductId.trim() : '';
+  const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
+
+  const isAdmin = Boolean(user && store.hasRole(user, ['superadmin', 'admin']));
+  const filtered = store.state.shops.filter((s) => {
+    if (!isAdmin && s.status !== 'APPROVED_DEMO' && !(user && s.ownerUserId === user.id)) return false;
+    if (city && !s.city.toLowerCase().includes(city)) return false;
+    if (district && !s.district.toLowerCase().includes(district)) return false;
+    if (q && !`${s.name} ${s.addressLabel} ${s.district} ${s.ward} ${s.city}`.toLowerCase().includes(q)) return false;
+    if (hasProductId) {
+      const linked = store.state.storeProducts.some(
+        (sp) => sp.storeId === s.id && sp.visible && sp.productId === hasProductId,
+      );
+      if (!linked && !s.featuredProductIds.includes(hasProductId)) return false;
+    }
+    return true;
+  });
+
+  const start = (page - 1) * limit;
+  const paged = filtered.slice(start, start + limit);
   return res.json({
-    shops: store.state.shops.filter(
-      (s) => s.status === 'APPROVED_DEMO' || (user && s.ownerUserId === user.id),
-    ),
+    shops: paged,
+    total: filtered.length,
+    page,
+    limit,
+    hasMore: start + limit < filtered.length,
+    mapMode: 'ADDRESS_AND_EXTERNAL_DIRECTIONS_ONLY',
   });
 });
 
@@ -1371,6 +1395,8 @@ app.get('/api/hub/products', (req, res) => {
   const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
   const lineId = typeof req.query.productLineId === 'string' ? req.query.productLineId.trim() : '';
   const templateId = typeof req.query.templateId === 'string' ? (req.query.templateId as StoreTemplateId) : undefined;
+  const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit || '180'), 10) || 180));
 
   let items = store.state.products.filter((p) => p.isDemo === false);
   if (templateId && !q && !brandId && !category && !lineId) {
@@ -1391,10 +1417,15 @@ app.get('/api/hub/products', (req, res) => {
       );
     });
   }
+  const start = (page - 1) * limit;
+  const paged = items.slice(start, start + limit);
   return res.json({
     total: items.length,
+    page,
+    limit,
+    hasMore: start + limit < items.length,
     sourceScope: 'ECOSYSTEM_HUB_REAL_SOURCES',
-    products: items.map(sanitizeProductPublic),
+    products: paged.map(sanitizeProductPublic),
   });
 });
 
@@ -1754,6 +1785,292 @@ app.post('/api/shops/:id/apply-template', (req, res) => {
   });
 });
 
+// ============================================================================
+// V3.4 Distribution Network, Supplier Hub, Purchase Orders, Inventory & Margin
+// ============================================================================
+app.get('/api/suppliers', (_req, res) => {
+  // Public safe directory: never leak private contacts, internal cost, or owner email
+  const safeSuppliers = store.state.suppliers.map((s) => ({
+    id: s.id,
+    name: s.name,
+    type: s.type,
+    legalEntity: s.legalEntity,
+    brandIds: s.brandIds || [],
+    region: s.region,
+    serviceRegions: s.serviceRegions || [],
+    website: s.website,
+    verificationStatus: s.status,
+    contractStatus: s.contractStatus,
+    legalDocsStatus: s.legalDocsStatus || 'PENDING_VERIFICATION',
+    priceListStatus: s.priceListStatus || 'PENDING_SUPPLIER_MASTER',
+    moqNote: s.moqNote || 'Chờ xác nhận MOQ từ nhà cung cấp',
+    leadTimeNote: s.leadTimeNote || 'Chờ xác nhận thời gian giao hàng',
+    returnPolicyNote: s.returnPolicyNote || 'Chờ phê duyệt chính sách đổi trả',
+    skuCount: s.skuCount,
+    isDemo: s.legalDocsStatus === 'DEMO' || s.status === 'DEMO_ACTIVE',
+  }));
+  return res.json({
+    total: safeSuppliers.length,
+    suppliers: safeSuppliers,
+    disclaimer: 'Danh bạ nhà cung cấp hệ sinh thái. Không tự tạo thông tin liên hệ, MOQ hoặc chiết khấu chưa xác thực.',
+  });
+});
+
+app.get('/api/supply/catalog', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const allowSupplyView =
+    store.hasRole(user, ['superadmin', 'admin', 'finance', 'supplier', 'warehouse', 'catalog_manager', 'nexa_shop']) ||
+    store.state.shops.some((sh) => sh.ownerUserId === user.id);
+  if (!allowSupplyView) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Bạn cần quyền chủ gian hàng, kho vận, NCC hoặc quản trị để xem kho nguồn.' });
+  }
+  const brandId = typeof req.query.brandId === 'string' ? req.query.brandId.trim() : '';
+  const supplierId = typeof req.query.supplierId === 'string' ? req.query.supplierId.trim() : '';
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const showCost = canViewCostPrice(user);
+
+  const items = store.state.products
+    .filter((p) => {
+      if (brandId && p.brandId !== brandId) return false;
+      if (supplierId && p.supplierId !== supplierId) return false;
+      if (q && !`${p.nameVi} ${p.sourceProductCode || ''} ${p.skus.map((s) => s.skuCode).join(' ')}`.toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .map((p) => {
+      const supplier = store.state.suppliers.find((s) => s.id === p.supplierId);
+      return {
+        productId: p.id,
+        nameVi: p.nameVi,
+        brandId: p.brandId,
+        productLineName: p.productLineName,
+        supplierId: p.supplierId,
+        supplierName: supplier?.name || 'Chờ gán NCC',
+        moqNote: supplier?.moqNote || 'Chờ xác nhận MOQ',
+        imageUrl: p.imageUrl,
+        glyphType: p.glyphType,
+        accentColor: p.accentColor,
+        catalogGroup: p.catalogGroup,
+        lifecycleStatus: p.lifecycleStatus,
+        isDemo: p.isDemo !== false,
+        variants: p.skus.map((s) => ({
+          skuId: s.id,
+          skuCode: s.skuCode,
+          label: s.label,
+          packPerCarton: store.getPackPerCarton(s),
+          cartonWeightKg: s.cartonWeightKg ?? null,
+          referenceRetailPriceVnd: s.referencePriceVnd ?? s.priceVnd,
+          wholesalePriceVnd: null, // Locked until official supplier price list is approved!
+          priceStatus: 'PENDING_OFFICIAL_WHOLESALE_PRICE',
+          availability: s.availability || 'UNVERIFIED',
+          ...(showCost ? { costVnd: s.costVnd } : {}),
+        })),
+      };
+    });
+
+  return res.json({
+    total: items.length,
+    costVisible: showCost,
+    note: 'Giá bán lẻ chỉ để tham khảo. Giá sỉ/chiết khấu để null cho đến khi Owner phê duyệt bảng giá chính thức.',
+    items,
+  });
+});
+
+app.get('/api/shops/:id/dashboard', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'CROSS_STORE_DENIED', `dashboard:${shop.slug}`, 'DENIED', 'Chặn truy cập dashboard gian hàng khác');
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Bạn không có quyền xem bảng điều hành gian hàng này.' });
+  }
+  return res.json(store.getStoreDashboardSummary(shop));
+});
+
+app.get('/api/shops/:id/purchase-orders', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'CROSS_STORE_DENIED', `po_list:${shop.slug}`, 'DENIED', 'Chặn đọc PO gian hàng khác');
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  return res.json({
+    purchaseOrders: store.state.purchaseOrders.filter((p) => p.storeId === shop.id),
+    note: 'Đơn nhập hàng (PO) luôn tách biệt khỏi đơn bán lẻ và không tự gửi tới nhà cung cấp thật.',
+  });
+});
+
+app.post('/api/shops/:id/purchase-orders', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'CROSS_STORE_DENIED', `po_create:${shop.slug}`, 'DENIED', 'Chặn tạo PO cho gian hàng khác');
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const parsed = z
+    .object({
+      supplierId: z.string().min(1),
+      status: z.enum(['DRAFT_PO', 'QUOTE_REQUESTED']).optional(),
+      note: z.string().max(400).optional(),
+      items: z
+        .array(
+          z.object({
+            skuId: z.string().min(1),
+            orderUnit: z.enum(['unit', 'carton']),
+            orderedQty: z.number().int().min(1).max(5000),
+          }),
+        )
+        .min(1)
+        .max(50),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_PO_INPUT', message: 'Dữ liệu đơn nhập PO chưa hợp lệ.' });
+
+  const result = store.createPurchaseOrderDraft(shop, user, parsed.data);
+  if (!result.ok) return res.status(400).json({ error: 'PO_CREATE_FAILED', message: result.error });
+  return res.status(201).json({ purchaseOrder: result.purchaseOrder });
+});
+
+app.post('/api/shops/:id/purchase-orders/:poId/status', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      status: z.enum(['QUOTE_REQUESTED', 'CONFIRMED_DRAFT', 'CANCELLED']),
+      note: z.string().max(300).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const result = store.transitionPurchaseOrder(shop, req.params.poId, parsed.data.status, user, parsed.data.note);
+  if (!result.ok) return res.status(400).json({ error: 'PO_TRANSITION_FAILED', message: result.error });
+  return res.json({ purchaseOrder: result.purchaseOrder });
+});
+
+app.post('/api/shops/:id/purchase-orders/:poId/receive', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'CROSS_STORE_DENIED', `po_receive:${shop.slug}`, 'DENIED', 'Chặn nhận hàng PO gian hàng khác');
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const parsed = z
+    .object({
+      receipts: z
+        .array(
+          z.object({
+            lineId: z.string().min(1),
+            receivedQty: z.number().int().min(0).max(100000),
+            defectiveQty: z.number().int().min(0).max(100000),
+            lotCode: z.string().max(60).optional(),
+            expiryDate: z.string().max(30).optional(),
+            note: z.string().max(240).optional(),
+          }),
+        )
+        .min(1),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_RECEIPT' });
+
+  const result = store.receivePurchaseOrder(shop, req.params.poId, user, parsed.data.receipts);
+  if (!result.ok) return res.status(400).json({ error: 'PO_RECEIVE_FAILED', message: result.error });
+  return res.json({ purchaseOrder: result.purchaseOrder, updatedBuckets: result.updatedBuckets });
+});
+
+app.get('/api/shops/:id/inventory', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) {
+    store.recordAudit(user.id, user.name, user.activeRole, 'CROSS_STORE_DENIED', `inventory:${shop.slug}`, 'DENIED', 'Chặn đọc tồn kho gian hàng khác');
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  return res.json(store.getStoreInventoryView(shop));
+});
+
+app.post('/api/shops/:id/inventory/adjust', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      variantId: z.string().min(1),
+      qtyDelta: z.number().int().min(-10000).max(10000),
+      defectiveDelta: z.number().int().min(-10000).max(10000).optional(),
+      expiredDelta: z.number().int().min(-10000).max(10000).optional(),
+      lotCode: z.string().max(60).optional(),
+      expiryDate: z.string().max(30).optional(),
+      reason: z.string().trim().min(2).max(200),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_ADJUST' });
+
+  const result = store.adjustStoreInventory(shop, user, parsed.data);
+  if (!result.ok) return res.status(400).json({ error: 'INVENTORY_ADJUST_FAILED', message: result.error });
+  return res.json({ bucket: result.bucket, inventory: store.getStoreInventoryView(shop) });
+});
+
+app.post('/api/shops/:id/margin-calc', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      sellingPriceVnd: z.number().min(0).max(500000000),
+      unitCostVnd: z.number().min(0).max(500000000),
+      quantity: z.number().int().min(1).max(100000),
+      shippingCostVnd: z.number().min(0).max(100000000),
+      handlingFeeVnd: z.number().min(0).max(100000000),
+      commissionPct: z.number().min(0).max(100),
+      fixedCostVnd: z.number().min(0).max(500000000).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_MARGIN_INPUT' });
+  return res.json(store.calculateStoreMargin(parsed.data));
+});
+
+app.post('/api/shops/:id/marketing-draft', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      channel: z.enum(['facebook', 'zalo', 'product_intro']),
+      productId: z.string().optional(),
+      tone: z.enum(['friendly', 'concise']).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_MARKETING_INPUT' });
+  return res.json(store.generateMarketingDraft(shop, parsed.data));
+});
+
+app.post('/api/shops/:id/assistant/business', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z.object({ query: z.string().max(240) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_QUERY' });
+  return res.json(store.queryBusinessAssistant(shop, parsed.data.query));
+});
+
 app.post('/api/shops/:id/review', (req, res) => {
   const user = requireRole(req, res, ['superadmin', 'admin']);
   if (!user) return;
@@ -2067,6 +2384,52 @@ app.get('/api/admin/growth', (req, res) => {
     fundBalance: store.computeFundBalance(),
     connectAnalytics: store.getConnectAnalytics(),
     modeLabel: 'DEMO_ONLY — Dữ liệu thực (REAL) đang hiển thị "Chưa kết nối dữ liệu thật" cho đến khi cấu hình backend bền vững.',
+  });
+});
+
+app.get('/api/admin/network-kpi', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'community_manager']);
+  if (!user) return;
+  const totalStores = store.state.shops.length;
+  const publishedStores = store.state.shops.filter((s) => s.status === 'APPROVED_DEMO').length;
+  const totalLinked = store.state.storeProducts.filter((sp) => sp.sourceType === 'ECOSYSTEM').length;
+  const avgEcosystemPerStore = totalStores > 0 ? Math.round((totalLinked / totalStores) * 10) / 10 : 0;
+
+  return res.json({
+    strategicTarget: 'ONE_MILLION_EXISTING_GROCERY_STORES_ARCHITECTURE',
+    architectureNote: 'Mục tiêu thiết kế dài hạn (multi-tenant, shared Hub, pagination). KHÔNG phải tuyên bố chịu tải 1 triệu gian hàng hiện tại.',
+    pilotReadiness: {
+      targetStores: 100,
+      recruitedRealStores: 0,
+      status: 'PLAN_READY_PENDING_OWNER_APPROVAL',
+    },
+    demoCounts: {
+      registeredStoresDemo: totalStores,
+      verifiedStoresReal: 0,
+      publishedStoresDemo: publishedStores,
+      transactingStoresDemo: store.state.shops.filter((s) => s.ordersCountDemo > 0).length,
+      active30dStoresReal: null,
+      activationRatePctReal: null,
+      avgEcosystemProductsPerStoreDemo: avgEcosystemPerStore,
+      poDraftsTotal: store.state.purchaseOrders.length,
+    },
+    realBusinessMetrics: {
+      gmvVnd: null,
+      nexaActualRevenueVnd: null,
+      repeatPurchaseRatePct: null,
+      storeRetentionRatePct: null,
+      orderCompletionRatePct: null,
+      complaintsAndReturnsCount: null,
+      noteVi: 'Chưa phát sinh giao dịch thương mại thật trong PREVIEW_DEMO. Không sử dụng số liệu DEMO như kết quả kinh doanh thực tế.',
+    },
+    fairPlatformGovernance: {
+      autoChangeStorePrice: false,
+      autoRedirectStoreCustomersToMain: false,
+      exposePrivateStoreData: false,
+      autoActivateFees: false,
+      requireExclusivity: false,
+      multiLevelCommissionEnabled: false,
+    },
   });
 });
 

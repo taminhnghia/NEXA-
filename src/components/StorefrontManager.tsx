@@ -1,10 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Lock, PackagePlus, Plus, Star } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Eye,
+  EyeOff,
+  Lock,
+  PackagePlus,
+  Plus,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
 import { Link } from '../lib/router.tsx';
 import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import { STORE_TEMPLATES } from '../shared/storefrontTemplates.ts';
+import { ProductVisual } from './ProductVisual.tsx';
+import { StoreSupplyPoTab } from './StoreSupplyPoTab.tsx';
+import { StoreMarginMarketingTab } from './StoreMarginMarketingTab.tsx';
 import type {
+  BusinessModeResponsibility,
   NexaShop,
   Product,
   ResolvedStorefrontItem,
@@ -28,10 +43,43 @@ interface ManageResponse {
   policies: StorePolicySnapshot[];
 }
 
+interface DashboardResponse {
+  storeId: string;
+  storeSlug: string;
+  storeName: string;
+  storeStatus: string;
+  counts: {
+    visibleProducts: number;
+    ecosystemLinked: number;
+    customPrivate: number;
+    poDraftsTotal: number;
+    poOpenCount: number;
+    storeOwnedSkus: number;
+    storeOwnedOnHandUnits: number;
+    storeOwnedDefectiveUnits: number;
+    retailOrdersDemoCount: number;
+  };
+  metricsHonesty: {
+    actualRevenueVnd: number | null;
+    actualOrdersCount: number | null;
+    actualCommissionVnd: number | null;
+    noteVi: string;
+  };
+  rewardsStatus: {
+    status: 'LOCKED_PENDING_APPROVAL';
+    noteVi: string;
+  };
+  businessModeResponsibilities: BusinessModeResponsibility[];
+  policies: StorePolicySnapshot[];
+}
+
+type ManagerTab = 'overview' | 'selected' | 'hub' | 'custom' | 'supply_po' | 'inventory' | 'margin_marketing' | 'policies';
+
 export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
   const { api, notify, locale } = useNexa();
   const [data, setData] = useState<ManageResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<'selected' | 'hub' | 'custom' | 'policies'>('selected');
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<ManagerTab>('overview');
   const [hubQuery, setHubQuery] = useState('');
   const [hubBrand, setHubBrand] = useState('');
   const [hubResults, setHubResults] = useState<Product[]>([]);
@@ -54,10 +102,16 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
   });
 
   const load = async () => {
-    const res = await api<ManageResponse>(`/api/shops/${shopId}/manage`);
-    if (res.ok) {
-      setData(res.data);
-      if (res.data.shop.templateId) setTemplateChoice(res.data.shop.templateId);
+    const [mRes, dRes] = await Promise.all([
+      api<ManageResponse>(`/api/shops/${shopId}/manage`),
+      api<DashboardResponse>(`/api/shops/${shopId}/dashboard`),
+    ]);
+    if (mRes.ok) {
+      setData(mRes.data);
+      if (mRes.data.shop.templateId) setTemplateChoice(mRes.data.shop.templateId);
+    }
+    if (dRes.ok) {
+      setDashboard(dRes.data);
     }
   };
 
@@ -65,6 +119,7 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
     const params = new URLSearchParams();
     if (hubQuery.trim()) params.set('q', hubQuery.trim());
     if (hubBrand) params.set('brandId', hubBrand);
+    params.set('limit', '60');
     const res = await api<{ products: Product[] }>(`/api/hub/products?${params.toString()}`);
     if (res.ok) setHubResults(res.data.products);
   };
@@ -161,40 +216,46 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
     }
   };
 
+  const tabs: Array<{ k: ManagerTab; label: string }> = [
+    { k: 'overview', label: 'Tổng quan' },
+    { k: 'selected', label: `Đang bày (${data.items.length})` },
+    { k: 'hub', label: 'Chọn từ Product Hub' },
+    { k: 'custom', label: 'Sản phẩm riêng' },
+    { k: 'supply_po', label: 'Kho nguồn & PO' },
+    { k: 'inventory', label: 'Tồn kho & Lô/HSD' },
+    { k: 'margin_marketing', label: 'Lợi nhuận & Tiếp thị' },
+    { k: 'policies', label: 'Mẫu & Chính sách' },
+  ];
+
   return (
-    <div className="space-y-5 rounded-2xl border border-[#E4E8F0] bg-white p-5">
+    <div className="space-y-5 overflow-hidden rounded-2xl border border-[#E4E8F0] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E8F0] pb-4">
-        <div>
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#168744]">
             Quản lý gian hàng Tạp hóa 0đ · {data.shop.status}
           </p>
-          <h3 className="text-lg font-extrabold text-[#0A1D4F]">{data.shop.name}</h3>
+          <h3 className="truncate text-lg font-extrabold text-[#0A1D4F]">{data.shop.name}</h3>
           <p className="text-xs text-[#55627A]">
             Cơ cấu hiện tại: <strong>{data.mixSummary.ecosystemCount}</strong> Hệ sinh thái ({data.mixSummary.ecosystemPct}%) ·{' '}
-            <strong>{data.mixSummary.customCount}</strong> Sản phẩm riêng ({data.mixSummary.customPct}%) — gợi ý 80/20 không bắt buộc.
+            <strong>{data.mixSummary.customCount}</strong> Sản phẩm riêng ({data.mixSummary.customPct}%) — giữ quyền tự chủ nguồn hàng.
           </p>
         </div>
         <Link
           to={`/s/${data.shop.slug}`}
-          className="inline-flex min-h-[38px] items-center rounded-xl border border-[#D4DBE7] px-3.5 text-xs font-semibold text-[#0A1D4F]"
+          className="inline-flex min-h-[38px] shrink-0 items-center rounded-xl border border-[#D4DBE7] px-3.5 text-xs font-semibold text-[#0A1D4F]"
         >
           Xem gian hàng →
         </Link>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { k: 'selected', label: `Sản phẩm đang bày (${data.items.length})` },
-          { k: 'hub', label: 'Chọn từ Product Hub' },
-          { k: 'custom', label: 'Thêm sản phẩm riêng' },
-          { k: 'policies', label: 'Mẫu & Chính sách' },
-        ].map((t) => (
+      {/* Scrollable Tabs (zero horizontal page overflow on mobile 360px+) */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map((t) => (
           <button
             key={t.k}
             type="button"
-            onClick={() => setActiveTab(t.k as typeof activeTab)}
-            className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition ${
+            onClick={() => setActiveTab(t.k)}
+            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${
               activeTab === t.k ? 'bg-[#0A1D4F] text-white' : 'bg-[#F0F3F8] text-[#55627A] hover:text-[#0A1D4F]'
             }`}
           >
@@ -203,7 +264,83 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
         ))}
       </div>
 
-      {/* Selected Storefront Products */}
+      {/* Overview Dashboard (V3.4 + V3.5 Fair Platform Governance) */}
+      {activeTab === 'overview' && dashboard && (
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-3">
+              <p className="text-[10px] font-semibold text-[#55627A]">Sản phẩm đang bày</p>
+              <p className="mt-1 text-xl font-extrabold text-[#0A1D4F] tabular-nums">{dashboard.counts.visibleProducts}</p>
+              <p className="text-[10px] text-[#55627A]">{dashboard.counts.ecosystemLinked} Hub · {dashboard.counts.customPrivate} riêng</p>
+            </div>
+            <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-3">
+              <p className="text-[10px] font-semibold text-[#55627A]">Đơn nhập PO (nháp)</p>
+              <p className="mt-1 text-xl font-extrabold text-[#174A91] tabular-nums">{dashboard.counts.poDraftsTotal}</p>
+              <p className="text-[10px] text-[#55627A]">{dashboard.counts.poOpenCount} chưa đối soát xong</p>
+            </div>
+            <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-3">
+              <p className="text-[10px] font-semibold text-[#55627A]">Tồn riêng (STORE_OWNED)</p>
+              <p className="mt-1 text-xl font-extrabold text-[#168744] tabular-nums">{dashboard.counts.storeOwnedOnHandUnits}</p>
+              <p className="text-[10px] text-[#55627A]">{dashboard.counts.storeOwnedSkus} SKU · lỗi: {dashboard.counts.storeOwnedDefectiveUnits}</p>
+            </div>
+            <div className="rounded-xl border border-[#E4E8F0] bg-[#F7F8FA] p-3">
+              <p className="text-[10px] font-semibold text-[#55627A]">Doanh thu thật</p>
+              <p className="mt-1 text-sm font-bold text-[#92400E]">Chưa kích hoạt</p>
+              <p className="text-[10px] text-[#55627A]">PREVIEW_DEMO (không số giả)</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#168744]/25 bg-[#168744]/5 p-3.5 text-[#0A1D4F]">
+            <p className="inline-flex items-center gap-1.5 font-bold text-[#168744]">
+              <ShieldCheck className="h-4 w-4" /> Cam kết bảo vệ chủ cửa hàng tạp hóa hiện hữu (Fair Governance)
+            </p>
+            <p className="mt-1 text-[11px] text-[#2D384C]">
+              Giữ nguyên tên, biển hiệu & nguồn hàng riêng · Không tự đổi giá bán riêng · Không tự chuyển khách sang gian hàng chính · Không công khai dữ liệu riêng · Không bắt buộc kinh doanh độc quyền · Không tự kích hoạt phí.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#ED2532]/25 bg-[#ED2532]/5 p-3 text-[#0A1D4F]">
+            <p className="inline-flex items-center gap-1.5 font-bold text-[#ED2532]">
+              <Lock className="h-3.5 w-3.5" /> NEXA Rewards / Hoa hồng: {dashboard.rewardsStatus.status}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#55627A]">{dashboard.rewardsStatus.noteVi}</p>
+          </div>
+
+          <div className="space-y-2">
+            <p className="font-bold text-[#0A1D4F]">Ma trận trách nhiệm theo mô hình bán hàng (Khóa chờ Owner duyệt)</p>
+            <div className="overflow-x-auto rounded-xl border border-[#E4E8F0]">
+              <table className="w-full min-w-[620px] text-left text-[11px]">
+                <thead className="border-b border-[#E4E8F0] bg-[#F7F8FA] text-[#55627A]">
+                  <tr>
+                    <th className="px-3 py-2">Mô hình</th>
+                    <th className="px-3 py-2">Bên giữ kho</th>
+                    <th className="px-3 py-2">Giao hàng</th>
+                    <th className="px-3 py-2">Đổi trả</th>
+                    <th className="px-3 py-2">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E8F0]">
+                  {dashboard.businessModeResponsibilities.map((m) => (
+                    <tr key={m.mode}>
+                      <td className="px-3 py-2 font-semibold text-[#0A1D4F]">{m.labelVi}</td>
+                      <td className="px-3 py-2 text-[#2D384C]">{m.inventoryHolder}</td>
+                      <td className="px-3 py-2 text-[#2D384C]">{m.deliveryOwner}</td>
+                      <td className="px-3 py-2 text-[#2D384C]">{m.returnOwner}</td>
+                      <td className="px-3 py-2">
+                        <span className="rounded bg-[#ED2532]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#ED2532]">
+                          Chờ duyệt
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Selected Storefront Products (with ProductVisual thumbnails!) */}
       {activeTab === 'selected' && (
         <div className="space-y-2">
           {data.items.map((item, idx) => (
@@ -213,24 +350,50 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
                 item.visible ? 'border-[#E4E8F0] bg-white' : 'border-dashed border-[#D4DBE7] bg-[#F7F8FA] opacity-75'
               }`}
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                      item.sourceType === 'ECOSYSTEM'
-                        ? 'bg-[#174A91]/10 text-[#174A91]'
-                        : 'bg-[#D6A532]/20 text-[#6B500F]'
-                    }`}
-                  >
-                    {item.sourceType === 'ECOSYSTEM' ? 'HUB NEXA' : 'SẢN PHẨM RIÊNG'}
-                  </span>
-                  <span className="truncate font-bold text-[#0A1D4F]">{item.nameVi}</span>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E4E8F0]">
+                  <ProductVisual
+                    product={{
+                      nameVi: item.nameVi,
+                      imageUrl: item.imageUrl,
+                      brandId:
+                        item.brandName.includes('ROAR')
+                          ? 'br-roar'
+                          : item.brandName.includes('ONLIN')
+                            ? 'br-onlin'
+                            : item.brandName.includes('PURE')
+                              ? 'br-pure'
+                              : item.brandName.includes('Dalat')
+                                ? 'br-dnf'
+                                : 'demo-seed',
+                      glyphType: item.sourceType === 'CUSTOM' ? 'combo' : 'coffee',
+                      accentColor: item.sourceType === 'CUSTOM' ? '#D6A532' : '#174A91',
+                      isDemo: item.sourceType === 'CUSTOM',
+                      categorySlug: item.categorySlug,
+                    }}
+                    className="h-full w-full"
+                    compact
+                  />
                 </div>
-                <p className="mt-0.5 text-[11px] text-[#55627A]">
-                  {item.brandName} · {item.variants.length} biến thể ·{' '}
-                  {formatVnd(item.variants[0]?.storeDisplayPriceVnd || 0, locale)}
-                  {item.sourcePriceChangedAlert ? ' · ⚠️ Nguồn đã cập nhật' : ''}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        item.sourceType === 'ECOSYSTEM'
+                          ? 'bg-[#174A91]/10 text-[#174A91]'
+                          : 'bg-[#D6A532]/20 text-[#6B500F]'
+                      }`}
+                    >
+                      {item.sourceType === 'ECOSYSTEM' ? 'HUB NEXA' : 'SẢN PHẨM RIÊNG'}
+                    </span>
+                    <span className="truncate font-bold text-[#0A1D4F]">{item.nameVi}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-[#55627A]">
+                    {item.brandName} · {item.variants.length} biến thể ·{' '}
+                    {formatVnd(item.variants[0]?.storeDisplayPriceVnd || 0, locale)}
+                    {item.sourcePriceChangedAlert ? ' · Nguồn đã cập nhật' : ''}
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => void moveOrder(idx, -1)} aria-label="Lên" className="rounded-lg border border-[#D4DBE7] p-1.5 text-[#55627A] hover:text-[#0A1D4F]">
@@ -261,7 +424,7 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
         </div>
       )}
 
-      {/* Browse Ecosystem Product Hub */}
+      {/* Browse Ecosystem Product Hub (with ProductVisual thumbnails!) */}
       {activeTab === 'hub' && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -289,7 +452,7 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
             </button>
           </div>
           {bulkPicked.length > 0 && (
-            <div className="flex items-center justify-between rounded-xl bg-[#174A91]/8 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#174A91]/8 px-3 py-2 text-xs">
               <span>Đã chọn {bulkPicked.length} sản phẩm để liên kết hàng loạt</span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setBulkPicked([])} className="font-semibold text-[#55627A]">Bỏ chọn</button>
@@ -299,13 +462,13 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
               </div>
             </div>
           )}
-          <div className="max-h-[380px] space-y-1.5 overflow-y-auto pr-1">
-            {hubResults.slice(0, 60).map((p) => {
+          <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+            {hubResults.map((p) => {
               const linked = linkedHubIds.has(p.id);
               const picked = bulkPicked.includes(p.id);
               return (
                 <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E8F0] p-2.5 text-xs">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={picked}
@@ -314,8 +477,11 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
                           e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id),
                         )
                       }
-                      className="h-4 w-4 accent-[#0A1D4F]"
+                      className="h-4 w-4 shrink-0 accent-[#0A1D4F]"
                     />
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#E4E8F0]">
+                      <ProductVisual product={p} className="h-full w-full" compact />
+                    </div>
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-[#0A1D4F]">{p.nameVi}</p>
                       <p className="truncate text-[10px] text-[#55627A]">
@@ -367,6 +533,17 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
         </form>
       )}
 
+      {/* V3.4 Supply & PO */}
+      {activeTab === 'supply_po' && <StoreSupplyPoTab shopId={data.shop.id} mode="supply_po" />}
+
+      {/* V3.4 Multi-Owner Inventory & Lot/HSD */}
+      {activeTab === 'inventory' && <StoreSupplyPoTab shopId={data.shop.id} mode="inventory" />}
+
+      {/* V3.4 Margin Calculator, Marketing Toolkit & AI Business Assistant */}
+      {activeTab === 'margin_marketing' && (
+        <StoreMarginMarketingTab shopId={data.shop.id} shopSlug={data.shop.slug} items={data.items} />
+      )}
+
       {/* Template Switcher & Locked Business Policies */}
       {activeTab === 'policies' && (
         <div className="space-y-4 text-xs">
@@ -394,7 +571,7 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
           <div className="space-y-2">
             {data.policies.map((pol) => (
               <div key={pol.code} className="rounded-xl border border-[#E4E8F0] bg-white p-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="inline-flex items-center gap-1.5 font-bold text-[#0A1D4F]">
                     <Lock className="h-3.5 w-3.5 text-[#ED2532]" /> {pol.titleVi}
                   </p>

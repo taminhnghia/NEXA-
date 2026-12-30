@@ -38,6 +38,7 @@ import type {
   AppMode,
   AuditEvent,
   Brand,
+  BusinessModeResponsibility,
   CartItemInput,
   CartQuote,
   Category,
@@ -53,11 +54,16 @@ import type {
   GrowthCampaign,
   GrowthMetricDef,
   InventoryMovement,
+  MarginCalcInput,
+  MarginCalcResult,
   NexaShop,
   NotificationLogEntry,
   Order,
   PartnerApplication,
   Product,
+  PurchaseOrder,
+  PurchaseOrderLine,
+  PurchaseOrderStatus,
   ResolvedStorefrontItem,
   RewardLedgerEntry,
   RewardPolicyDraft,
@@ -66,6 +72,8 @@ import type {
   ServiceProvider,
   StoreBusinessMode,
   StoreCustomProduct,
+  StoreInventoryBucket,
+  StoreMarketingDraft,
   StoreMember,
   StorePolicySnapshot,
   StorePriceOverride,
@@ -170,6 +178,10 @@ export interface NexaState {
   storeCustomProducts: StoreCustomProduct[];
   storePriceOverrides: StorePriceOverride[];
   storePolicies: StorePolicySnapshot[];
+  // V3.4 Distribution Network, Supplier Hub, PO & Multi-Owner Inventory
+  purchaseOrders: PurchaseOrder[];
+  storeInventoryBuckets: StoreInventoryBucket[];
+  businessModeResponsibilities: BusinessModeResponsibility[];
 }
 
 const OWNER_EMAIL = (process.env.NEXA_OWNER_EMAIL || 'taminhnghia.com@gmail.com').toLowerCase();
@@ -303,6 +315,54 @@ function createInitialState(): NexaState {
         status: 'LOCKED_PENDING_APPROVAL',
         noteVi: 'Đang khóa toàn bộ tỷ lệ hoa hồng cho đến khi Owner phê duyệt. Không tự tính hay chi trả hoa hồng thật.',
         activeRatePct: null,
+      },
+    ],
+    purchaseOrders: [],
+    storeInventoryBuckets: [],
+    businessModeResponsibilities: [
+      {
+        mode: 'RESALE_STOCK',
+        labelVi: 'Tự nhập hàng & bán lại',
+        seller: 'Chủ gian hàng Tạp hóa 0đ',
+        supplier: 'NCC / Thương hiệu hệ sinh thái (qua PO)',
+        inventoryHolder: 'Chủ gian hàng (STORE_OWNED)',
+        deliveryOwner: 'Chủ gian hàng hoặc đối tác giao vận đã duyệt',
+        paymentCollector: 'Khóa — chờ kích hoạt cổng thanh toán chính thức',
+        returnOwner: 'Chủ gian hàng tiếp nhận đầu mối, đối soát NCC theo PO',
+        approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL',
+      },
+      {
+        mode: 'DROPSHIP_FULFILLMENT',
+        labelVi: 'Bán qua kho NEXA / Dropship',
+        seller: 'Chủ gian hàng Tạp hóa 0đ',
+        supplier: 'NCC / Thương hiệu hệ sinh thái',
+        inventoryHolder: 'NEXA Hub hoặc NCC (không cộng vào tồn riêng gian hàng)',
+        deliveryOwner: 'NEXA Hub / NCC (chờ ký SLA vận chuyển)',
+        paymentCollector: 'Khóa — chờ cấu hình luồng thu hộ chính thức',
+        returnOwner: 'NEXA phối hợp NCC theo chính sách đổi trả được duyệt',
+        approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL',
+      },
+      {
+        mode: 'COLLABORATOR_COMMISSION',
+        labelVi: 'Cộng tác viên / Giới thiệu đơn',
+        seller: 'NEXA LIFE (gian hàng chính)',
+        supplier: 'NCC / Thương hiệu hệ sinh thái',
+        inventoryHolder: 'NEXA Hub / NCC',
+        deliveryOwner: 'NEXA Hub / đối tác 3PL đã duyệt',
+        paymentCollector: 'Khóa — chờ kích hoạt cổng thanh toán chính thức',
+        returnOwner: 'NEXA LIFE CSKH & NCC',
+        approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL',
+      },
+      {
+        mode: 'CUSTOM_SELF_SOLD',
+        labelVi: 'Sản phẩm riêng của gian hàng',
+        seller: 'Chủ gian hàng (tự chịu trách nhiệm pháp lý)',
+        supplier: 'Nguồn riêng do chủ gian hàng tự khai báo',
+        inventoryHolder: 'Chủ gian hàng (cô lập riêng gian hàng)',
+        deliveryOwner: 'Chủ gian hàng tự giao',
+        paymentCollector: 'Khóa — chưa mở thanh toán qua nền tảng',
+        returnOwner: 'Chủ gian hàng chịu trách nhiệm trực tiếp với khách',
+        approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL',
       },
     ],
   };
@@ -1318,6 +1378,519 @@ class NexaStore {
       targetEcosystemPct: shop.ecosystemMixTargetPct ?? 80,
       targetCustomPct: shop.customMixTargetPct ?? 20,
       guidanceNote: 'Cơ cấu 80/20 chỉ là gợi ý tham khảo, không bắt buộc và không tự tạo sản phẩm riêng giả.',
+    };
+  }
+
+  // ==========================================================================
+  // V3.4 Distribution Network, PO Management, Multi-Owner Inventory & Margin
+  // ==========================================================================
+  getPackPerCarton(sku: Product['skus'][number]): number {
+    if (typeof sku.packPerCarton === 'number' && Number.isFinite(sku.packPerCarton) && sku.packPerCarton > 0) {
+      return Math.floor(sku.packPerCarton);
+    }
+    return 1;
+  }
+
+  calculateStoreMargin(input: MarginCalcInput): MarginCalcResult {
+    const sellingPriceVnd = Math.max(0, Math.round(input.sellingPriceVnd));
+    const unitCostVnd = Math.max(0, Math.round(input.unitCostVnd));
+    const quantity = Math.max(1, Math.min(100000, Math.floor(input.quantity)));
+    const shippingCostVnd = Math.max(0, Math.round(input.shippingCostVnd));
+    const handlingFeeVnd = Math.max(0, Math.round(input.handlingFeeVnd));
+    const commissionPct = Math.max(0, Math.min(100, Number(input.commissionPct) || 0));
+    const fixedCostVnd = Math.max(0, Math.round(input.fixedCostVnd ?? 0));
+
+    const revenueVnd = sellingPriceVnd * quantity;
+    const cogsVnd = unitCostVnd * quantity;
+    const commissionVnd = Math.round((revenueVnd * commissionPct) / 100);
+    const grossProfitVnd = revenueVnd - cogsVnd;
+    const netAfterCostsVnd = revenueVnd - cogsVnd - shippingCostVnd - handlingFeeVnd - commissionVnd - fixedCostVnd;
+
+    const grossMarginPct = revenueVnd > 0 ? Math.round((grossProfitVnd / revenueVnd) * 1000) / 10 : 0;
+    const netMarginPct = revenueVnd > 0 ? Math.round((netAfterCostsVnd / revenueVnd) * 1000) / 10 : 0;
+
+    const commissionPerUnitVnd = Math.round((sellingPriceVnd * commissionPct) / 100);
+    const variablePerUnitVnd =
+      unitCostVnd + commissionPerUnitVnd + Math.round((shippingCostVnd + handlingFeeVnd) / quantity);
+    const contributionPerUnitVnd = sellingPriceVnd - variablePerUnitVnd;
+    const breakEvenUnits =
+      fixedCostVnd > 0 && contributionPerUnitVnd > 0
+        ? Math.ceil(fixedCostVnd / contributionPerUnitVnd)
+        : null;
+
+    return {
+      mode: 'PROJECTED_ESTIMATE_ONLY',
+      revenueVnd,
+      cogsVnd,
+      commissionVnd,
+      grossProfitVnd,
+      netAfterCostsVnd,
+      grossMarginPct,
+      netMarginPct,
+      contributionPerUnitVnd,
+      breakEvenUnits,
+      disclaimerVi:
+        'Số liệu ước tính do chủ gian hàng tự nhập (integer VND). Không phải doanh thu thật, không phải bảng giá sỉ hay hoa hồng chính thức.',
+    };
+  }
+
+  createPurchaseOrderDraft(
+    shop: NexaShop,
+    user: UserProfile,
+    input: {
+      supplierId: string;
+      status?: 'DRAFT_PO' | 'QUOTE_REQUESTED';
+      note?: string;
+      items: Array<{ skuId: string; orderUnit: 'unit' | 'carton'; orderedQty: number }>;
+    },
+  ): { ok: boolean; error?: string; purchaseOrder?: PurchaseOrder } {
+    const supplier = this.state.suppliers.find((s) => s.id === input.supplierId);
+    if (!supplier) {
+      return { ok: false, error: 'Không tìm thấy nhà cung cấp trong Supplier Hub.' };
+    }
+    const lines: PurchaseOrderLine[] = [];
+    for (const item of input.items) {
+      const qty = Math.max(1, Math.min(5000, Math.floor(item.orderedQty)));
+      const found = this.findSku(item.skuId);
+      if (!found) {
+        return { ok: false, error: `Không tìm thấy SKU ${item.skuId} trong Product Hub.` };
+      }
+      const { product, sku } = found;
+      const packPerCarton = this.getPackPerCarton(sku);
+      const effectiveUnit: 'unit' | 'carton' = item.orderUnit === 'carton' && packPerCarton > 1 ? 'carton' : 'unit';
+      const totalUnits = qty * (effectiveUnit === 'carton' ? packPerCarton : 1);
+      const refPrice = sku.referencePriceVnd ?? sku.priceVnd;
+      lines.push({
+        id: `pol-${crypto.randomUUID().slice(0, 8)}`,
+        productId: product.id,
+        variantId: sku.id,
+        skuCode: sku.skuCode,
+        productNameVi: product.nameVi,
+        variantLabel: sku.label,
+        imageUrl: product.imageUrl,
+        orderUnit: effectiveUnit,
+        packPerCarton,
+        orderedQty: qty,
+        totalUnits,
+        referenceUnitPriceVnd: refPrice,
+        wholesaleUnitPriceVnd: null, // NEVER invent wholesale price before supplier approval!
+        lineSubtotalReferenceVnd: refPrice * totalUnits,
+        receivedQty: 0,
+        defectiveQty: 0,
+        shortageQty: totalUnits,
+      });
+    }
+    if (lines.length === 0) {
+      return { ok: false, error: 'Đơn nhập PO cần ít nhất 1 dòng sản phẩm.' };
+    }
+
+    const now = new Date().toISOString();
+    const status: PurchaseOrderStatus = input.status === 'QUOTE_REQUESTED' ? 'QUOTE_REQUESTED' : 'DRAFT_PO';
+    const po: PurchaseOrder = {
+      id: `po-${crypto.randomUUID().slice(0, 8)}`,
+      poCode: `PO-${shop.id.toUpperCase().replace(/[^A-Z0-9]/g, '')}-${Date.now().toString().slice(-5)}`,
+      storeId: shop.id,
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      orderType: 'PURCHASE_ORDER_WHOLESALE',
+      status,
+      lines,
+      totalReferenceValueVnd: lines.reduce((sum, l) => sum + l.lineSubtotalReferenceVnd, 0),
+      totalConfirmedWholesaleVnd: null,
+      moqCheckStatus: 'PENDING_SUPPLIER_MOQ',
+      sentToRealSupplier: false, // Hard-locked false!
+      createdByUserId: user.id,
+      createdByName: user.name,
+      note: input.note?.trim() || undefined,
+      createdAt: now,
+      updatedAt: now,
+      events: [
+        {
+          at: now,
+          status,
+          note:
+            status === 'QUOTE_REQUESTED'
+              ? 'Tạo yêu cầu báo giá nhập hàng (BẢN NHÁP — chưa gửi tới nhà cung cấp thật).'
+              : 'Tạo đơn nhập hàng nháp PO (tách biệt hoàn toàn khỏi đơn bán lẻ).',
+          actor: user.name,
+        },
+      ],
+    };
+
+    this.state.purchaseOrders.unshift(po);
+    this.recordAudit(
+      user.id,
+      user.name,
+      user.activeRole,
+      'PO_DRAFT_CREATED',
+      `${shop.slug}:${po.poCode}`,
+      'SUCCESS',
+      `${lines.length} dòng, supplier=${supplier.id}, sentToRealSupplier=false`,
+    );
+    return { ok: true, purchaseOrder: po };
+  }
+
+  transitionPurchaseOrder(
+    shop: NexaShop,
+    poId: string,
+    targetStatus: 'QUOTE_REQUESTED' | 'CONFIRMED_DRAFT' | 'CANCELLED',
+    user: UserProfile,
+    note?: string,
+  ): { ok: boolean; error?: string; purchaseOrder?: PurchaseOrder } {
+    const po = this.state.purchaseOrders.find((p) => p.id === poId && p.storeId === shop.id);
+    if (!po) return { ok: false, error: 'Không tìm thấy đơn nhập PO trong gian hàng này.' };
+    if (po.status === 'RECEIVED_RECONCILED' || po.status === 'CANCELLED') {
+      return { ok: false, error: 'Không thể đổi trạng thái đơn nhập đã hoàn tất hoặc đã hủy.' };
+    }
+    const now = new Date().toISOString();
+    po.status = targetStatus;
+    po.sentToRealSupplier = false;
+    po.updatedAt = now;
+    po.events.push({
+      at: now,
+      status: targetStatus,
+      note: note?.trim() || `Chuyển trạng thái sang ${targetStatus} (nội bộ bản nháp, chưa gửi NCC thật).`,
+      actor: user.name,
+    });
+    this.recordAudit(user.id, user.name, user.activeRole, 'PO_STATUS_CHANGED', `${shop.slug}:${po.poCode}`, 'SUCCESS', targetStatus);
+    return { ok: true, purchaseOrder: po };
+  }
+
+  receivePurchaseOrder(
+    shop: NexaShop,
+    poId: string,
+    user: UserProfile,
+    receipts: Array<{ lineId: string; receivedQty: number; defectiveQty: number; lotCode?: string; expiryDate?: string; note?: string }>,
+  ): { ok: boolean; error?: string; purchaseOrder?: PurchaseOrder; updatedBuckets?: StoreInventoryBucket[] } {
+    const po = this.state.purchaseOrders.find((p) => p.id === poId && p.storeId === shop.id);
+    if (!po) return { ok: false, error: 'Không tìm thấy đơn nhập PO trong gian hàng này.' };
+    if (po.status === 'CANCELLED') {
+      return { ok: false, error: 'Đơn nhập PO đã bị hủy, không thể nhận hàng.' };
+    }
+
+    const now = new Date().toISOString();
+    const updatedBuckets: StoreInventoryBucket[] = [];
+
+    for (const r of receipts) {
+      const line = po.lines.find((l) => l.id === r.lineId);
+      if (!line) continue;
+      const rec = Math.max(0, Math.min(line.totalUnits, Math.floor(r.receivedQty)));
+      const def = Math.max(0, Math.min(rec, Math.floor(r.defectiveQty)));
+      const goodQty = Math.max(0, rec - def);
+
+      line.receivedQty = rec;
+      line.defectiveQty = def;
+      line.shortageQty = Math.max(0, line.totalUnits - rec);
+      if (r.note) line.note = r.note.trim();
+
+      // Update ONLY THIS store's STORE_OWNED inventory bucket (never touch global Hub stock or other stores!)
+      let bucket = this.state.storeInventoryBuckets.find(
+        (b) => b.storeId === shop.id && b.variantId === line.variantId && b.ownerType === 'STORE_OWNED',
+      );
+      if (!bucket) {
+        bucket = {
+          id: `sib-${crypto.randomUUID().slice(0, 8)}`,
+          storeId: shop.id,
+          productId: line.productId,
+          variantId: line.variantId,
+          skuCode: line.skuCode,
+          productNameVi: line.productNameVi,
+          imageUrl: line.imageUrl,
+          ownerType: 'STORE_OWNED',
+          storeOnHandQty: 0,
+          inboundQty: 0,
+          reservedQty: 0,
+          defectiveQty: 0,
+          expiredQty: 0,
+          lotCode: r.lotCode?.trim() || undefined,
+          expiryDate: r.expiryDate?.trim() || undefined,
+          updatedAt: now,
+        };
+        this.state.storeInventoryBuckets.push(bucket);
+      }
+      bucket.storeOnHandQty += goodQty;
+      bucket.defectiveQty += def;
+      if (r.lotCode?.trim()) bucket.lotCode = r.lotCode.trim();
+      if (r.expiryDate?.trim()) bucket.expiryDate = r.expiryDate.trim();
+      bucket.updatedAt = now;
+      updatedBuckets.push(bucket);
+    }
+
+    const allFullyReceived = po.lines.every((l) => l.receivedQty >= l.totalUnits && l.defectiveQty === 0 && l.shortageQty === 0);
+    po.status = allFullyReceived ? 'RECEIVED_RECONCILED' : 'PARTIALLY_RECEIVED';
+    po.updatedAt = now;
+    po.events.push({
+      at: now,
+      status: po.status,
+      note: allFullyReceived
+        ? 'Đã đối soát đủ hàng & cập nhật tồn kho riêng gian hàng (STORE_OWNED).'
+        : 'Đã ghi nhận đối soát một phần (có thiếu hụt hoặc hàng lỗi tách riêng).',
+      actor: user.name,
+    });
+
+    this.recordAudit(
+      user.id,
+      user.name,
+      user.activeRole,
+      'PO_RECEIVED_RECONCILED',
+      `${shop.slug}:${po.poCode}`,
+      'SUCCESS',
+      `status=${po.status}, bucketsUpdated=${updatedBuckets.length}`,
+    );
+    return { ok: true, purchaseOrder: po, updatedBuckets };
+  }
+
+  adjustStoreInventory(
+    shop: NexaShop,
+    user: UserProfile,
+    input: {
+      variantId: string;
+      qtyDelta: number;
+      defectiveDelta?: number;
+      expiredDelta?: number;
+      lotCode?: string;
+      expiryDate?: string;
+      reason: string;
+    },
+  ): { ok: boolean; error?: string; bucket?: StoreInventoryBucket } {
+    const found = this.findSku(input.variantId);
+    if (!found) return { ok: false, error: 'Không tìm thấy SKU trong hệ sinh thái.' };
+    const { product, sku } = found;
+    const now = new Date().toISOString();
+
+    let bucket = this.state.storeInventoryBuckets.find(
+      (b) => b.storeId === shop.id && b.variantId === sku.id && b.ownerType === 'STORE_OWNED',
+    );
+    if (!bucket) {
+      bucket = {
+        id: `sib-${crypto.randomUUID().slice(0, 8)}`,
+        storeId: shop.id,
+        productId: product.id,
+        variantId: sku.id,
+        skuCode: sku.skuCode,
+        productNameVi: product.nameVi,
+        imageUrl: product.imageUrl,
+        ownerType: 'STORE_OWNED',
+        storeOnHandQty: 0,
+        inboundQty: 0,
+        reservedQty: 0,
+        defectiveQty: 0,
+        expiredQty: 0,
+        updatedAt: now,
+      };
+      this.state.storeInventoryBuckets.push(bucket);
+    }
+    const nextOnHand = bucket.storeOnHandQty + Math.floor(input.qtyDelta);
+    if (nextOnHand < 0) {
+      return { ok: false, error: 'Tồn kho riêng gian hàng không được âm.' };
+    }
+    bucket.storeOnHandQty = nextOnHand;
+    if (input.defectiveDelta) bucket.defectiveQty = Math.max(0, bucket.defectiveQty + Math.floor(input.defectiveDelta));
+    if (input.expiredDelta) bucket.expiredQty = Math.max(0, bucket.expiredQty + Math.floor(input.expiredDelta));
+    if (input.lotCode !== undefined) bucket.lotCode = input.lotCode.trim() || undefined;
+    if (input.expiryDate !== undefined) bucket.expiryDate = input.expiryDate.trim() || undefined;
+    bucket.updatedAt = now;
+
+    this.recordAudit(
+      user.id,
+      user.name,
+      user.activeRole,
+      'STORE_INVENTORY_ADJUSTED',
+      `${shop.slug}:${sku.skuCode}`,
+      'SUCCESS',
+      `delta=${input.qtyDelta}, reason=${input.reason.slice(0, 80)}`,
+    );
+    return { ok: true, bucket };
+  }
+
+  getStoreInventoryView(shop: NexaShop) {
+    // Strictly separate ownership buckets — NEVER sum supplier/hub reference stock into storeOwned!
+    const storeOwned = this.state.storeInventoryBuckets.filter(
+      (b) => b.storeId === shop.id && b.ownerType === 'STORE_OWNED',
+    );
+    const linkedEcosystem = this.state.storeProducts.filter(
+      (sp) => sp.storeId === shop.id && sp.sourceType === 'ECOSYSTEM' && sp.productId,
+    );
+    const nexaHubRef = linkedEcosystem.flatMap((sp) => {
+      const p = this.state.products.find((prod) => prod.id === sp.productId);
+      if (!p) return [];
+      return p.skus.map((sku) => ({
+        productId: p.id,
+        variantId: sku.id,
+        skuCode: sku.skuCode,
+        productNameVi: p.nameVi,
+        imageUrl: p.imageUrl,
+        ownerType: 'NEXA_HUB_REF' as const,
+        availability: sku.availability || 'UNVERIFIED',
+        isDemo: p.isDemo !== false,
+        hubStockDisplay:
+          p.isDemo !== false ? Math.max(0, sku.stockQty - sku.reservedQty) : null, // Never fake real brand stock!
+        noteVi:
+          p.isDemo !== false
+            ? 'Tồn kho mô phỏng NEXA Hub (chỉ tham chiếu, không thuộc sở hữu gian hàng).'
+            : 'Chờ xác nhận tồn kho thật từ kho NEXA.',
+      }));
+    });
+    const supplierRef = this.state.suppliers.map((sup) => ({
+      supplierId: sup.id,
+      supplierName: sup.name,
+      ownerType: 'SUPPLIER_REF' as const,
+      verificationStatus: sup.status,
+      priceListStatus: sup.priceListStatus || 'PENDING_SUPPLIER_MASTER',
+      noteVi: 'Chưa kết nối API tồn kho nhà cung cấp thật (fail-closed).',
+    }));
+
+    return {
+      storeOwned,
+      nexaHubRef,
+      supplierRef,
+      separationNote:
+        'Ba nhóm tồn kho (Gian hàng sở hữu · Tham chiếu NEXA Hub · Tham chiếu NCC) luôn tách bạch và KHÔNG cộng dồn.',
+    };
+  }
+
+  getStoreDashboardSummary(shop: NexaShop) {
+    const mix = this.getStoreMixSummary(shop);
+    const poList = this.state.purchaseOrders.filter((p) => p.storeId === shop.id);
+    const retailOrders = this.state.orders.filter((o) => o.shopSlug === shop.slug);
+    const storeOwnedBuckets = this.state.storeInventoryBuckets.filter(
+      (b) => b.storeId === shop.id && b.ownerType === 'STORE_OWNED',
+    );
+    const customProducts = this.state.storeCustomProducts.filter((c) => c.storeId === shop.id);
+
+    return {
+      storeId: shop.id,
+      storeSlug: shop.slug,
+      storeName: shop.name,
+      storeStatus: shop.status,
+      counts: {
+        visibleProducts: mix.total,
+        ecosystemLinked: mix.ecosystemCount,
+        customPrivate: customProducts.length,
+        poDraftsTotal: poList.length,
+        poOpenCount: poList.filter((p) => !['RECEIVED_RECONCILED', 'CANCELLED'].includes(p.status)).length,
+        storeOwnedSkus: storeOwnedBuckets.length,
+        storeOwnedOnHandUnits: storeOwnedBuckets.reduce((s, b) => s + b.storeOnHandQty, 0),
+        storeOwnedDefectiveUnits: storeOwnedBuckets.reduce((s, b) => s + b.defectiveQty, 0),
+        retailOrdersDemoCount: retailOrders.length,
+      },
+      metricsHonesty: {
+        actualRevenueVnd: null,
+        actualOrdersCount: null,
+        actualCommissionVnd: null,
+        noteVi: 'Chưa có doanh thu hoặc đơn hàng thật trong PREVIEW_DEMO. Không hiển thị số liệu doanh thu/hoa hồng giả.',
+      },
+      rewardsStatus: {
+        status: 'LOCKED_PENDING_APPROVAL' as const,
+        noteVi: 'NEXA Rewards / Điểm tích lũy / CTV F1-F2 / Coin / Token đang khóa chờ Owner phê duyệt chính sách.',
+      },
+      businessModeResponsibilities: this.state.businessModeResponsibilities,
+      policies: this.state.storePolicies,
+    };
+  }
+
+  generateMarketingDraft(
+    shop: NexaShop,
+    input: { channel: 'facebook' | 'zalo' | 'product_intro'; productId?: string; tone?: 'friendly' | 'concise' },
+  ): StoreMarketingDraft {
+    const storeUrl = `https://nexalife-nine.vercel.app/s/${shop.slug}`;
+    const prod = input.productId ? this.state.products.find((p) => p.id === input.productId) : undefined;
+    const priceLabel = prod?.skus[0]?.priceVnd
+      ? `${prod.skus[0].priceVnd.toLocaleString('vi-VN')} ₫ (giá tham khảo)`
+      : 'đang cập nhật giá xác thực';
+
+    if (input.channel === 'zalo') {
+      return {
+        channel: 'zalo',
+        title: prod ? `Tin nhắn Zalo: ${prod.nameVi}` : `Giới thiệu ${shop.name}`,
+        body: prod
+          ? `Chào anh/chị! ${shop.name} hiện có giới thiệu sản phẩm ${prod.nameVi} (${priceLabel}). Mọi thông tin nguồn gốc & quy cách xem tại ${storeUrl} nhé ạ. Lưu ý: bản xem trước đang mở tra cứu, chưa thu tiền online.`
+          : `Chào anh/chị! Em gửi link gian hàng ${shop.name} tại ${storeUrl} để anh/chị tiện xem danh mục hàng thiết yếu, cà phê và chăm sóc gia đình nhé ạ.`,
+        hashtags: ['#NEXALife', '#TapHoa0d'],
+        autoPublished: false,
+        mode: 'RULE_BASED_DRAFT_ONLY',
+      };
+    }
+
+    if (input.channel === 'product_intro' && prod) {
+      const variants = prod.skus.map((s) => s.label).join(' · ');
+      return {
+        channel: 'product_intro',
+        title: `Mô tả ngắn: ${prod.nameVi}`,
+        body: `${prod.nameVi}\nQuy cách hiện có: ${variants}.\nGiá tham khảo: ${priceLabel}.\nNguồn hồ sơ: ${prod.brandId === 'br-roar' ? 'ROAR Coffee' : prod.brandId === 'br-onlin' ? 'ONLIN' : prod.brandId === 'br-pure' ? 'PURE Oils' : prod.brandId === 'br-dnf' ? 'Dalat Natural Food' : 'NEXA DEMO'}.\nXem chi tiết tại: ${storeUrl}`,
+        hashtags: ['#NEXALife', `#${prod.brandId.replace('br-', '').toUpperCase()}`],
+        autoPublished: false,
+        mode: 'RULE_BASED_DRAFT_ONLY',
+      };
+    }
+
+    return {
+      channel: 'facebook',
+      title: prod ? `Bài đăng Facebook: ${prod.nameVi}` : `Ra mắt bản xem trước ${shop.name}`,
+      body: prod
+        ? `🌟 ${prod.nameVi} đã có mặt trên danh mục ${shop.name}!\n\n📌 Điểm nổi bật theo hồ sơ nguồn: ${prod.shortDescription || prod.specSummary}\n💵 Giá tham khảo: ${priceLabel}\n🔗 Xem ngay: ${storeUrl}\n\n(Bản nháp tạo bằng mẫu tự động cục bộ — vui lòng kiểm tra lại giá/tồn kho thật trước khi đăng.)`
+        : `🏡 Chào đón ghé thăm ${shop.name} — mô hình gian hàng Tạp hóa 0đ kết nối kho hàng hệ sinh thái NEXA LIFE.\n\nKhám phá cà phê ROAR, chăm sóc nhà cửa ONLIN, tinh dầu PURE và nông sản sấy Đà Lạt Tự Nhiên.\n🔗 Link gian hàng: ${storeUrl}\n\n(Lưu ý: đây là bản nháp nội dung để chủ gian hàng tự duyệt và đăng.)`,
+      hashtags: ['#NEXALife', '#TapHoa0d', '#HangThietYeu'],
+      autoPublished: false,
+      mode: 'RULE_BASED_DRAFT_ONLY',
+    };
+  }
+
+  queryBusinessAssistant(shop: NexaShop, rawQuery: string) {
+    const q = rawQuery.trim().toLowerCase();
+    const mix = this.getStoreMixSummary(shop);
+    const owned = this.state.storeInventoryBuckets.filter((b) => b.storeId === shop.id && b.ownerType === 'STORE_OWNED');
+    const lowStock = owned.filter((b) => b.storeOnHandQty <= 5);
+    const openPos = this.state.purchaseOrders.filter(
+      (p) => p.storeId === shop.id && !['RECEIVED_RECONCILED', 'CANCELLED'].includes(p.status),
+    );
+
+    const insights: Array<{ topic: string; summary: string; actionHint: string }> = [];
+
+    if (!q || /(danh mục|bày|gợi ý|mở bán|chọn hàng)/.test(q)) {
+      insights.push({
+        topic: 'Cơ cấu danh mục hiện tại',
+        summary: `Gian hàng đang bày ${mix.ecosystemCount} sản phẩm Hệ sinh thái (${mix.ecosystemPct}%) và ${mix.customCount} sản phẩm riêng (${mix.customPct}%).`,
+        actionHint: 'Nên tách nhóm thực phẩm (ROAR, Dalat Natural Food) khỏi nhóm hóa phẩm gia dụng (ONLIN) khi sắp xếp combo.',
+      });
+    }
+    if (!q || /(nhập|tồn|hết hàng|po|bổ sung)/.test(q)) {
+      insights.push({
+        topic: 'Gợi ý bổ sung tồn kho (STORE_OWNED)',
+        summary:
+          owned.length === 0
+            ? 'Chưa ghi nhận tồn kho riêng STORE_OWNED nào trong gian hàng này.'
+            : lowStock.length > 0
+              ? `Có ${lowStock.length} SKU tồn kho riêng ≤ 5 đơn vị (${lowStock.slice(0, 3).map((b) => b.skuCode).join(', ')}).`
+              : `Tất cả ${owned.length} SKU tồn kho riêng hiện đều > 5 đơn vị.`,
+        actionHint:
+          openPos.length > 0
+            ? `Đang có ${openPos.length} đơn nhập PO nháp chưa hoàn tất đối soát.`
+            : 'Bạn có thể mở tab "Kho nguồn & Đơn nhập (PO)" để tạo bản nháp yêu cầu báo giá.',
+      });
+    }
+    if (!q || /(lãi|lợi nhuận|giá|chiết khấu|hòa vốn|margin)/.test(q)) {
+      insights.push({
+        topic: 'Kiểm soát biên lợi nhuận',
+        summary: 'Hệ thống không tự áp giá sỉ hoặc tỷ lệ hoa hồng trước khi Owner duyệt bảng giá chính thức.',
+        actionHint: 'Dùng tab "Lợi nhuận & Tiếp thị" → tự nhập giá vốn/phí ship thực tế để máy chủ tính integer VND và điểm hòa vốn.',
+      });
+    }
+    if (!q || /(combo|quà|tết|văn phòng)/.test(q)) {
+      insights.push({
+        topic: 'Gợi ý phối combo an toàn',
+        summary: 'Có thể ghép ROAR Coffee + Dalat Natural Food (nhóm thực phẩm/uống) hoặc nhóm vệ sinh nhà cửa ONLIN riêng.',
+        actionHint: 'Tuyệt đối không ghép hóa phẩm tẩy rửa chung với thực phẩm hoặc tinh dầu ăn uống.',
+      });
+    }
+
+    return {
+      mode: 'DETERMINISTIC_BUSINESS_ASSISTANT',
+      autoExecuted: false,
+      disclaimerVi:
+        'Trợ lý vận hành cục bộ miễn phí (không gọi AI trả phí, không tự tạo đơn PO, không tự đổi giá và không bịa doanh thu).',
+      reply: `Tóm tắt nhanh cho "${shop.name}" dựa trên dữ liệu hiện tại của gian hàng (câu hỏi: "${rawQuery.trim() || 'tổng quan vận hành'}").`,
+      insights,
     };
   }
 }

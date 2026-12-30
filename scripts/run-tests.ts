@@ -617,4 +617,95 @@ test('Public catalog metadata contains zero owner email leaks', () => {
   assert.equal(combined.includes('taminhnghia.com@gmail.com'), false);
 });
 
+test('V3.4 PO draft + receive reconciles ONLY target store STORE_OWNED bucket and never sends to real supplier', () => {
+  store.resetDemo();
+  const shopA = store.state.shops.find((s) => s.id === 'sh-03')!;
+  const shopB = store.state.shops.find((s) => s.id === 'sh-02')!;
+  const ownerA = store.state.users.find((u) => u.id === shopA.ownerUserId)!;
+  const retailOrdersBefore = store.state.orders.length;
+
+  const created = store.createPurchaseOrderDraft(shopA, ownerA, {
+    supplierId: 'sup-dnf',
+    status: 'QUOTE_REQUESTED',
+    note: 'Kiểm thử PO V3.4',
+    items: [{ skuId: 'DNF-1016-GOI-100G', orderUnit: 'unit', orderedQty: 12 }],
+  });
+  assert.equal(created.ok, true);
+  const po = created.purchaseOrder!;
+  assert.equal(po.orderType, 'PURCHASE_ORDER_WHOLESALE');
+  assert.equal(po.sentToRealSupplier, false);
+  assert.equal(po.lines[0].wholesaleUnitPriceVnd, null);
+  assert.equal(store.state.orders.length, retailOrdersBefore, 'PO must NOT mix into retail orders');
+
+  const received = store.receivePurchaseOrder(shopA, po.id, ownerA, [
+    { lineId: po.lines[0].id, receivedQty: 10, defectiveQty: 2, lotCode: 'LOT-TEST-01', expiryDate: '2027-06' },
+  ]);
+  assert.equal(received.ok, true);
+  assert.equal(received.purchaseOrder!.status, 'PARTIALLY_RECEIVED');
+
+  const invA = store.getStoreInventoryView(shopA);
+  const invB = store.getStoreInventoryView(shopB);
+  const bucketA = invA.storeOwned.find((b) => b.variantId === 'DNF-1016-GOI-100G');
+  assert.ok(bucketA);
+  assert.equal(bucketA!.storeOnHandQty, 8, 'Good qty must equal received(10) - defective(2)');
+  assert.equal(bucketA!.defectiveQty, 2);
+  assert.equal(invB.storeOwned.length, 0, 'Store B must NOT receive Store A PO inventory');
+});
+
+test('V3.4 Margin & breakeven engine computes exact integer VND without inventing rates', () => {
+  const res = store.calculateStoreMargin({
+    sellingPriceVnd: 100000,
+    unitCostVnd: 65000,
+    quantity: 10,
+    shippingCostVnd: 50000,
+    handlingFeeVnd: 0,
+    commissionPct: 5,
+    fixedCostVnd: 250000,
+  });
+  assert.equal(res.mode, 'PROJECTED_ESTIMATE_ONLY');
+  assert.equal(res.revenueVnd, 1000000);
+  assert.equal(res.cogsVnd, 650000);
+  assert.equal(res.commissionVnd, 50000);
+  assert.equal(res.grossProfitVnd, 350000);
+  assert.equal(res.netAfterCostsVnd, 0);
+  assert.equal(res.contributionPerUnitVnd, 25000);
+  assert.equal(res.breakEvenUnits, 10);
+});
+
+test('V3.4/V3.5 Multi-tenant isolation, live Hub inheritance, and locked responsibility matrix', () => {
+  store.resetDemo();
+  const shopA = store.state.shops.find((s) => s.id === 'sh-03')!;
+  const shopB = store.state.shops.find((s) => s.id === 'sh-02')!;
+  const ownerA = store.state.users.find((u) => u.id === shopA.ownerUserId)!;
+  const ownerB = store.state.users.find((u) => u.id === shopB.ownerUserId)!;
+
+  assert.equal(store.isStoreOwnerOrMember(shopA, ownerA), true);
+  assert.equal(store.isStoreOwnerOrMember(shopA, ownerB), false, 'Owner B must be blocked from Store A');
+  assert.equal(store.isStoreOwnerOrMember(shopB, ownerA), false, 'Owner A must be blocked from Store B');
+
+  const masterCountBefore = store.state.products.length;
+  store.linkEcosystemProduct(shopA.id, 'roar-1', { isFeatured: true, sortOrder: 0 });
+  store.linkEcosystemProduct(shopB.id, 'roar-1', { isFeatured: false, sortOrder: 3 });
+  assert.equal(store.state.products.length, masterCountBefore, 'Shared Hub product must never duplicate');
+
+  // Mutate Hub master name -> both stores live-inherit without losing store settings
+  const masterRoar = store.state.products.find((p) => p.id === 'roar-1')!;
+  const origName = masterRoar.nameVi;
+  masterRoar.nameVi = `${origName} [SYNC-TEST]`;
+  const catA = store.resolveStorefrontCatalog(shopA, true).find((i) => i.productId === 'roar-1')!;
+  const catB = store.resolveStorefrontCatalog(shopB, true).find((i) => i.productId === 'roar-1')!;
+  assert.equal(catA.nameVi, masterRoar.nameVi);
+  assert.equal(catB.nameVi, masterRoar.nameVi);
+  assert.equal(catA.isFeatured, true);
+  assert.equal(catB.isFeatured, false);
+  masterRoar.nameVi = origName;
+
+  for (const m of store.state.businessModeResponsibilities) {
+    assert.equal(m.approvalStatus, 'LOCKED_PENDING_OWNER_APPROVAL');
+  }
+  const biz = store.queryBusinessAssistant(shopA, 'gợi ý nhập hàng và combo');
+  assert.equal(biz.autoExecuted, false);
+  assert.ok(biz.insights.length >= 2);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

@@ -539,6 +539,12 @@ export interface NexaShop {
   featuredProductIds: string[];
   phoneMask: string;
   openingHours?: string;
+  // V3.5 Existing Grocery Digitalization & Local Commerce
+  keepExistingBrand?: boolean;
+  zaloContact?: string;
+  supportsPickup?: boolean;
+  supportsLocalDelivery?: boolean;
+  referralCode?: string;
   ordersCountDemo: number;
   returningRatePctDemo: number | null;
   createdAt: string;
@@ -652,6 +658,17 @@ export interface SupplierRecord {
   status: 'DEMO_ACTIVE' | 'PENDING_REVIEW';
   contractStatus: 'DRAFT';
   skuCount: number;
+  // V3.4 Supplier Hub fields (never invent unverified values!)
+  legalEntity?: string;
+  brandIds?: string[];
+  contactSummary?: string;
+  website?: string;
+  moqNote?: string;
+  leadTimeNote?: string;
+  returnPolicyNote?: string;
+  legalDocsStatus?: 'PENDING_VERIFICATION' | 'PARTIAL_PROFILE_ONLY' | 'DEMO';
+  priceListStatus?: 'PENDING_SUPPLIER_MASTER' | 'WEBSITE_REF_ONLY' | 'PDF_REF_ONLY' | 'DEMO';
+  serviceRegions?: string[];
 }
 
 export interface WarehouseHub {
@@ -1026,4 +1043,123 @@ export interface ResolvedStorefrontItem {
   }>;
   customProductMeta?: Pick<StoreCustomProduct, 'supplierSource' | 'deliveryMethod' | 'legalNote' | 'hubSubmissionStatus'>;
 }
+
+// ============================================================================
+// V3.4 Distribution Network, Supplier Hub, Purchase Orders & Margin Engine
+// ============================================================================
+export type PurchaseOrderStatus =
+  | 'DRAFT_PO'
+  | 'QUOTE_REQUESTED'
+  | 'CONFIRMED_DRAFT'
+  | 'INBOUND_PENDING'
+  | 'PARTIALLY_RECEIVED'
+  | 'RECEIVED_RECONCILED'
+  | 'CANCELLED';
+
+export interface PurchaseOrderLine {
+  id: string;
+  productId: string;
+  variantId: string;
+  skuCode: string;
+  productNameVi: string;
+  variantLabel: string;
+  imageUrl?: string;
+  orderUnit: 'unit' | 'carton';
+  packPerCarton: number;
+  orderedQty: number; // Number of units or cartons
+  totalUnits: number; // orderedQty * (orderUnit === 'carton' ? packPerCarton : 1)
+  referenceUnitPriceVnd: number;
+  wholesaleUnitPriceVnd: number | null; // Null until verified supplier wholesale price list is approved!
+  lineSubtotalReferenceVnd: number;
+  receivedQty: number;
+  defectiveQty: number;
+  shortageQty: number;
+  note?: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poCode: string;
+  storeId: string;
+  supplierId: string;
+  supplierName: string;
+  orderType: 'PURCHASE_ORDER_WHOLESALE'; // Strictly separated from retail Orders!
+  status: PurchaseOrderStatus;
+  lines: PurchaseOrderLine[];
+  totalReferenceValueVnd: number;
+  totalConfirmedWholesaleVnd: number | null;
+  moqCheckStatus: 'PENDING_SUPPLIER_MOQ' | 'PASSED_DRAFT';
+  sentToRealSupplier: false; // Hard-locked false in pilot/preview!
+  createdByUserId: string;
+  createdByName: string;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+  events: Array<{ at: string; status: PurchaseOrderStatus; note: string; actor: string }>;
+}
+
+export interface StoreInventoryBucket {
+  id: string;
+  storeId: string;
+  productId: string;
+  variantId: string;
+  skuCode: string;
+  productNameVi: string;
+  imageUrl?: string;
+  ownerType: 'STORE_OWNED' | 'NEXA_HUB_REF' | 'SUPPLIER_REF';
+  storeOnHandQty: number;
+  inboundQty: number;
+  reservedQty: number;
+  defectiveQty: number;
+  expiredQty: number;
+  lotCode?: string;
+  expiryDate?: string;
+  updatedAt: string;
+}
+
+export interface BusinessModeResponsibility {
+  mode: StoreBusinessMode;
+  labelVi: string;
+  seller: string;
+  supplier: string;
+  inventoryHolder: string;
+  deliveryOwner: string;
+  paymentCollector: string;
+  returnOwner: string;
+  approvalStatus: 'LOCKED_PENDING_OWNER_APPROVAL';
+}
+
+export interface MarginCalcInput {
+  sellingPriceVnd: number;
+  unitCostVnd: number; // User-supplied or approved wholesale price; NEVER invented!
+  quantity: number;
+  shippingCostVnd: number;
+  handlingFeeVnd: number;
+  commissionPct: number;
+  fixedCostVnd?: number;
+}
+
+export interface MarginCalcResult {
+  mode: 'PROJECTED_ESTIMATE_ONLY';
+  revenueVnd: number;
+  cogsVnd: number;
+  commissionVnd: number;
+  grossProfitVnd: number;
+  netAfterCostsVnd: number;
+  grossMarginPct: number;
+  netMarginPct: number;
+  contributionPerUnitVnd: number;
+  breakEvenUnits: number | null;
+  disclaimerVi: string;
+}
+
+export interface StoreMarketingDraft {
+  channel: 'facebook' | 'zalo' | 'product_intro';
+  title: string;
+  body: string;
+  hashtags: string[];
+  autoPublished: false;
+  mode: 'RULE_BASED_DRAFT_ONLY';
+}
+
 

@@ -1,24 +1,26 @@
-# NEXA — Danh mục Kiểm tra trước Go-Live (Go-Live Checklist)
+# GO LIVE CHECKLIST — NEXA LIFE V3.5
 
-> Chế độ hiện tại: **`PREVIEW_DEMO`** — **CHƯA SẴN SÀNG NHẬN TIỀN THẬT**.
+## A. Mã nguồn & Bảo mật (`CODE FIRST`)
+- [x] Shared Product Hub 198 SP / 288 SKU không trùng ID/SKU.
+- [x] Hierarchy ONLIN đúng chuẩn (`pl-onlin` 77, `pl-kittdy` 2, `pl-yuri` 1).
+- [x] 44/44 unit & business-rule tests PASS (`scripts/run-tests.ts`).
+- [x] Multi-tenant cross-store `403 Forbidden` & audit log trên toàn bộ API gian hàng.
+- [x] Không lộ `costVnd` hoặc email Owner ở endpoint công khai.
+- [x] Pagination ở `/api/shops` và `/api/hub/products`.
+- [x] `sentToRealSupplier === false`, `autoPublished === false`, `autoExecuted === false`.
+- [x] Toàn bộ cờ thương mại, thanh toán, gửi tin ngoài, AI trả phí, F1/F2, Coin, Token, NEXO, quỹ cộng đồng, SEO indexing giữ `OFF`.
+- [ ] **BLOCKER**: Gỡ `/public/assets/aistudio/` khỏi thư mục public trước khi deploy production.
 
-## A. Quyền sở hữu & Tài khoản (TIM thực hiện)
-- [ ] Xác minh quyền sở hữu tài khoản `taminhnghia.com@gmail.com` trên GitHub, Vercel, Supabase, tên miền và PayOS.
-- [ ] Xác thực Auth User ID thật phía server cho Owner (`PENDING_SERVER_AUTH_VERIFICATION`).
-- [ ] Thay file vector logo placeholder bằng file gốc từ TIM.
+## B. Hạ tầng & Dịch vụ ngoài (`SERVICES LAST`)
+- [ ] Đồng bộ code sang GitHub `main` & xác nhận CI xanh.
+- [ ] Kết nối Supabase PostgreSQL + xác minh đọc/ghi thật (`verifiedRead=true`, `verifiedWrite=true`) + kiểm thử RLS.
+- [ ] Áp dụng composite indexes cho quy mô mở rộng (xem `SCALABILITY_TEST_REPORT.md`).
+- [ ] Cấu hình Google OAuth / Zalo OAuth v4 / OTP thật.
+- [ ] Cấu hình backup & recovery định kỳ.
 
-## B. Hạ tầng & Cơ sở dữ liệu
-- [ ] Tạo dự án Supabase và chạy `supabase/migrations/001_nexa_core_schema.sql`.
-- [ ] Kích hoạt và kiểm thử Row Level Security (RLS) trên toàn bộ bảng.
-- [ ] Cấu hình đầy đủ biến môi trường trên Vercel theo `.env.vercel.example` (không commit secret).
-- [ ] Kết nối lớp dữ liệu server tới Supabase thay cho in-memory store.
-
-## C. Thanh toán & Thương mại
-- [ ] Ký hợp đồng PayOS chính thức và cấu hình webhook xác thực chữ ký HMAC.
-- [ ] Kiểm thử end-to-end luồng tạo đơn → thanh toán → webhook trùng lặp (idempotency) → hoàn tiền.
-- [ ] Kiểm duyệt dữ liệu thật: danh mục sản phẩm, giá bán, tồn kho, ảnh chụp thật.
-
-## D. Pháp lý, Bảo mật & SEO
-- [ ] Phê duyệt chính sách bảo mật, điều khoản sử dụng, chính sách hoàn trả và quy chế đối tác/F1-F2.
-- [ ] Kiểm toán bảo mật & thiết lập rate limiting + cảnh báo lỗi.
-- [ ] Chỉ gỡ `noindex, nofollow` và bật cờ lập chỉ mục khi đã sẵn sàng công khai.
+## C. Dữ liệu & Chính sách (`LIVE PILOT → COMMERCIAL GO LIVE`)
+- [ ] Nhận bảng giá sỉ, MOQ, VAT, tồn kho thật từ 4 thương hiệu nguồn.
+- [ ] Nhận Excel gốc `BBG_HP_ONLIN_05072025.xlsx` và ảnh packshot PURE/ONLIN.
+- [ ] Owner phê duyệt ma trận trách nhiệm (`businessModeResponsibilities`) & chính sách đổi trả.
+- [ ] Owner phê duyệt khởi động Pilot 100 cửa hàng tạp hóa (`GROCERY_NETWORK_PILOT_PLAN.md`).
+- [ ] Kiểm thử trên thiết bị Android & iOS thật (cài PWA, chia sẻ QR, tạo gian hàng 3–5 phút).

@@ -3,13 +3,31 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { hashPassword, haversineKm, store, verifyPassword } from './store.ts';
+import {
+  buildZaloAuthorizeUrl,
+  consumePkceState,
+  createDefaultCommunicationPrefs,
+  createPkceState,
+  generateNexaId,
+  getAuthProviderStatuses,
+  getRequiredEnvKeys,
+  isProviderConfigured,
+  verifyZaloWebhookSignature,
+} from './authProviders.ts';
 import type { OrderStatus, UserProfile, UserRole } from '../src/shared/types.ts';
 
 const PUBLIC_DEMO_IDS = new Set(['usr-customer-a', 'usr-customer-b']);
 const isPublicDemoPersona = (user: UserProfile) => user.isDemo && !user.isOwnerBootstrap && PUBLIC_DEMO_IDS.has(user.id) && user.roles.every(role => role === 'customer' || role === 'creator');
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      (req as Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+    },
+  }),
+);
 
 // Security headers for pilot / preview (noindex enforced)
 app.use((_req, res, next) => {
@@ -160,8 +178,14 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(409).json({ error: 'EMAIL_EXISTS', message: 'Email đã được sử dụng.' });
   }
   const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  const now = new Date().toISOString();
+  let nexaId = generateNexaId();
+  while (store.state.users.some((u) => u.nexaId === nexaId)) {
+    nexaId = generateNexaId();
+  }
   const newUser: UserProfile = {
     id,
+    nexaId,
     name: parsed.data.name,
     email: emailLower,
     phone: '',
@@ -171,6 +195,9 @@ app.post('/api/auth/register', (req, res) => {
     isVerified: false,
     city: parsed.data.city || 'TP.HCM',
     district: parsed.data.district || 'Bình Thạnh',
+    onboardingCompleted: false,
+    lastLoginMethod: 'password',
+    linkedIdentities: [],
     referralCode: `NX-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
     consents: {
       marketing: false,
@@ -178,9 +205,10 @@ app.post('/api/auth/register', (req, res) => {
       analytics: false,
       locationSharing: false,
       reorderReminders: false,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     },
-    createdAt: new Date().toISOString(),
+    communicationPrefs: createDefaultCommunicationPrefs(now),
+    createdAt: now,
   };
   store.state.users.push(newUser);
   store.state.passwordHashes[id] = hashPassword(parsed.data.password);
@@ -241,6 +269,359 @@ app.patch('/api/account/consents', (req, res) => {
   user.consents = { ...user.consents, ...parsed.data, updatedAt: new Date().toISOString() };
   store.recordAudit(user.id, user.name, user.activeRole, 'CONSENT_UPDATED', 'account', 'SUCCESS', JSON.stringify(parsed.data));
   return res.json({ user });
+});
+
+// ============================================================================
+// One-Touch Auth Status, Honest Unconfigured Guards & Official Zalo OAuth v4
+// ============================================================================
+app.get('/api/auth/providers', (_req, res) => {
+  return res.json({
+    providers: getAuthProviderStatuses(),
+    note: 'Các dịch vụ chưa cấu hình biến môi trường sẽ trả trạng thái NOT_CONFIGURED trung thực (không giả lập đăng nhập thật).',
+  });
+});
+
+app.get('/api/auth/zalo/start', (req, res) => {
+  if (!isProviderConfigured('zalo')) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: 'zalo',
+      requiredEnvKeys: getRequiredEnvKeys('zalo'),
+      message: 'Zalo Login (OAuth v4 + PKCE) chưa được cấu hình trên máy chủ. Không giả lập đăng nhập thành công.',
+    });
+  }
+  const linkUser = getBearerUser(req);
+  const { state, codeChallenge } = createPkceState('zalo', linkUser?.id);
+  const authorizeUrl = buildZaloAuthorizeUrl(state, codeChallenge);
+  return res.json({ provider: 'zalo', authorizeUrl, state });
+});
+
+app.get('/api/auth/zalo/callback', async (req, res) => {
+  if (!isProviderConfigured('zalo')) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: 'zalo',
+      message: 'Zalo Login chưa được cấu hình trên máy chủ.',
+    });
+  }
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  if (!code || !state) {
+    return res.status(400).json({ error: 'INVALID_CALLBACK', message: 'Thiếu code hoặc state từ Zalo OAuth v4.' });
+  }
+  const pkce = consumePkceState(state, 'zalo');
+  if (!pkce) {
+    return res.status(400).json({ error: 'INVALID_STATE', message: 'Phiên xác thực Zalo hết hạn hoặc không hợp lệ.' });
+  }
+  try {
+    const body = new URLSearchParams({
+      app_id: process.env.ZALO_APP_ID || '',
+      code,
+      grant_type: 'authorization_code',
+      code_verifier: pkce.codeVerifier,
+    });
+    const tokenRes = await fetch('https://oauth.zaloapp.com/v4/access_token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        secret_key: process.env.ZALO_APP_SECRET || '',
+      },
+      body,
+    });
+    if (!tokenRes.ok) {
+      return res.status(502).json({ error: 'ZALO_EXCHANGE_FAILED', message: 'Không thể trao đổi mã xác thực Zalo OAuth v4.' });
+    }
+    return res.status(501).json({
+      error: 'SUPABASE_LINK_REQUIRED',
+      message: 'Đã xác thực bước OAuth v4 PKCE. Cần kết nối Supabase Auth để tạo/liên kết tài khoản bền vững.',
+    });
+  } catch {
+    return res.status(502).json({ error: 'ZALO_NETWORK_ERROR', message: 'Lỗi kết nối tới Zalo OAuth v4.' });
+  }
+});
+
+app.post('/api/auth/google/start', (_req, res) => {
+  if (!isProviderConfigured('google')) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: 'google',
+      requiredEnvKeys: getRequiredEnvKeys('google'),
+      message: 'Google One Tap / OAuth chưa được cấu hình. Không giả lập đăng nhập thành công.',
+    });
+  }
+  return res.status(501).json({
+    error: 'SUPABASE_LINK_REQUIRED',
+    provider: 'google',
+    message: 'Cần hoàn tất liên kết Supabase Google OAuth provider trước khi đăng nhập thật.',
+  });
+});
+
+app.post('/api/auth/otp/phone/request', (req, res) => {
+  const parsed = z.object({ phone: z.string().trim().min(8).max(20) }).safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'INVALID_PHONE', message: 'Vui lòng nhập số điện thoại hợp lệ.' });
+  }
+  if (!isProviderConfigured('phone_otp')) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: 'phone_otp',
+      requiredEnvKeys: getRequiredEnvKeys('phone_otp'),
+      message: 'Dịch vụ gửi SMS/ZBS OTP chưa được cấu hình. Chưa gửi mã xác thực thật.',
+    });
+  }
+  return res.status(501).json({
+    error: 'PROVIDER_NOT_CONNECTED',
+    provider: 'phone_otp',
+    message: 'Cần hoàn tất tích hợp nhà cung cấp OTP được phê duyệt.',
+  });
+});
+
+app.post('/api/auth/otp/email/request', (req, res) => {
+  const parsed = z.object({ email: z.string().trim().email() }).safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'INVALID_EMAIL', message: 'Vui lòng nhập email hợp lệ.' });
+  }
+  if (!isProviderConfigured('email_otp')) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: 'email_otp',
+      requiredEnvKeys: getRequiredEnvKeys('email_otp'),
+      message: 'Dịch vụ gửi Email Magic Link / OTP chưa được cấu hình. Chưa gửi email thật.',
+    });
+  }
+  return res.status(501).json({
+    error: 'PROVIDER_NOT_CONNECTED',
+    provider: 'email_otp',
+    message: 'Cần hoàn tất tích hợp nhà cung cấp Email được phê duyệt.',
+  });
+});
+
+// ============================================================================
+// Intelligent Onboarding, Profile & Linked Identities
+// ============================================================================
+app.patch('/api/account/profile', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    name: z.string().trim().min(2).max(80).optional(),
+    city: z.string().trim().min(2).max(50).optional(),
+    district: z.string().trim().min(2).max(50).optional(),
+    primaryNeed: z.enum(['family', 'personal', 'office', 'student_room']).optional(),
+    preferredCategories: z.array(z.string().max(40)).max(8).optional(),
+    onboardingCompleted: z.boolean().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'INVALID_PROFILE', message: 'Thông tin hồ sơ chưa hợp lệ.' });
+  }
+  store.ensureNexaId(user);
+  if (parsed.data.name !== undefined) user.name = parsed.data.name;
+  if (parsed.data.city !== undefined) user.city = parsed.data.city;
+  if (parsed.data.district !== undefined) user.district = parsed.data.district;
+  if (parsed.data.primaryNeed !== undefined) user.primaryNeed = parsed.data.primaryNeed;
+  if (parsed.data.preferredCategories !== undefined) user.preferredCategories = parsed.data.preferredCategories;
+  if (parsed.data.onboardingCompleted !== undefined) user.onboardingCompleted = parsed.data.onboardingCompleted;
+
+  store.recordAudit(user.id, user.name, user.activeRole, 'PROFILE_UPDATED', user.nexaId, 'SUCCESS', 'Cập nhật hồ sơ & onboarding (không yêu cầu mật khẩu)');
+  return res.json({ user });
+});
+
+app.get('/api/account/identities', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  return res.json({
+    nexaId: store.ensureNexaId(user),
+    linkedIdentities: user.linkedIdentities || [],
+    providers: getAuthProviderStatuses(),
+  });
+});
+
+app.post('/api/account/identities/link-request', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z.object({ provider: z.enum(['google', 'zalo', 'phone_otp', 'email_otp']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_PROVIDER' });
+  if (!isProviderConfigured(parsed.data.provider)) {
+    return res.status(503).json({
+      error: 'PROVIDER_NOT_CONFIGURED',
+      provider: parsed.data.provider,
+      requiredEnvKeys: getRequiredEnvKeys(parsed.data.provider),
+      message: 'Cần cấu hình dịch vụ xác thực trước khi liên kết phương thức đăng nhập mới. Không gộp tài khoản khi chưa xác minh quyền sở hữu.',
+    });
+  }
+  return res.status(501).json({
+    error: 'VERIFICATION_FLOW_REQUIRED',
+    provider: parsed.data.provider,
+    message: 'Cần hoàn tất xác minh quyền sở hữu qua nhà cung cấp chính thức.',
+  });
+});
+
+// ============================================================================
+// Cart Merge (Restore Guest Cart After Login)
+// ============================================================================
+app.post('/api/cart/merge', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    items: z.array(z.object({ skuId: z.string(), quantity: z.number().int().min(1).max(99) })).max(50),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_CART' });
+
+  const mergedMap = new Map<string, number>();
+  for (const item of parsed.data.items) {
+    if (!store.findSku(item.skuId)) continue;
+    const prev = mergedMap.get(item.skuId) || 0;
+    mergedMap.set(item.skuId, Math.min(99, prev + item.quantity));
+  }
+  const mergedItems = Array.from(mergedMap.entries()).map(([skuId, quantity]) => ({ skuId, quantity }));
+  const quote = store.quoteCart(mergedItems);
+  store.recordAudit(user.id, user.name, user.activeRole, 'CART_MERGED', user.nexaId, 'SUCCESS', `Khôi phục ${mergedItems.length} dòng sản phẩm sau đăng nhập`);
+  return res.json({ items: mergedItems, quote, restoredCount: mergedItems.reduce((a, i) => a + i.quantity, 0) });
+});
+
+// ============================================================================
+// NEXA Customer Connect (Consent, Cap, Unsubscribe, Log, Fail-Closed Webhook)
+// ============================================================================
+app.get('/api/connect/preferences', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  return res.json({
+    nexaId: store.ensureNexaId(user),
+    preferences: store.ensureCommunicationPrefs(user),
+    outboundGateEnabled: store.state.flags.lifecycleOutboundEnabled,
+    note: 'Cung cấp email hoặc SĐT không suy diễn thành đồng ý nhận tin quảng cáo qua Zalo OA.',
+  });
+});
+
+app.patch('/api/connect/preferences', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    channels: z
+      .object({
+        inApp: z.boolean().optional(),
+        email: z.boolean().optional(),
+        zaloOa: z.boolean().optional(),
+      })
+      .optional(),
+    topics: z
+      .object({
+        welcome: z.boolean().optional(),
+        orderUpdates: z.boolean().optional(),
+        personalizedOffers: z.boolean().optional(),
+        reorderReminders: z.boolean().optional(),
+        rewardsUpdates: z.boolean().optional(),
+        communityUpdates: z.boolean().optional(),
+      })
+      .optional(),
+    maxMessagesPerWeek: z.number().int().min(0).max(7).optional(),
+    unsubscribedAll: z.boolean().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_PREFERENCES' });
+
+  const current = store.ensureCommunicationPrefs(user);
+  const now = new Date().toISOString();
+  const nextZalo = parsed.data.channels?.zaloOa ?? current.channels.zaloOa;
+  const zaloConsentChangedToTrue = nextZalo && !current.channels.zaloOa;
+
+  user.communicationPrefs = {
+    ...current,
+    channels: {
+      inApp: parsed.data.channels?.inApp ?? current.channels.inApp,
+      email: parsed.data.channels?.email ?? current.channels.email,
+      zaloOa: nextZalo,
+    },
+    topics: {
+      ...current.topics,
+      ...(parsed.data.topics || {}),
+    },
+    maxMessagesPerWeek: parsed.data.maxMessagesPerWeek ?? current.maxMessagesPerWeek,
+    unsubscribedAll: parsed.data.unsubscribedAll ?? (parsed.data.channels || parsed.data.topics ? false : current.unsubscribedAll),
+    zaloOaConsentAt: zaloConsentChangedToTrue ? now : nextZalo ? current.zaloOaConsentAt : undefined,
+    updatedAt: now,
+  };
+  store.recordAudit(user.id, user.name, user.activeRole, 'CONNECT_PREFS_UPDATED', user.nexaId, 'SUCCESS', `inApp=${user.communicationPrefs.channels.inApp}, email=${user.communicationPrefs.channels.email}, zaloOa=${user.communicationPrefs.channels.zaloOa}, cap=${user.communicationPrefs.maxMessagesPerWeek}`);
+  return res.json({ preferences: user.communicationPrefs });
+});
+
+app.post('/api/connect/unsubscribe', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const current = store.ensureCommunicationPrefs(user);
+  const now = new Date().toISOString();
+  user.communicationPrefs = {
+    ...current,
+    channels: { inApp: current.channels.inApp, email: false, zaloOa: false },
+    topics: {
+      welcome: false,
+      orderUpdates: true, // Keep essential transactional order status only if user checks app
+      personalizedOffers: false,
+      reorderReminders: false,
+      rewardsUpdates: false,
+      communityUpdates: false,
+    },
+    unsubscribedAll: true,
+    zaloOaConsentAt: undefined,
+    updatedAt: now,
+  };
+  store.recordAudit(user.id, user.name, user.activeRole, 'CONNECT_UNSUBSCRIBED_ALL', user.nexaId, 'SUCCESS', 'Khách hàng hủy đăng ký nhận tin khuyến mãi/CSKH');
+  return res.json({ ok: true, preferences: user.communicationPrefs });
+});
+
+app.get('/api/connect/messages', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const isStaff = store.hasRole(user, ['superadmin', 'admin', 'support']);
+  const logs = isStaff && req.query.all === 'true'
+    ? store.state.notificationLogs
+    : store.state.notificationLogs.filter((n) => n.userId === user.id);
+  return res.json({ messages: logs });
+});
+
+app.post('/api/connect/preview', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const schema = z.object({
+    channel: z.enum(['in_app', 'email', 'zalo_oa']),
+    topic: z.enum(['welcome', 'orderUpdates', 'personalizedOffers', 'reorderReminders', 'rewardsUpdates', 'communityUpdates']),
+    zaloTemplateTag: z.enum(['TRANSACTION', 'CUSTOMER_CARE', 'PROMOTION']).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+
+  const topicLabels: Record<string, string> = {
+    welcome: 'Chào mừng thành viên NEXA LIFE',
+    orderUpdates: 'Xác nhận & trạng thái đơn hàng',
+    personalizedOffers: 'Ưu đãi phù hợp nhu cầu',
+    reorderReminders: 'Nhắc mua lại sản phẩm định kỳ',
+    rewardsUpdates: 'Điểm thưởng & quyền lợi thành viên',
+    communityUpdates: 'Thông báo hoạt động cộng đồng',
+  };
+
+  const entry = store.sendConnectNotificationPreview({
+    userId: user.id,
+    channel: parsed.data.channel,
+    topic: parsed.data.topic,
+    zaloTemplateTag: parsed.data.zaloTemplateTag,
+    title: `[Xem trước] ${topicLabels[parsed.data.topic]}`,
+    previewBody: `Mô phỏng gửi qua ${parsed.data.channel} cho NEXA ID ${store.ensureNexaId(user)} (không gọi API ngoài).`,
+  });
+  return res.json({ entry });
+});
+
+app.post('/api/webhooks/zalo-oa', (req, res) => {
+  const rawBody = (req as Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body || {});
+  const signature = req.header('X-ZEvent-Signature') || req.header('x-zalo-signature');
+  const check = verifyZaloWebhookSignature(rawBody, signature);
+  if (check.reason === 'SECRET_NOT_CONFIGURED') {
+    return res.status(503).json({ error: 'WEBHOOK_NOT_CONFIGURED', message: 'Chưa cấu hình ZALO_OA_WEBHOOK_SECRET; từ chối fail-closed.' });
+  }
+  if (!check.ok) {
+    return res.status(403).json({ error: 'INVALID_SIGNATURE', reason: check.reason });
+  }
+  return res.json({ ok: true, received: true });
 });
 
 // ============================================================================
@@ -1082,7 +1463,8 @@ app.get('/api/admin/growth', (req, res) => {
     metrics: store.state.growthMetrics,
     campaigns: store.state.growthCampaigns,
     fundBalance: store.computeFundBalance(),
-    modeLabel: 'DEMO_ONLY — Dữ liệu thực (REAL) đang hiển thị N/A cho đến khi kết nối backend thật.',
+    connectAnalytics: store.getConnectAnalytics(),
+    modeLabel: 'DEMO_ONLY — Dữ liệu thực (REAL) đang hiển thị "Chưa kết nối dữ liệu thật" cho đến khi cấu hình backend bền vững.',
   });
 });
 

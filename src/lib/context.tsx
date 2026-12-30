@@ -206,6 +206,31 @@ export function NexaProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const restoreGuestCart = useCallback(
+    async (authToken: string) => {
+      if (cart.length === 0) return;
+      try {
+        const res = await fetch('/api/cart/merge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ items: cart }),
+        });
+        if (!res.ok) return;
+        const merged = (await res.json()) as { items?: CartItemInput[]; restoredCount?: number };
+        if (merged.items && merged.items.length > 0) {
+          setCart(merged.items);
+          notify(`Đã khôi phục ${merged.restoredCount ?? merged.items.length} sản phẩm trong giỏ hàng của bạn.`, 'info');
+        }
+      } catch {
+        // Keep local guest cart intact if merge fails
+      }
+    },
+    [cart, notify],
+  );
+
   const demoLogin = useCallback(
     async (userId: string) => {
       const res = await fetch('/api/auth/demo-login', {
@@ -220,9 +245,10 @@ export function NexaProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json()) as { token: string; user: UserProfile };
       setToken(data.token);
       setUser(data.user);
-      notify(`Đã vào chế độ DEMO: ${data.user.name}`, 'success');
+      notify(`Đã vào chế độ DEMO: ${data.user.name} (${data.user.nexaId})`, 'success');
+      void restoreGuestCart(data.token);
     },
-    [notify],
+    [notify, restoreGuestCart],
   );
 
   const register = useCallback(
@@ -238,10 +264,11 @@ export function NexaProvider({ children }: { children: React.ReactNode }) {
       }
       setToken(data.token);
       setUser(data.user);
-      notify('Đăng ký thành công (quyền customer tối thiểu).', 'success');
+      notify(`Đăng ký thành công — NEXA ID: ${data.user.nexaId}`, 'success');
+      void restoreGuestCart(data.token);
       return { ok: true };
     },
-    [notify],
+    [notify, restoreGuestCart],
   );
 
   const login = useCallback(
@@ -257,10 +284,11 @@ export function NexaProvider({ children }: { children: React.ReactNode }) {
       }
       setToken(data.token);
       setUser(data.user);
-      notify(`Xin chào ${data.user.name}`, 'success');
+      notify(`Xin chào ${data.user.name} (${data.user.nexaId})`, 'success');
+      void restoreGuestCart(data.token);
       return { ok: true };
     },
-    [notify],
+    [notify, restoreGuestCart],
   );
 
   const logout = useCallback(async () => {

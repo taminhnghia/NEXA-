@@ -38,8 +38,75 @@ export type UserRole =
   | 'admin'
   | 'superadmin';
 
+export type AuthProviderId = 'google' | 'zalo' | 'phone_otp' | 'email_otp' | 'guest';
+
+export interface LinkedIdentity {
+  id: string;
+  provider: Exclude<AuthProviderId, 'guest'>;
+  verifiedLabel: string;
+  status: 'VERIFIED' | 'DEMO_ONLY';
+  linkedAt: string;
+}
+
+export type ConnectChannel = 'in_app' | 'email' | 'zalo_oa';
+
+export type ConnectTopic =
+  | 'welcome'
+  | 'orderUpdates'
+  | 'personalizedOffers'
+  | 'reorderReminders'
+  | 'rewardsUpdates'
+  | 'communityUpdates';
+
+export type ZaloTemplateTag = 'TRANSACTION' | 'CUSTOMER_CARE' | 'PROMOTION';
+
+export interface CommunicationPreferences {
+  channels: {
+    inApp: boolean;
+    email: boolean;
+    zaloOa: boolean; // Explicit opt-in required; never inferred from email/phone
+  };
+  topics: Record<ConnectTopic, boolean>;
+  maxMessagesPerWeek: number; // 0..7 frequency cap
+  unsubscribedAll: boolean;
+  zaloOaConsentAt?: string;
+  policyVersion: string;
+  updatedAt: string;
+}
+
+export interface NotificationLogEntry {
+  id: string;
+  idempotencyKey: string;
+  userId: string;
+  channel: ConnectChannel;
+  topic: ConnectTopic;
+  zaloTemplateTag?: ZaloTemplateTag;
+  title: string;
+  previewBody: string;
+  deliveryStatus:
+    | 'SIMULATED_IN_APP'
+    | 'BLOCKED_NO_CONSENT'
+    | 'BLOCKED_UNSUBSCRIBED'
+    | 'BLOCKED_FREQ_CAP'
+    | 'BLOCKED_GATE_LOCKED'
+    | 'OPENED'
+    | 'REPLIED';
+  reason: string;
+  createdAt: string;
+}
+
+export interface AuthProviderStatus {
+  id: AuthProviderId;
+  labelVi: string;
+  labelEn: string;
+  status: 'READY_GUEST' | 'CONFIGURED' | 'NOT_CONFIGURED';
+  officialFlowNote: string;
+  requiredEnvKeys: string[];
+}
+
 export interface UserProfile {
   id: string;
+  nexaId: string;
   name: string;
   email: string;
   phone: string;
@@ -51,6 +118,11 @@ export interface UserProfile {
   ownerVerificationStatus?: 'VERIFIED_SERVER_AUTH' | 'PENDING_SERVER_AUTH_VERIFICATION';
   city: string;
   district: string;
+  primaryNeed?: 'family' | 'personal' | 'office' | 'student_room';
+  preferredCategories?: string[];
+  onboardingCompleted?: boolean;
+  lastLoginMethod?: AuthProviderId | 'demo_persona' | 'password';
+  linkedIdentities?: LinkedIdentity[];
   referralCode: string;
   referredByUserId?: string;
   consents: {
@@ -61,6 +133,7 @@ export interface UserProfile {
     reorderReminders: boolean;
     updatedAt: string;
   };
+  communicationPrefs?: CommunicationPreferences;
   createdAt: string;
 }
 

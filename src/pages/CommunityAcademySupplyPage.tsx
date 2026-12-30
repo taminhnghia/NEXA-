@@ -5,6 +5,12 @@ import { useNexa } from '../lib/context.tsx';
 import { formatVnd } from '../shared/i18n.ts';
 import type { UserProfile, UserRole, WarehouseHub } from '../shared/types.ts';
 import { ShareButton } from '../components/ShareButton.tsx';
+import {
+  CustomerConnectPanel,
+  IntelligentOnboardingCard,
+  LinkedIdentitiesCard,
+  OneTouchAuthPanel,
+} from '../components/CustomerConnectPanel.tsx';
 
 export const CommunityPage: React.FC = () => {
   const { bootstrap, user, api, notify, locale } = useNexa();
@@ -308,9 +314,14 @@ export const AccountPage: React.FC = () => {
         <div className="mt-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-6">
             <div>
-              <p className="text-xs font-semibold text-[#174A91]">
-                {user.isDemo ? 'DEMO PERSONA' : 'TÀI KHOẢN'} · Vai trò đang dùng: {user.activeRole}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold text-[#174A91]">
+                  {user.isDemo ? 'DEMO PERSONA' : 'TÀI KHOẢN'} · Vai trò đang dùng: {user.activeRole}
+                </p>
+                <span className="rounded-lg bg-[#0A1D4F] px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-[#D6A532]">
+                  {user.nexaId}
+                </span>
+              </div>
               <h2 className="mt-1 text-xl font-bold text-[#0A1D4F]">{user.name}</h2>
               <p className="text-xs text-[#55627A]">{user.email} · Mã giới thiệu mẫu: {user.referralCode}</p>
               {user.isOwnerBootstrap && (
@@ -366,6 +377,11 @@ export const AccountPage: React.FC = () => {
             </Link>
           )}
 
+          {/* Intelligent Onboarding, Linked Identities & Customer Connect */}
+          <IntelligentOnboardingCard />
+          <LinkedIdentitiesCard />
+          <CustomerConnectPanel />
+
           {/* Consent Manager */}
           <div className="rounded-2xl border border-[#E4E8F0] bg-white p-6">
             <h3 className="text-base font-bold text-[#0A1D4F]">Quản lý quyền riêng tư (Consent)</h3>
@@ -385,50 +401,62 @@ export const AccountPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Demo Persona Switcher (PREVIEW_DEMO only — customer/creator only) */}
-          <div className="rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-6 lg:col-span-6">
-            <p className="text-xs font-semibold text-[#174A91]">Chỉ bật trong môi trường PREVIEW_DEMO</p>
-            <h2 className="mt-1 text-lg font-bold text-[#0A1D4F]">Trải nghiệm nhanh theo vai trò khách hàng</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#55627A]">
-              Chỉ cung cấp persona khách hàng/creator mẫu. Tài khoản Owner (<span className="font-semibold">taminhnghia.com@gmail.com</span>) và Admin bị khóa không thể đăng nhập qua chế độ demo — chỉ cấp quyền sau khi xác thực máy chủ.
-            </p>
-            <div className="mt-4 space-y-2.5">
-              {(bootstrap?.demoPersonas || []).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => void demoLogin(p.id)}
-                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-[#D4DBE7] bg-white px-4 text-left text-sm transition hover:border-[#0A1D4F] active:scale-[0.99]"
-                >
-                  <div>
-                    <p className="font-bold text-[#0A1D4F]">{p.name}</p>
-                    <p className="text-[11px] text-[#55627A]">{p.roles.join(' · ')}</p>
-                  </div>
-                  <span className="text-xs font-semibold text-[#174A91]">Vào thử</span>
-                </button>
-              ))}
+        <div className="mt-6 space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* One-Touch Auth (Honest NOT_CONFIGURED guards + Guest Mode) */}
+            <div className="lg:col-span-7">
+              <OneTouchAuthPanel />
+            </div>
+
+            {/* Demo Persona Switcher (PREVIEW_DEMO only — customer/creator only) */}
+            <div className="rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-6 lg:col-span-5">
+              <p className="text-xs font-semibold text-[#174A91]">Chỉ bật trong môi trường PREVIEW_DEMO</p>
+              <h2 className="mt-1 text-lg font-bold text-[#0A1D4F]">Trải nghiệm nhanh theo khách hàng mẫu</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#55627A]">
+                Chỉ cung cấp persona khách hàng/creator mẫu. Tài khoản Owner (<span className="font-semibold">taminhnghia.com@gmail.com</span>) và Admin bị khóa khỏi chế độ demo — chỉ cấp quyền sau xác thực máy chủ.
+              </p>
+              <div className="mt-4 space-y-2.5">
+                {(bootstrap?.demoPersonas || []).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => void demoLogin(p.id)}
+                    className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-[#D4DBE7] bg-white px-4 text-left text-sm transition hover:border-[#0A1D4F] active:scale-[0.99]"
+                  >
+                    <div>
+                      <p className="font-bold text-[#0A1D4F]">{p.name}</p>
+                      <p className="text-[11px] text-[#55627A]">{p.roles.join(' · ')}</p>
+                    </div>
+                    <span className="text-xs font-semibold text-[#174A91]">Vào thử</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Standard Register / Login */}
-          <div className="rounded-2xl border border-[#E4E8F0] bg-white p-6 lg:col-span-6">
-            <div className="flex gap-2 rounded-xl bg-[#F0F3F8] p-1">
-              <button type="button" onClick={() => setAuthTab('register')} className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold ${authTab === 'register' ? 'bg-white text-[#0A1D4F] shadow-sm' : 'text-[#55627A]'}`}>Đăng ký mới</button>
-              <button type="button" onClick={() => setAuthTab('login')} className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold ${authTab === 'login' ? 'bg-white text-[#0A1D4F] shadow-sm' : 'text-[#55627A]'}`}>Đăng nhập</button>
+          {/* Standard Register / Login (Optional fallback in local dev) */}
+          <details className="rounded-2xl border border-[#E4E8F0] bg-white p-5">
+            <summary className="cursor-pointer text-sm font-bold text-[#0A1D4F]">
+              Tùy chọn bổ sung: Đăng ký / Đăng nhập bằng email & mật khẩu (không bắt buộc)
+            </summary>
+            <div className="mt-4 max-w-md">
+              <div className="flex gap-2 rounded-xl bg-[#F0F3F8] p-1">
+                <button type="button" onClick={() => setAuthTab('register')} className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold ${authTab === 'register' ? 'bg-white text-[#0A1D4F] shadow-sm' : 'text-[#55627A]'}`}>Đăng ký mới</button>
+                <button type="button" onClick={() => setAuthTab('login')} className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold ${authTab === 'login' ? 'bg-white text-[#0A1D4F] shadow-sm' : 'text-[#55627A]'}`}>Đăng nhập</button>
+              </div>
+              <form onSubmit={handleAuth} className="mt-4 space-y-3">
+                {authTab === 'register' && (
+                  <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Họ và tên" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
+                )}
+                <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
+                <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mật khẩu (tối thiểu 6 ký tự)" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
+                {errMsg && <p className="text-xs font-semibold text-[#ED2532]">{errMsg}</p>}
+                <button type="submit" className="min-h-[44px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white">
+                  {authTab === 'register' ? 'Tạo tài khoản (quyền customer)' : 'Đăng nhập'}
+                </button>
+              </form>
             </div>
-            <form onSubmit={handleAuth} className="mt-5 space-y-3.5">
-              {authTab === 'register' && (
-                <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Họ và tên" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
-              )}
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
-              <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mật khẩu (tối thiểu 6 ký tự)" className="min-h-[44px] w-full rounded-xl border border-[#D4DBE7] px-3 text-sm" />
-              {errMsg && <p className="text-xs font-semibold text-[#ED2532]">{errMsg}</p>}
-              <button type="submit" className="min-h-[46px] w-full rounded-xl bg-[#0A1D4F] text-sm font-semibold text-white">
-                {authTab === 'register' ? 'Tạo tài khoản (quyền customer)' : 'Đăng nhập'}
-              </button>
-            </form>
-          </div>
+          </details>
         </div>
       )}
     </div>

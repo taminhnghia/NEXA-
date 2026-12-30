@@ -49,10 +49,26 @@ interface ReadinessData {
   ownerMatrix: { layer: string; target: string; status: string; evidence: string }[];
 }
 
+interface ConnectAnalytics {
+  totalUsersDemo: number;
+  inAppOptIn: number;
+  emailOptIn: number;
+  zaloOaOptIn: number;
+  unsubscribedCount: number;
+  totalMessagesLogged: number;
+  simulatedSent: number;
+  blockedNoConsent: number;
+  blockedFreqCap: number;
+  blockedGateLocked: number;
+  blockedUnsubscribed: number;
+  zaloOaConfigured: boolean;
+  lifecycleOutboundEnabled: boolean;
+}
+
 export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
   const { user, token, api, notify, locale, refreshBootstrap } = useNexa();
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
-  const [growth, setGrowth] = useState<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; modeLabel: string } | null>(null);
+  const [growth, setGrowth] = useState<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; connectAnalytics?: ConnectAnalytics; modeLabel: string } | null>(null);
   const [fund, setFund] = useState<{ balance: { allocated: number; committed: number; disbursed: number; available: number }; ledger: CommunityFundLedgerEntry[]; requests: CommunityFundRequest[]; policyNote: string } | null>(null);
   const [tokenLab, setTokenLab] = useState<TokenLabState | null>(null);
   const [readiness, setReadiness] = useState<ReadinessData | null>(null);
@@ -77,7 +93,7 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
     setOverview(res.data);
 
     const [gRes, fRes, tRes] = await Promise.all([
-      api<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; modeLabel: string }>('/api/admin/growth'),
+      api<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; connectAnalytics?: ConnectAnalytics; modeLabel: string }>('/api/admin/growth'),
       api<{ balance: { allocated: number; committed: number; disbursed: number; available: number }; ledger: CommunityFundLedgerEntry[]; requests: CommunityFundRequest[]; policyNote: string }>('/api/community/fund'),
       api<TokenLabState>('/api/admin/token-lab'),
     ]);
@@ -369,6 +385,73 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
               <Download className="h-3.5 w-3.5" /> Tải CSV (yêu cầu quyền)
             </button>
           </div>
+
+          {/* 8 Core Customer Growth Engine KPI Cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {growth.metrics.slice(0, 8).map((m) => {
+              const pct =
+                m.demoValue !== null && m.targetValue !== null && m.targetValue > 0
+                  ? Math.min(100, Math.round((m.key === 'cac_full_cost' ? m.targetValue / m.demoValue : m.demoValue / m.targetValue) * 100))
+                  : 0;
+              return (
+                <div key={m.id} className="rounded-2xl border border-[#E4E8F0] bg-white p-4">
+                  <p className="text-[11px] font-semibold uppercase text-[#174A91]">{m.group}</p>
+                  <p className="mt-1 text-xs font-bold text-[#0A1D4F]">{m.labelVi}</p>
+                  <p className="mt-2 font-mono-tabular text-xl font-extrabold text-[#0A1D4F]">
+                    {m.demoValue === null ? 'N/A' : m.unit === 'vnd' ? formatVnd(m.demoValue, locale) : m.unit === 'pct' ? `${m.demoValue}%` : m.demoValue}
+                  </p>
+                  {m.targetValue !== null && (
+                    <div className="mt-2">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F0F3F8]">
+                        <div className="h-full rounded-full bg-[#168744]" style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#55627A]">
+                        Mục tiêu: {m.unit === 'vnd' ? formatVnd(m.targetValue, locale) : m.unit === 'pct' ? `${m.targetValue}%` : m.targetValue} · REAL: {m.realValueNote}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Customer Connect Channel Opt-in & Guardrails */}
+          {growth.connectAnalytics && (
+            <section className="rounded-2xl border border-[#E4E8F0] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0A1D4F]">NEXA Customer Connect — Đồng ý & Kiểm soát gửi tin (DEMO)</h2>
+                <span className="text-xs font-semibold text-[#55627A]">
+                  Zalo OA API: {growth.connectAnalytics.zaloOaConfigured ? 'Đã cấu hình' : 'NOT_CONFIGURED'} · Cổng gửi thật: {growth.connectAnalytics.lifecycleOutboundEnabled ? 'ON' : 'LOCKED'}
+                </span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">Opt-in In-App</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#0A1D4F]">{growth.connectAnalytics.inAppOptIn}/{growth.connectAnalytics.totalUsersDemo}</p>
+                </div>
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">Opt-in Email</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#174A91]">{growth.connectAnalytics.emailOptIn}/{growth.connectAnalytics.totalUsersDemo}</p>
+                </div>
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">Opt-in Zalo OA</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#168744]">{growth.connectAnalytics.zaloOaOptIn}/{growth.connectAnalytics.totalUsersDemo}</p>
+                </div>
+                <div className="rounded-xl bg-[#ED2532]/5 p-3">
+                  <p className="text-[#55627A]">Chặn thiếu đồng ý</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#ED2532]">{growth.connectAnalytics.blockedNoConsent}</p>
+                </div>
+                <div className="rounded-xl bg-[#D6A532]/10 p-3">
+                  <p className="text-[#55627A]">Chặn vượt tần suất</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#9A6B0A]">{growth.connectAnalytics.blockedFreqCap}</p>
+                </div>
+                <div className="rounded-xl bg-[#F0F3F8] p-3">
+                  <p className="text-[#55627A]">Chặn cổng khóa</p>
+                  <p className="mt-1 font-mono-tabular text-lg font-bold text-[#55627A]">{growth.connectAnalytics.blockedGateLocked}</p>
+                </div>
+              </div>
+            </section>
+          )}
 
           <div className="overflow-x-auto rounded-2xl border border-[#E4E8F0] bg-white">
             <table className="w-full min-w-[760px] text-left text-xs">

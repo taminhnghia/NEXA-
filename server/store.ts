@@ -13,6 +13,7 @@ import {
   SEED_GROWTH_CAMPAIGNS,
   SEED_GROWTH_METRICS,
   SEED_MOVEMENTS,
+  SEED_NOTIFICATION_LOGS,
   SEED_ORDERS,
   SEED_OWNER_MATRIX,
   SEED_PARTNER_APPS,
@@ -30,6 +31,7 @@ import {
   SEED_WAREHOUSES,
 } from '../src/shared/seed.ts';
 import { formatUnitPrice } from '../src/shared/i18n.ts';
+import { createDefaultCommunicationPrefs, generateNexaId, isZaloOaConfigured } from './authProviders.ts';
 import type {
   AcademyCourse,
   AppMode,
@@ -39,15 +41,19 @@ import type {
   CartQuote,
   Category,
   ComboCampaign,
+  CommunicationPreferences,
   CommunityEvent,
   CommunityFundLedgerEntry,
   CommunityFundRequest,
+  ConnectChannel,
+  ConnectTopic,
   FaqItem,
   FeatureFlags,
   GrowthCampaign,
   GrowthMetricDef,
   InventoryMovement,
   NexaShop,
+  NotificationLogEntry,
   Order,
   PartnerApplication,
   Product,
@@ -63,6 +69,7 @@ import type {
   UserRole,
   VoucherDef,
   WarehouseHub,
+  ZaloTemplateTag,
 } from '../src/shared/types.ts';
 
 function clone<T>(value: T): T {
@@ -132,6 +139,7 @@ export interface NexaState {
   tickets: SupportTicket[];
   growthMetrics: GrowthMetricDef[];
   growthCampaigns: GrowthCampaign[];
+  notificationLogs: NotificationLogEntry[];
   tokenLab: TokenLabState;
   faqs: FaqItem[];
   auditEvents: AuditEvent[];
@@ -177,6 +185,7 @@ function createInitialState(): NexaState {
     tickets: clone(SEED_TICKETS),
     growthMetrics: clone(SEED_GROWTH_METRICS),
     growthCampaigns: clone(SEED_GROWTH_CAMPAIGNS),
+    notificationLogs: clone(SEED_NOTIFICATION_LOGS),
     tokenLab: clone(SEED_TOKEN_LAB),
     faqs: clone(SEED_FAQS),
     auditEvents: [
@@ -491,6 +500,7 @@ class NexaStore {
       auth: { status: this.isRealSupabaseConfigured() ? 'CONFIGURED' : 'DEMO_ONLY', note: 'Demo personas chỉ dùng trong PREVIEW_DEMO.' },
       ownerVerification: { status: 'PENDING_VERIFICATION', ownerEmail: OWNER_EMAIL, note: 'Cần xác minh Auth user ID server-side và quyền Owner tại GitHub/Vercel/Supabase.' },
       payment: { status: this.isPayOSConfigured() ? 'CONFIGURED' : 'SIMULATOR_ONLY', note: 'realPaymentsEnabled = false.' },
+      zaloOa: { status: isZaloOaConfigured() ? 'CONFIGURED' : 'NOT_CONFIGURED', note: 'lifecycleOutboundEnabled = false; không gửi tin thật trước khi TIM duyệt.' },
       storage: { status: this.isRealSupabaseConfigured() ? 'CONFIGURED' : 'NOT_CONFIGURED', note: 'Private bucket chưa kết nối.' },
       logistics3pl: { status: 'MANUAL_DEMO', note: 'Adapter thủ công/mô phỏng đang dùng.' },
       aiProvider: { status: 'DISABLED_FREE_LOCAL', note: 'Deterministic local Vietnamese FAQ/intent engine đang chạy miễn phí.' },
@@ -512,6 +522,140 @@ class NexaStore {
       gates,
       flags: this.state.flags,
       ownerMatrix: SEED_OWNER_MATRIX,
+    };
+  }
+
+  ensureNexaId(user: UserProfile): string {
+    if (!user.nexaId) {
+      let candidate = generateNexaId();
+      while (this.state.users.some((u) => u.nexaId === candidate)) {
+        candidate = generateNexaId();
+      }
+      user.nexaId = candidate;
+    }
+    return user.nexaId;
+  }
+
+  ensureCommunicationPrefs(user: UserProfile): CommunicationPreferences {
+    if (!user.communicationPrefs) {
+      user.communicationPrefs = createDefaultCommunicationPrefs();
+    }
+    return user.communicationPrefs;
+  }
+
+  sendConnectNotificationPreview(input: {
+    userId: string;
+    channel: ConnectChannel;
+    topic: ConnectTopic;
+    title: string;
+    previewBody: string;
+    zaloTemplateTag?: ZaloTemplateTag;
+    idempotencyKey?: string;
+  }): NotificationLogEntry {
+    const user = this.state.users.find((u) => u.id === input.userId);
+    const now = new Date().toISOString();
+    const idempotencyKey = input.idempotencyKey || `ntf:${input.userId}:${input.channel}:${input.topic}:${Date.now()}`;
+
+    const existing = this.state.notificationLogs.find((e) => e.idempotencyKey === idempotencyKey);
+    if (existing) return existing;
+
+    if (!user) {
+      const entry: NotificationLogEntry = {
+        id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
+        idempotencyKey,
+        userId: input.userId,
+        channel: input.channel,
+        topic: input.topic,
+        zaloTemplateTag: input.zaloTemplateTag,
+        title: input.title,
+        previewBody: input.previewBody,
+        deliveryStatus: 'BLOCKED_NO_CONSENT',
+        reason: 'Không tìm thấy tài khoản người nhận.',
+        createdAt: now,
+      };
+      this.state.notificationLogs.unshift(entry);
+      return entry;
+    }
+
+    const prefs = this.ensureCommunicationPrefs(user);
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const sentThisWeek = this.state.notificationLogs.filter(
+      (n) =>
+        n.userId === user.id &&
+        (n.deliveryStatus === 'SIMULATED_IN_APP' || n.deliveryStatus === 'OPENED' || n.deliveryStatus === 'REPLIED') &&
+        Date.parse(n.createdAt) >= weekAgo,
+    ).length;
+
+    let deliveryStatus: NotificationLogEntry['deliveryStatus'] = 'SIMULATED_IN_APP';
+    let reason = 'Thông báo trong ứng dụng mô phỏng hợp lệ (không gửi ra ngoài).';
+
+    if (prefs.unsubscribedAll) {
+      deliveryStatus = 'BLOCKED_UNSUBSCRIBED';
+      reason = 'Khách hàng đã hủy đăng ký toàn bộ thông báo không thiết yếu.';
+    } else if (input.channel === 'zalo_oa' && !prefs.channels.zaloOa) {
+      deliveryStatus = 'BLOCKED_NO_CONSENT';
+      reason = 'Chưa có sự đồng ý nhận tin qua Zalo OA (cung cấp SĐT/email không suy diễn thành đồng ý Zalo).';
+    } else if (input.channel === 'email' && !prefs.channels.email) {
+      deliveryStatus = 'BLOCKED_NO_CONSENT';
+      reason = 'Khách hàng chưa bật kênh nhận Email.';
+    } else if (input.channel === 'in_app' && !prefs.channels.inApp) {
+      deliveryStatus = 'BLOCKED_NO_CONSENT';
+      reason = 'Khách hàng đã tắt thông báo trong ứng dụng.';
+    } else if (!prefs.topics[input.topic]) {
+      deliveryStatus = 'BLOCKED_NO_CONSENT';
+      reason = `Khách hàng chưa đăng ký chủ đề "${input.topic}".`;
+    } else if (sentThisWeek >= prefs.maxMessagesPerWeek) {
+      deliveryStatus = 'BLOCKED_FREQ_CAP';
+      reason = `Đạt giới hạn tần suất tối đa ${prefs.maxMessagesPerWeek} tin/tuần.`;
+    } else if (input.channel !== 'in_app' && !this.state.flags.lifecycleOutboundEnabled) {
+      deliveryStatus = 'BLOCKED_GATE_LOCKED';
+      reason = 'Cổng gửi tin thật (lifecycleOutboundEnabled) đang tắt chờ phê duyệt của TIM.';
+    }
+
+    const entry: NotificationLogEntry = {
+      id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
+      idempotencyKey,
+      userId: user.id,
+      channel: input.channel,
+      topic: input.topic,
+      zaloTemplateTag: input.channel === 'zalo_oa' ? input.zaloTemplateTag || 'CUSTOMER_CARE' : undefined,
+      title: input.title,
+      previewBody: input.previewBody,
+      deliveryStatus,
+      reason,
+      createdAt: now,
+    };
+
+    this.state.notificationLogs.unshift(entry);
+    if (this.state.notificationLogs.length > 300) {
+      this.state.notificationLogs.length = 300;
+    }
+    this.recordAudit(user.id, user.name, user.activeRole, `CONNECT_${deliveryStatus}`, `${input.channel}:${input.topic}`, deliveryStatus === 'SIMULATED_IN_APP' ? 'SUCCESS' : 'LOCKED', reason);
+    return entry;
+  }
+
+  getConnectAnalytics() {
+    const users = this.state.users;
+    const logs = this.state.notificationLogs;
+    const inAppOptIn = users.filter((u) => this.ensureCommunicationPrefs(u).channels.inApp && !this.ensureCommunicationPrefs(u).unsubscribedAll).length;
+    const emailOptIn = users.filter((u) => this.ensureCommunicationPrefs(u).channels.email && !this.ensureCommunicationPrefs(u).unsubscribedAll).length;
+    const zaloOaOptIn = users.filter((u) => this.ensureCommunicationPrefs(u).channels.zaloOa && !this.ensureCommunicationPrefs(u).unsubscribedAll).length;
+    const unsubscribedCount = users.filter((u) => this.ensureCommunicationPrefs(u).unsubscribedAll).length;
+
+    return {
+      totalUsersDemo: users.length,
+      inAppOptIn,
+      emailOptIn,
+      zaloOaOptIn,
+      unsubscribedCount,
+      totalMessagesLogged: logs.length,
+      simulatedSent: logs.filter((l) => l.deliveryStatus === 'SIMULATED_IN_APP' || l.deliveryStatus === 'OPENED' || l.deliveryStatus === 'REPLIED').length,
+      blockedNoConsent: logs.filter((l) => l.deliveryStatus === 'BLOCKED_NO_CONSENT').length,
+      blockedFreqCap: logs.filter((l) => l.deliveryStatus === 'BLOCKED_FREQ_CAP').length,
+      blockedGateLocked: logs.filter((l) => l.deliveryStatus === 'BLOCKED_GATE_LOCKED').length,
+      blockedUnsubscribed: logs.filter((l) => l.deliveryStatus === 'BLOCKED_UNSUBSCRIBED').length,
+      zaloOaConfigured: isZaloOaConfigured(),
+      lifecycleOutboundEnabled: this.state.flags.lifecycleOutboundEnabled,
     };
   }
 

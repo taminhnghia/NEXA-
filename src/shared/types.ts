@@ -545,6 +545,17 @@ export interface NexaShop {
   supportsPickup?: boolean;
   supportsLocalDelivery?: boolean;
   referralCode?: string;
+  // V3.7 Universal Store & Creator Commerce
+  universalStoreType?: UniversalStoreType;
+  bio?: string;
+  socialLinks?: {
+    facebook?: string;
+    tiktok?: string;
+    youtube?: string;
+    zalo?: string;
+  };
+  disclosureText?: string;
+  collections?: CreatorCollection[];
   ordersCountDemo: number;
   returningRatePctDemo: number | null;
   createdAt: string;
@@ -1273,5 +1284,77 @@ export interface RewardBudgetCalcResult {
   disclaimerVi: string;
 }
 
+// ============================================================================
+// V3.7 Universal Store ("Everyone Is A Store"), Creator Commerce & Legacy Rights
+// ============================================================================
+export type UniversalStoreType =
+  | 'PHYSICAL_STORE'
+  | 'PERSONAL_STORE'
+  | 'CREATOR_STORE'
+  | 'BUSINESS_STORE';
 
+export interface CreatorCollection {
+  id: string;
+  title: string;
+  description: string;
+  /** Strictly references Shared Product Hub product IDs — zero duplication */
+  productIds: string[];
+  videoUrl?: string;
+  disclosureText?: string;
+  createdAt: string;
+}
 
+export type LegacyWorkflowStatus =
+  | 'NOT_CONFIGURED'
+  | 'BENEFICIARY_NOMINATED'
+  | 'CLAIM_SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'DOCUMENT_VERIFIED'
+  | 'DISPUTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'TRANSFER_COMPLETED';
+
+export interface LegacyBeneficiaryNomination {
+  fullName: string;
+  relationship: string;
+  contactMask: string;
+  noteVi?: string;
+  legalNoticeAccepted: true;
+  nominatedAt: string;
+  confersLegalInheritance: false;
+}
+
+export interface LegacyRightsProfile {
+  userId: string;
+  status: LegacyWorkflowStatus;
+  nomination: LegacyBeneficiaryNomination | null;
+  /** Separated buckets — zero password or customer PII stored here */
+  rightsSeparation: {
+    earnedAndConfirmedDemoVnd: number;
+    unpaidPendingDemoVnd: number;
+    futureEligibleNoteVi: string;
+    operationalRightsNoteVi: string;
+  };
+  legalStatus: 'DRAFT_DISABLED';
+  updatedAt: string;
+}
+
+export interface LegacyTransferClaim {
+  id: string;
+  ownerUserId: string;
+  claimantUserId: string;
+  claimantName: string;
+  relationship: string;
+  documentSummary: string;
+  status: LegacyWorkflowStatus;
+  disputed: boolean;
+  disputeReason?: string;
+  antiDuplicateKey: string;
+  transferred: false;
+  autoApprovedByAI: false;
+  reviewerNote?: string;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}

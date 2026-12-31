@@ -1,4 +1,4 @@
-# OWNER SETUP GUIDE — ONE-TIME SETUP (V3.5)
+# OWNER SETUP GUIDE — ONE-TIME SETUP (V3.7)
 
 Thực hiện theo đúng quy trình: **CODE FIRST → SERVICES LAST → ONE-TIME SETUP → LIVE PILOT → COMMERCIAL GO LIVE**.
 
@@ -22,5 +22,7 @@ Thực hiện theo đúng quy trình: **CODE FIRST → SERVICES LAST → ONE-TIM
 3. `Dalat Natural Food` (16 SP): xác nhận bảng giá NCC, thành phần/dinh dưỡng từng SKU và tồn kho thật.
 4. `ROAR Coffee` (45 SP): xác nhận bảng giá sỉ/MOQ, tồn kho thật và VAT cuối cùng.
 
-## Bước 4 — Phê duyệt chính sách trước khi bật cờ thương mại
+## Bước 4 — Phê duyệt chính sách & pháp lý trước khi bật cờ thương mại
 - Chỉ Owner ký duyệt mới chuyển từ `false` sang `true`: `commercialActivated`, `realPaymentsEnabled`, `lifecycleOutboundEnabled`, `indexingEnabled`, chính sách hoa hồng/Rewards, và SLA giao vận/đổi trả.
+- **Legacy Rights (`DRAFT_DISABLED`):** trước khi bật `legacyTransferEnabled`, bắt buộc hoàn tất thẩm định pháp lý, quy trình xác minh giấy tờ/công chứng thừa kế và cơ chế giải quyết tranh chấp.
+

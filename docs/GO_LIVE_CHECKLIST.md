@@ -1,14 +1,14 @@
-# GO LIVE CHECKLIST — NEXA LIFE V3.5
+# GO LIVE CHECKLIST — NEXA LIFE V3.7
 
 ## A. Mã nguồn & Bảo mật (`CODE FIRST`)
 - [x] Shared Product Hub 198 SP / 288 SKU không trùng ID/SKU.
 - [x] Hierarchy ONLIN đúng chuẩn (`pl-onlin` 77, `pl-kittdy` 2, `pl-yuri` 1).
-- [x] 44/44 unit & business-rule tests PASS (`scripts/run-tests.ts`).
-- [x] Multi-tenant cross-store `403 Forbidden` & audit log trên toàn bộ API gian hàng.
-- [x] Không lộ `costVnd` hoặc email Owner ở endpoint công khai.
+- [x] 49/49 unit & business-rule tests PASS (`scripts/run-tests.ts`).
+- [x] Multi-tenant cross-store `403 Forbidden` & audit log trên toàn bộ API gian hàng và Legacy.
+- [x] Không lộ `costVnd`, email Owner, mật khẩu hoặc PII khách hàng ở endpoint công khai/affiliate/legacy.
 - [x] Pagination ở `/api/shops` và `/api/hub/products`.
-- [x] `sentToRealSupplier === false`, `autoPublished === false`, `autoExecuted === false`.
-- [x] Toàn bộ cờ thương mại, thanh toán, gửi tin ngoài, AI trả phí, F1/F2, Coin, Token, NEXO, quỹ cộng đồng, SEO indexing giữ `OFF`.
+- [x] `sentToRealSupplier === false`, `autoPublished === false`, `autoExecuted === false`, `autoApprovedByAI === false`.
+- [x] Toàn bộ cờ thương mại, thanh toán, gửi tin ngoài, AI trả phí, F1/F2, Coin, Token, NEXO, quỹ cộng đồng, Legacy Transfer (`legacyTransferEnabled = false`), SEO indexing giữ `OFF`.
 - [ ] **BLOCKER**: Gỡ `/public/assets/aistudio/` khỏi thư mục public trước khi deploy production.
 
 ## B. Hạ tầng & Dịch vụ ngoài (`SERVICES LAST`)
@@ -22,5 +22,6 @@
 - [ ] Nhận bảng giá sỉ, MOQ, VAT, tồn kho thật từ 4 thương hiệu nguồn.
 - [ ] Nhận Excel gốc `BBG_HP_ONLIN_05072025.xlsx` và ảnh packshot PURE/ONLIN.
 - [ ] Owner phê duyệt ma trận trách nhiệm (`businessModeResponsibilities`) & chính sách đổi trả.
+- [ ] Hoàn tất thẩm định pháp lý Nghị định 137/2026/NĐ-CP & quy chế thừa kế trước khi mở payout hoặc Legacy Transfer.
 - [ ] Owner phê duyệt khởi động Pilot 100 cửa hàng tạp hóa (`GROCERY_NETWORK_PILOT_PLAN.md`).
 - [ ] Kiểm thử trên thiết bị Android & iOS thật (cài PWA, chia sẻ QR, tạo gian hàng 3–5 phút).

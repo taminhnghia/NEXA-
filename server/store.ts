@@ -52,11 +52,15 @@ import type {
   CommunityFundRequest,
   ConnectChannel,
   ConnectTopic,
+  CreatorCollection,
   FaqItem,
   FeatureFlags,
   GrowthCampaign,
   GrowthMetricDef,
   InventoryMovement,
+  LegacyRightsProfile,
+  LegacyTransferClaim,
+  LegacyWorkflowStatus,
   MarginCalcInput,
   MarginCalcResult,
   MembershipTierDraft,
@@ -195,6 +199,9 @@ export interface NexaState {
   commissionLedger: CommissionLedgerEntry[];
   membershipTiersDraft: MembershipTierDraft[];
   referralDisputes: ReferralDisputeRecord[];
+  // V3.7 Legacy Rights Engine (DRAFT_DISABLED)
+  legacyProfiles: LegacyRightsProfile[];
+  legacyClaims: LegacyTransferClaim[];
 }
 
 const OWNER_EMAIL = (process.env.NEXA_OWNER_EMAIL || 'taminhnghia.com@gmail.com').toLowerCase();
@@ -401,6 +408,8 @@ function createInitialState(): NexaState {
       { tier: 'SUPER_VIP', labelVi: 'Super VIP', thresholdVnd: 60000000, benefitPct: 12, status: 'DRAFT_PENDING_APPROVAL' },
     ],
     referralDisputes: [],
+    legacyProfiles: [],
+    legacyClaims: [],
   };
 }
 
@@ -2130,6 +2139,7 @@ class NexaStore {
         payoutEnabled: false,
         nexaCoinEnabled: false,
         pointCashOutEnabled: false,
+        legacyTransferEnabled: false,
       },
       summary: {
         totalDirectReferrals: myReferrals.length,
@@ -2154,6 +2164,265 @@ class NexaStore {
       ledger: myEntries,
       myReferrerEdge: this.state.referralEdges.find((e) => e.childUserId === userId) || null,
     };
+  }
+
+  // ============================================================================
+  // V3.7 Universal Store Creator Collections & Legacy Rights Engine (DRAFT_DISABLED)
+  // ============================================================================
+  upsertCreatorCollection(
+    shop: NexaShop,
+    actor: UserProfile,
+    input: {
+      id?: string;
+      title: string;
+      description: string;
+      productIds: string[];
+      videoUrl?: string;
+      disclosureText?: string;
+    },
+  ): { ok: true; collection: CreatorCollection; collections: CreatorCollection[] } | { ok: false; error: string } {
+    if (!this.isStoreOwnerOrMember(shop, actor)) {
+      return { ok: false, error: 'FORBIDDEN' };
+    }
+    const validIds = new Set(this.state.products.map((p) => p.id));
+    const uniqueIds = Array.from(new Set(input.productIds.filter((id) => validIds.has(id))));
+    if (uniqueIds.length === 0) {
+      return { ok: false, error: 'NO_VALID_HUB_PRODUCTS' };
+    }
+    if (!shop.collections) shop.collections = [];
+    const safeDisclosure =
+      input.disclosureText?.trim() ||
+      shop.disclosureText?.trim() ||
+      'Nội dung giới thiệu sản phẩm từ gian hàng cộng tác viên — có thể phát sinh quyền lợi liên kết khi chương trình được phê duyệt.';
+
+    let collection: CreatorCollection;
+    const existing = input.id ? shop.collections.find((c) => c.id === input.id) : undefined;
+    if (existing) {
+      existing.title = input.title.trim();
+      existing.description = input.description.trim();
+      existing.productIds = uniqueIds;
+      existing.videoUrl = input.videoUrl?.trim() || undefined;
+      existing.disclosureText = safeDisclosure;
+      collection = existing;
+    } else {
+      collection = {
+        id: `col-${crypto.randomUUID().slice(0, 8)}`,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        productIds: uniqueIds,
+        videoUrl: input.videoUrl?.trim() || undefined,
+        disclosureText: safeDisclosure,
+        createdAt: new Date().toISOString(),
+      };
+      shop.collections.unshift(collection);
+    }
+    this.recordAudit(
+      actor.id,
+      actor.name,
+      actor.activeRole,
+      'CREATOR_COLLECTION_SAVED',
+      shop.slug,
+      'SUCCESS',
+      `col=${collection.id},products=${uniqueIds.length}`,
+    );
+    return { ok: true, collection, collections: shop.collections };
+  }
+
+  getOrInitLegacyProfile(userId: string): LegacyRightsProfile {
+    const myEntries = this.state.commissionLedger.filter((c) => c.referrerUserId === userId);
+    const earnedAndConfirmedDemoVnd = myEntries
+      .filter((c) => ['CONFIRMED', 'AVAILABLE', 'SETTLED'].includes(c.status))
+      .reduce((s, c) => s + (c.direction === 'CREDIT' ? c.commissionVnd : -c.commissionVnd), 0);
+    const unpaidPendingDemoVnd = myEntries
+      .filter((c) => c.status === 'PENDING' && c.direction === 'CREDIT')
+      .reduce((s, c) => s + c.commissionVnd, 0);
+
+    let profile = this.state.legacyProfiles.find((p) => p.userId === userId);
+    if (!profile) {
+      profile = {
+        userId,
+        status: 'NOT_CONFIGURED',
+        nomination: null,
+        rightsSeparation: {
+          earnedAndConfirmedDemoVnd,
+          unpaidPendingDemoVnd,
+          futureEligibleNoteVi: 'Quyền lợi tương lai (chưa phát sinh) phụ thuộc chính sách & thẩm định pháp lý riêng — không tự động chuyển giao.',
+          operationalRightsNoteVi: 'Không chuyển giao mật khẩu, khóa đăng nhập, danh sách PII khách hàng hoặc quyền sở hữu khách hàng.',
+        },
+        legalStatus: 'DRAFT_DISABLED',
+        updatedAt: new Date().toISOString(),
+      };
+      this.state.legacyProfiles.push(profile);
+    } else {
+      profile.rightsSeparation.earnedAndConfirmedDemoVnd = earnedAndConfirmedDemoVnd;
+      profile.rightsSeparation.unpaidPendingDemoVnd = unpaidPendingDemoVnd;
+    }
+    return profile;
+  }
+
+  nominateLegacyBeneficiary(
+    user: UserProfile,
+    input: {
+      fullName: string;
+      relationship: string;
+      contactValue: string;
+      noteVi?: string;
+      legalNoticeAccepted: boolean;
+    },
+  ): { ok: true; profile: LegacyRightsProfile } | { ok: false; error: string } {
+    if (!input.legalNoticeAccepted) {
+      return { ok: false, error: 'LEGAL_NOTICE_REQUIRED' };
+    }
+    const profile = this.getOrInitLegacyProfile(user.id);
+    if (profile.status === 'DISPUTED') {
+      return { ok: false, error: 'LEGACY_PROFILE_DISPUTED_LOCKED' };
+    }
+    const rawContact = input.contactValue.trim();
+    const contactMask =
+      rawContact.length > 4
+        ? `${rawContact.slice(0, 2)}***${rawContact.slice(-2)}`
+        : '***';
+    const now = new Date().toISOString();
+    profile.status = 'BENEFICIARY_NOMINATED';
+    profile.nomination = {
+      fullName: input.fullName.trim(),
+      relationship: input.relationship.trim(),
+      contactMask,
+      noteVi: input.noteVi?.trim() || undefined,
+      legalNoticeAccepted: true,
+      nominatedAt: now,
+      confersLegalInheritance: false,
+    };
+    profile.updatedAt = now;
+    this.recordAudit(
+      user.id,
+      user.name,
+      user.activeRole,
+      'LEGACY_BENEFICIARY_NOMINATED',
+      user.id,
+      'SUCCESS',
+      'status=BENEFICIARY_NOMINATED,confersLegalInheritance=false',
+    );
+    return { ok: true, profile };
+  }
+
+  submitLegacyClaim(
+    claimant: UserProfile,
+    input: {
+      ownerUserId: string;
+      relationship: string;
+      documentSummary: string;
+      disputed?: boolean;
+      disputeReason?: string;
+    },
+  ): { ok: true; claim: LegacyTransferClaim; profile: LegacyRightsProfile } | { ok: false; error: string } {
+    if (claimant.id === input.ownerUserId) {
+      return { ok: false, error: 'SELF_CLAIM_NOT_ALLOWED' };
+    }
+    const owner = this.state.users.find((u) => u.id === input.ownerUserId);
+    if (!owner) {
+      return { ok: false, error: 'OWNER_ACCOUNT_NOT_FOUND' };
+    }
+    const antiDuplicateKey = `${input.ownerUserId}::${claimant.id}`;
+    const existingActive = this.state.legacyClaims.find(
+      (c) => c.antiDuplicateKey === antiDuplicateKey && !['REJECTED'].includes(c.status),
+    );
+    if (existingActive) {
+      return { ok: false, error: 'DUPLICATE_CLAIM_BLOCKED' };
+    }
+    const now = new Date().toISOString();
+    const isDisputed = Boolean(input.disputed);
+    const nextStatus: LegacyWorkflowStatus = isDisputed ? 'DISPUTED' : 'CLAIM_SUBMITTED';
+    const claim: LegacyTransferClaim = {
+      id: `lcl-${crypto.randomUUID().slice(0, 8)}`,
+      ownerUserId: owner.id,
+      claimantUserId: claimant.id,
+      claimantName: claimant.name,
+      relationship: input.relationship.trim(),
+      documentSummary: input.documentSummary.trim(),
+      status: nextStatus,
+      disputed: isDisputed,
+      disputeReason: input.disputeReason?.trim() || undefined,
+      antiDuplicateKey,
+      transferred: false,
+      autoApprovedByAI: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.legacyClaims.unshift(claim);
+    const profile = this.getOrInitLegacyProfile(owner.id);
+    profile.status = nextStatus;
+    profile.updatedAt = now;
+    this.recordAudit(
+      claimant.id,
+      claimant.name,
+      claimant.activeRole,
+      'LEGACY_CLAIM_SUBMITTED',
+      claim.id,
+      'SUCCESS',
+      `status=${nextStatus},transferred=false`,
+    );
+    return { ok: true, claim, profile };
+  }
+
+  reviewLegacyClaim(
+    reviewer: UserProfile,
+    claimId: string,
+    input: {
+      decision: 'UNDER_REVIEW' | 'DOCUMENT_VERIFIED' | 'DISPUTED' | 'APPROVED' | 'REJECTED' | 'TRANSFER_COMPLETED';
+      note?: string;
+    },
+  ): { ok: true; claim: LegacyTransferClaim; profile: LegacyRightsProfile } | { ok: false; code: string; error: string } {
+    const claim = this.state.legacyClaims.find((c) => c.id === claimId);
+    if (!claim) {
+      return { ok: false, code: 'CLAIM_NOT_FOUND', error: 'Không tìm thấy hồ sơ yêu cầu.' };
+    }
+    if (claim.ownerUserId === reviewer.id || claim.claimantUserId === reviewer.id) {
+      return { ok: false, code: 'SELF_REVIEW_BLOCKED', error: 'Không được tự thẩm định hồ sơ liên quan đến mình.' };
+    }
+    // Fail-closed: TRANSFER_COMPLETED is strictly locked while legacyTransferEnabled === false
+    if (input.decision === 'TRANSFER_COMPLETED') {
+      this.recordAudit(reviewer.id, reviewer.name, reviewer.activeRole, 'LEGACY_TRANSFER_BLOCKED', claim.id, 'DENIED', 'legacyTransferEnabled=false');
+      return {
+        ok: false,
+        code: 'LEGACY_TRANSFER_DISABLED',
+        error: 'Cổng chuyển giao quyền lợi thừa kế đang KHÓA (DRAFT_DISABLED). Cần thẩm định pháp lý/công chứng và phê duyệt của Owner.',
+      };
+    }
+    if (claim.disputed && input.decision === 'APPROVED') {
+      this.recordAudit(reviewer.id, reviewer.name, reviewer.activeRole, 'LEGACY_APPROVE_BLOCKED_DISPUTE', claim.id, 'DENIED', 'disputed=true');
+      return {
+        ok: false,
+        code: 'LEGACY_DISPUTED_LOCKED',
+        error: 'Hồ sơ đang ở trạng thái DISPUTED (có tranh chấp) — khóa phê duyệt cho đến khi giải quyết pháp lý.',
+      };
+    }
+    const now = new Date().toISOString();
+    claim.status = input.decision;
+    if (input.decision === 'DISPUTED') {
+      claim.disputed = true;
+      claim.disputeReason = input.note?.trim() || claim.disputeReason || 'Tranh chấp cần xác minh pháp lý.';
+    }
+    claim.reviewerNote = input.note?.trim() || undefined;
+    claim.reviewedBy = reviewer.id;
+    claim.autoApprovedByAI = false;
+    claim.transferred = false;
+    claim.updatedAt = now;
+
+    const profile = this.getOrInitLegacyProfile(claim.ownerUserId);
+    profile.status = input.decision;
+    profile.updatedAt = now;
+
+    this.recordAudit(
+      reviewer.id,
+      reviewer.name,
+      reviewer.activeRole,
+      `LEGACY_CLAIM_${input.decision}`,
+      claim.id,
+      'SUCCESS',
+      `transferred=false,autoApprovedByAI=false`,
+    );
+    return { ok: true, claim, profile };
   }
 }
 

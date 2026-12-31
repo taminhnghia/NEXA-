@@ -821,4 +821,131 @@ test('V3.6 Reward Final Membership Draft & Reward Budget Engine enforce exact ma
   assert.equal(negBudget.remainingContributionMarginVnd, -200000);
 });
 
+test('V3.7 Universal Store supports online PERSONAL_STORE/CREATOR_STORE collections referencing Shared Hub without duplication', () => {
+  store.resetDemo();
+  const ownerA = store.state.users.find((u) => u.id === 'usr-customer-a')!;
+  const ownerB = store.state.users.find((u) => u.id === 'usr-customer-b')!;
+  const shopA = store.state.shops.find((s) => s.id === 'sh-03')!;
+
+  // Assign CREATOR_STORE without physical storefront requirement
+  shopA.universalStoreType = 'CREATOR_STORE';
+  const hubCountBefore = store.state.products.length;
+
+  const saved = store.upsertCreatorCollection(shopA, ownerA, {
+    title: 'Góc cà phê sáng ROAR',
+    description: 'Bộ sưu tập tham chiếu trực tiếp Product Hub',
+    productIds: ['roar-1', 'dnf-1016', 'non-existent-id'],
+  });
+  assert.equal(saved.ok, true);
+  if (saved.ok) {
+    assert.deepEqual(saved.collection.productIds, ['roar-1', 'dnf-1016']);
+    assert.ok(saved.collection.disclosureText && saved.collection.disclosureText.length > 10);
+  }
+  assert.equal(store.state.products.length, hubCountBefore, 'Creator collection must NOT duplicate Hub products');
+
+  // Cross-store collection write blocked
+  const blocked = store.upsertCreatorCollection(shopA, ownerB, {
+    title: 'Injected',
+    description: 'Should fail',
+    productIds: ['roar-1'],
+  });
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) assert.equal(blocked.error, 'FORBIDDEN');
+});
+
+test('V3.7 Legacy Rights Engine enforces 9-state draft workflow, DISPUTED lock, fail-closed transfer block, and zero PII/password fields', () => {
+  store.resetDemo();
+  const ownerA = store.state.users.find((u) => u.id === 'usr-customer-a')!;
+  const claimantB = store.state.users.find((u) => u.id === 'usr-customer-b')!;
+  const reviewer = store.state.users.find((u) => u.roles.includes('superadmin') || u.roles.includes('admin'))!;
+
+  // Missing legal notice rejected
+  const noConsent = store.nominateLegacyBeneficiary(ownerA, {
+    fullName: 'Nguyen Van B',
+    relationship: 'Em trai',
+    contactValue: '0901234567',
+    legalNoticeAccepted: false,
+  });
+  assert.equal(noConsent.ok, false);
+
+  // Nomination stays BENEFICIARY_NOMINATED and does NOT confer legal inheritance
+  const nom = store.nominateLegacyBeneficiary(ownerA, {
+    fullName: 'Nguyen Van B',
+    relationship: 'Em trai',
+    contactValue: '0901234567',
+    legalNoticeAccepted: true,
+  });
+  assert.equal(nom.ok, true);
+  if (nom.ok) {
+    assert.equal(nom.profile.status, 'BENEFICIARY_NOMINATED');
+    assert.equal(nom.profile.nomination?.confersLegalInheritance, false);
+    assert.equal(nom.profile.legalStatus, 'DRAFT_DISABLED');
+    const serialized = JSON.stringify(nom.profile).toLowerCase();
+    assert.equal(serialized.includes('password'), false);
+    assert.equal(serialized.includes('0901234567'), false, 'Raw contact must be masked');
+  }
+
+  // Submit disputed claim & block duplicate active claim
+  const claim = store.submitLegacyClaim(claimantB, {
+    ownerUserId: ownerA.id,
+    relationship: 'Em trai',
+    documentSummary: 'Bản sao giấy tờ chờ công chứng',
+    disputed: true,
+    disputeReason: 'Có bên thứ hai phản đối',
+  });
+  assert.equal(claim.ok, true);
+  if (!claim.ok) return;
+  assert.equal(claim.claim.status, 'DISPUTED');
+  assert.equal(claim.claim.transferred, false);
+  assert.equal(claim.claim.autoApprovedByAI, false);
+
+  const dup = store.submitLegacyClaim(claimantB, {
+    ownerUserId: ownerA.id,
+    relationship: 'Em trai',
+    documentSummary: 'Gửi lặp hồ sơ',
+  });
+  assert.equal(dup.ok, false);
+
+  // Self-review blocked
+  const selfRev = store.reviewLegacyClaim(claimantB, claim.claim.id, { decision: 'UNDER_REVIEW' });
+  assert.equal(selfRev.ok, false);
+
+  // DISPUTED blocks APPROVED
+  const approveDisputed = store.reviewLegacyClaim(reviewer, claim.claim.id, { decision: 'APPROVED' });
+  assert.equal(approveDisputed.ok, false);
+  if (!approveDisputed.ok) assert.equal(approveDisputed.code, 'LEGACY_DISPUTED_LOCKED');
+
+  // TRANSFER_COMPLETED strictly blocked fail-closed
+  const tryTransfer = store.reviewLegacyClaim(reviewer, claim.claim.id, { decision: 'TRANSFER_COMPLETED' });
+  assert.equal(tryTransfer.ok, false);
+  if (!tryTransfer.ok) assert.equal(tryTransfer.code, 'LEGACY_TRANSFER_DISABLED');
+
+  // All disabled gates remain false
+  const dash = store.getAffiliateDashboard(ownerA.id);
+  assert.equal(dash.disabledGates.legacyTransferEnabled, false);
+  assert.equal(dash.disabledGates.f2Enabled, false);
+  assert.equal(dash.disabledGates.multiLevelEnabled, false);
+  assert.equal(dash.disabledGates.nexaCoinEnabled, false);
+  assert.equal(dash.disabledGates.payoutEnabled, false);
+  assert.equal(dash.disabledGates.pointCashOutEnabled, false);
+});
+
+test('V3.7 Revenue & Reward separation prevents duplicate commission / negative margin across store, membership, and direct affiliate', () => {
+  const budget = store.calculateRewardBudget({
+    netEligibleSalesVnd: 1000000,
+    cogsVnd: 650000,
+    operatingCostVnd: 100000,
+    storeBenefitVnd: 60000,
+    membershipRatePct: 3,
+    directAffiliateRatePct: 6,
+    promotionVnd: 10000,
+  });
+  assert.equal(budget.storeBenefitVnd, 60000);
+  assert.equal(budget.membershipRewardVnd, 30000);
+  assert.equal(budget.directAffiliateVnd, 60000);
+  assert.equal(budget.totalProgramCostVnd, 160000);
+  assert.equal(budget.remainingContributionMarginVnd, 90000);
+  assert.equal(budget.negativeBudgetBlocked, false);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);

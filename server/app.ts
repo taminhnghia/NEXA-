@@ -112,7 +112,7 @@ app.get('/api/version', (_req, res) => {
   const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
   res.json({
     app: 'NEXA-LIFE',
-    version: '3.6.0-lifetime-affiliate',
+    version: '3.7.0-universal-legacy-store',
     mode: store.state.appMode,
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
@@ -1269,6 +1269,95 @@ app.post('/api/rewards/budget-check', (req, res) => {
   return res.json(store.calculateRewardBudget(parsed.data));
 });
 
+// V3.7 Legacy Rights Engine (DRAFT_DISABLED — zero password/customer PII transfer)
+app.get('/api/legacy/profile', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const profile = store.getOrInitLegacyProfile(user.id);
+  const myClaims = store.state.legacyClaims
+    .filter((c) => c.ownerUserId === user.id || c.claimantUserId === user.id)
+    .map(({ antiDuplicateKey: _k, ...pub }) => pub);
+  return res.json({
+    profile,
+    claims: myClaims,
+    legacyTransferEnabled: false,
+    legalStatus: 'DRAFT_DISABLED',
+    disclaimerVi:
+      'Việc chỉ định người thụ hưởng dự kiến trong chế độ nháp KHÔNG tự động xác lập quyền thừa kế pháp lý. Không chuyển giao mật khẩu hoặc PII khách hàng.',
+  });
+});
+
+app.post('/api/legacy/nominate', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z
+    .object({
+      fullName: z.string().trim().min(2).max(100),
+      relationship: z.string().trim().min(2).max(60),
+      contactValue: z.string().trim().min(4).max(100),
+      noteVi: z.string().trim().max(300).optional(),
+      legalNoticeAccepted: z.boolean(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_NOMINATION' });
+  const result = store.nominateLegacyBeneficiary(user, parsed.data);
+  if (!result.ok) {
+    const status = result.error === 'LEGACY_PROFILE_DISPUTED_LOCKED' ? 409 : 400;
+    return res.status(status).json({ error: result.error, message: 'Cần xác nhận thông báo pháp lý và không ở trạng thái tranh chấp.' });
+  }
+  return res.json({
+    profile: result.profile,
+    legacyTransferEnabled: false,
+    legalStatus: 'DRAFT_DISABLED',
+  });
+});
+
+app.post('/api/legacy/claims', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const parsed = z
+    .object({
+      ownerUserId: z.string().trim().min(2).max(80),
+      relationship: z.string().trim().min(2).max(60),
+      documentSummary: z.string().trim().min(5).max(500),
+      disputed: z.boolean().optional(),
+      disputeReason: z.string().trim().max(300).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_LEGACY_CLAIM' });
+  const result = store.submitLegacyClaim(user, parsed.data);
+  if (!result.ok) {
+    const status = result.error === 'DUPLICATE_CLAIM_BLOCKED' ? 409 : 400;
+    return res.status(status).json({ error: result.error });
+  }
+  return res.status(201).json({
+    claim: result.claim,
+    legacyTransferEnabled: false,
+    transferred: false,
+  });
+});
+
+app.post('/api/admin/legacy/:id/review', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'compliance']);
+  if (!user) return;
+  const parsed = z
+    .object({
+      decision: z.enum(['UNDER_REVIEW', 'DOCUMENT_VERIFIED', 'DISPUTED', 'APPROVED', 'REJECTED', 'TRANSFER_COMPLETED']),
+      note: z.string().trim().max(400).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_REVIEW_INPUT' });
+  const result = store.reviewLegacyClaim(user, req.params.id, parsed.data);
+  if (!result.ok) {
+    const status = result.code === 'CLAIM_NOT_FOUND' ? 404 : result.code === 'SELF_REVIEW_BLOCKED' ? 403 : 409;
+    return res.status(status).json({ error: result.code, message: result.error });
+  }
+  return res.json({
+    claim: result.claim,
+    legacyTransferEnabled: false,
+  });
+});
+
 // ============================================================================
 // Phase 2: Around Me & Local Services
 // ============================================================================
@@ -1556,8 +1645,21 @@ app.post('/api/shops/draft', (req, res) => {
     businessMode: z
       .enum(['RESALE_STOCK', 'DROPSHIP_FULFILLMENT', 'COLLABORATOR_COMMISSION', 'CUSTOM_SELF_SOLD'])
       .optional(),
-    district: z.string().trim().min(2).max(60),
-    city: z.string().trim().min(2).max(60),
+    universalStoreType: z
+      .enum(['PHYSICAL_STORE', 'PERSONAL_STORE', 'CREATOR_STORE', 'BUSINESS_STORE'])
+      .optional(),
+    bio: z.string().trim().max(300).optional(),
+    socialLinks: z
+      .object({
+        facebook: z.string().trim().max(200).optional(),
+        tiktok: z.string().trim().max(200).optional(),
+        youtube: z.string().trim().max(200).optional(),
+        zalo: z.string().trim().max(200).optional(),
+      })
+      .optional(),
+    disclosureText: z.string().trim().max(300).optional(),
+    district: z.string().trim().min(2).max(60).optional(),
+    city: z.string().trim().min(2).max(60).optional(),
     serviceArea: z.string().trim().max(120).optional(),
     openingHours: z.string().trim().max(80).optional(),
     deliveryPolicy: z.string().trim().max(240).optional(),
@@ -1567,6 +1669,23 @@ app.post('/api/shops/draft', (req, res) => {
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'INVALID_SHOP_DRAFT', message: 'Thông tin gian hàng chưa hợp lệ.' });
+
+  const resolvedUniversalType =
+    parsed.data.universalStoreType ||
+    (parsed.data.shopType === 'personal'
+      ? 'PERSONAL_STORE'
+      : parsed.data.shopType === 'office'
+        ? 'BUSINESS_STORE'
+        : 'PHYSICAL_STORE');
+  const isOnlineNoPhysical = resolvedUniversalType === 'PERSONAL_STORE' || resolvedUniversalType === 'CREATOR_STORE';
+  const district = parsed.data.district || (isOnlineNoPhysical ? 'Online' : '');
+  const city = parsed.data.city || (isOnlineNoPhysical ? 'Toàn quốc' : '');
+  if (!district || !city) {
+    return res.status(400).json({
+      error: 'ADDRESS_REQUIRED_FOR_PHYSICAL_STORE',
+      message: 'Gian hàng vật lý cần nhập quận/huyện và tỉnh/thành phố.',
+    });
+  }
 
   const tpl = getStoreTemplateById(parsed.data.templateId);
   const slugBase = parsed.data.name
@@ -1586,21 +1705,32 @@ app.post('/api/shops/draft', (req, res) => {
     shopType: parsed.data.shopType || tpl.mappedShopType,
     templateId: tpl.id,
     businessMode: parsed.data.businessMode || 'DROPSHIP_FULFILLMENT',
+    universalStoreType: resolvedUniversalType,
+    bio: parsed.data.bio || undefined,
+    socialLinks: parsed.data.socialLinks || undefined,
+    disclosureText:
+      parsed.data.disclosureText ||
+      (isOnlineNoPhysical
+        ? 'Gian hàng trực tuyến cá nhân/sáng tạo nội dung — không yêu cầu mặt bằng vật lý.'
+        : undefined),
+    collections: [],
     isZeroCostStorefront: true,
     contactPhone: parsed.data.contactPhone || undefined,
-    serviceArea: parsed.data.serviceArea || `${parsed.data.district}, ${parsed.data.city}`,
-    openingHours: parsed.data.openingHours || '07:00 – 21:00 (tham khảo)',
+    serviceArea: parsed.data.serviceArea || `${district}, ${city}`,
+    openingHours: parsed.data.openingHours || (isOnlineNoPhysical ? 'Trực tuyến 24/7' : '07:00 – 21:00 (tham khảo)'),
     deliveryPolicy:
       parsed.data.deliveryPolicy ||
-      'Tạp hóa 0đ miễn phí khởi tạo gian hàng. Phí giao hàng và thực hiện đơn áp dụng theo chính sách khi mở thương mại.',
+      'Gian hàng 0đ miễn phí khởi tạo gian hàng. Phí giao hàng và thực hiện đơn áp dụng theo chính sách khi mở thương mại.',
     ecosystemMixTargetPct: tpl.recommendedEcosystemPct,
     customMixTargetPct: tpl.recommendedCustomPct,
-    district: parsed.data.district,
-    city: parsed.data.city,
-    ward: 'Khu vực mẫu',
+    district,
+    city,
+    ward: isOnlineNoPhysical ? 'Trực tuyến' : 'Khu vực mẫu',
     lat: 10.79 + (Math.random() - 0.5) * 0.04,
     lng: 106.7 + (Math.random() - 0.5) * 0.04,
-    addressLabel: `${parsed.data.district}, ${parsed.data.city} (Bản nháp chờ duyệt)`,
+    addressLabel: isOnlineNoPhysical
+      ? 'Gian hàng trực tuyến (không yêu cầu mặt bằng)'
+      : `${district}, ${city} (Bản nháp chờ duyệt)`,
     status: 'PENDING_REVIEW' as const, // Never auto-approve!
     categories: parsed.data.categories && parsed.data.categories.length > 0 ? parsed.data.categories : tpl.defaultCategories,
     featuredProductIds: [] as string[],
@@ -2137,6 +2267,67 @@ app.post('/api/shops/:id/assistant/business', (req, res) => {
   const parsed = z.object({ query: z.string().max(240) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'INVALID_QUERY' });
   return res.json(store.queryBusinessAssistant(shop, parsed.data.query));
+});
+
+// V3.7 Creator Collections (strictly references Shared Product Hub IDs; zero fake reviews)
+app.get('/api/shops/:id/creator-collections', (req, res) => {
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  const user = getBearerUser(req);
+  const canManage = user ? store.isStoreOwnerOrMember(shop, user) : false;
+  if (shop.status !== 'APPROVED_DEMO' && !canManage) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  const collections = (shop.collections || []).map((col) => ({
+    ...col,
+    products: col.productIds
+      .map((pid) => store.state.products.find((p) => p.id === pid))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => ({
+        id: p.id,
+        nameVi: p.nameVi,
+        brandId: p.brandId,
+        categorySlug: p.categorySlug,
+        imageUrl: p.imageUrl,
+        glyphType: p.glyphType,
+        accentColor: p.accentColor,
+        isDemo: p.isDemo,
+        fromPriceVnd: p.skus[0]?.priceVnd || 0,
+      })),
+  }));
+  return res.json({
+    storeId: shop.id,
+    universalStoreType: shop.universalStoreType || 'PHYSICAL_STORE',
+    bio: shop.bio || null,
+    socialLinks: shop.socialLinks || null,
+    disclosureText: shop.disclosureText || null,
+    collections,
+    canManage,
+  });
+});
+
+app.post('/api/shops/:id/creator-collections', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  const shop = store.state.shops.find((s) => s.id === req.params.id || s.slug === req.params.id);
+  if (!shop) return res.status(404).json({ error: 'SHOP_NOT_FOUND' });
+  if (!store.isStoreOwnerOrMember(shop, user)) return res.status(403).json({ error: 'FORBIDDEN' });
+  const parsed = z
+    .object({
+      id: z.string().optional(),
+      title: z.string().trim().min(2).max(100),
+      description: z.string().trim().max(400).default(''),
+      productIds: z.array(z.string().trim().min(1)).min(1).max(30),
+      videoUrl: z.string().trim().max(240).optional(),
+      disclosureText: z.string().trim().max(300).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_COLLECTION_INPUT' });
+  const result = store.upsertCreatorCollection(shop, user, parsed.data);
+  if (!result.ok) {
+    return res.status(result.error === 'FORBIDDEN' ? 403 : 400).json({ error: result.error });
+  }
+  return res.status(201).json(result);
 });
 
 app.post('/api/shops/:id/review', (req, res) => {

@@ -31,6 +31,27 @@ interface AffiliateResp {
   incomeGuaranteeDisclaimerVi: string;
 }
 
+interface LegacyProfileResp {
+  profile: {
+    status: string;
+    nomination: {
+      fullName: string;
+      relationship: string;
+      contactMask: string;
+      confersLegalInheritance: false;
+    } | null;
+    rightsSeparation: {
+      earnedAndConfirmedDemoVnd: number;
+      unpaidPendingDemoVnd: number;
+      futureEligibleNoteVi: string;
+      operationalRightsNoteVi: string;
+    };
+    legalStatus: 'DRAFT_DISABLED';
+  };
+  legacyTransferEnabled: false;
+  disclaimerVi: string;
+}
+
 export const RewardsPage: React.FC = () => {
   const { user, api, notify, locale } = useNexa();
   const [data, setData] = useState<RewardResp | null>(null);
@@ -41,6 +62,11 @@ export const RewardsPage: React.FC = () => {
   const [simF1, setSimF1] = useState(0);
   const [simF2, setSimF2] = useState(0);
   const [simResult, setSimResult] = useState<{ contributionMargin: number; totalRewardObligation: number; budgetWarning: string | null } | null>(null);
+  const [legacy, setLegacy] = useState<LegacyProfileResp | null>(null);
+  const [legName, setLegName] = useState('');
+  const [legRel, setLegRel] = useState('Người thân');
+  const [legContact, setLegContact] = useState('');
+  const [legAccepted, setLegAccepted] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -50,7 +76,32 @@ export const RewardsPage: React.FC = () => {
     void api<AffiliateResp>('/api/affiliate/dashboard').then((res) => {
       if (res.ok) setAffiliate(res.data);
     });
+    void api<LegacyProfileResp>('/api/legacy/profile').then((res) => {
+      if (res.ok) setLegacy(res.data);
+    });
   }, [user, api]);
+
+  const submitLegacyNomination = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await api<{ profile: LegacyProfileResp['profile']; message?: string }>('/api/legacy/nominate', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: legName,
+        relationship: legRel,
+        contactValue: legContact,
+        legalNoticeAccepted: legAccepted,
+      }),
+    });
+    if (res.ok) {
+      setLegacy((prev) => (prev ? { ...prev, profile: res.data.profile } : prev));
+      setLegName('');
+      setLegContact('');
+      setLegAccepted(false);
+      notify('Đã lưu chỉ định nháp (KHÔNG xác lập quyền thừa kế pháp lý).', 'success');
+    } else {
+      notify(res.data.message || 'Cần xác nhận thông báo pháp lý.', 'error');
+    }
+  };
 
   const runSim = async () => {
     const res = await api<{ contributionMargin: number; totalRewardObligation: number; budgetWarning: string | null }>(
@@ -205,7 +256,7 @@ export const RewardsPage: React.FC = () => {
                   <input type="number" step="0.5" value={simF1} onChange={(e) => setSimF1(Number(e.target.value))} className="mt-1 min-h-[38px] w-full rounded-lg border border-[#D4DBE7] bg-white px-2.5 tabular-nums" />
                 </label>
                 <label>
-                  F2 giả định (%)
+                  F2 mô phỏng (DISABLED thực tế)
                   <input type="number" step="0.5" value={simF2} onChange={(e) => setSimF2(Number(e.target.value))} className="mt-1 min-h-[38px] w-full rounded-lg border border-[#D4DBE7] bg-white px-2.5 tabular-nums" />
                 </label>
               </div>
@@ -256,9 +307,54 @@ export const RewardsPage: React.FC = () => {
         </section>
       )}
 
+      {/* V3.7 Legacy Rights Engine (DRAFT_DISABLED) */}
+      {user && legacy && (
+        <section className="mt-8 rounded-2xl border border-[#E4E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#0A1D4F]">Quyền lợi kế thừa / Legacy Rights</h2>
+              <p className="mt-0.5 text-xs text-[#55627A]">Trạng thái hồ sơ: <strong>{legacy.profile.status}</strong></p>
+            </div>
+            <span className="rounded bg-[#ED2532]/10 px-2 py-0.5 text-[10px] font-bold text-[#ED2532]">
+              Transfer: DISABLED · DRAFT_DISABLED
+            </span>
+          </div>
+          <p className="mt-2 rounded-xl bg-[#F7F8FA] p-3 text-xs text-[#55627A]">{legacy.disclaimerVi}</p>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
+            <div className="rounded-xl border border-[#E4E8F0] p-3">
+              <p className="text-[#55627A]">Đã xác nhận (DEMO tách biệt)</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#0A1D4F]">{formatVnd(legacy.profile.rightsSeparation.earnedAndConfirmedDemoVnd, locale)}</p>
+            </div>
+            <div className="rounded-xl border border-[#E4E8F0] p-3">
+              <p className="text-[#55627A]">Chờ xử lý (DEMO tách biệt)</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#0A1D4F]">{formatVnd(legacy.profile.rightsSeparation.unpaidPendingDemoVnd, locale)}</p>
+            </div>
+          </div>
+          {legacy.profile.nomination && (
+            <p className="mt-3 text-xs text-[#168744]">
+              Đã ghi nhận người thụ hưởng dự kiến: <strong>{legacy.profile.nomination.fullName}</strong> ({legacy.profile.nomination.relationship}, {legacy.profile.nomination.contactMask}) — chưa có hiệu lực chuyển giao pháp lý.
+            </p>
+          )}
+          <form onSubmit={submitLegacyNomination} className="mt-4 space-y-2.5 text-xs">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <input required placeholder="Họ tên người thụ hưởng dự kiến *" value={legName} onChange={(e) => setLegName(e.target.value)} className="min-h-[38px] rounded-lg border border-[#D4DBE7] px-3" />
+              <input required placeholder="Mối quan hệ *" value={legRel} onChange={(e) => setLegRel(e.target.value)} className="min-h-[38px] rounded-lg border border-[#D4DBE7] px-3" />
+              <input required placeholder="SĐT/Email liên hệ (sẽ che mờ) *" value={legContact} onChange={(e) => setLegContact(e.target.value)} className="min-h-[38px] rounded-lg border border-[#D4DBE7] px-3" />
+            </div>
+            <label className="flex items-start gap-2 text-[11px] text-[#55627A]">
+              <input type="checkbox" checked={legAccepted} onChange={(e) => setLegAccepted(e.target.checked)} className="mt-0.5 accent-[#0A1D4F]" />
+              <span>Tôi hiểu việc chỉ định này chỉ mang tính ghi nhận nháp, không tự động chuyển giao mật khẩu, dữ liệu khách hàng hay xác lập quyền thừa kế pháp lý.</span>
+            </label>
+            <button type="submit" disabled={!legAccepted} className="min-h-[38px] rounded-xl bg-[#0A1D4F] px-4 font-semibold text-white disabled:opacity-45">
+              Lưu chỉ định nháp
+            </button>
+          </form>
+        </section>
+      )}
+
       {/* Locked Coin Notice */}
       <div className="mt-8 rounded-2xl border border-[#E4E8F0] bg-[#F7F8FA] p-5 text-xs text-[#55627A]">
-        <strong className="text-[#0A1D4F]">NEXA Coin, F2 & Rút tiền: ĐANG KHÓA (DISABLED).</strong>{' '}
+        <strong className="text-[#0A1D4F]">NEXA Coin, F2, Rút tiền & Legacy Transfer: ĐANG KHÓA (DISABLED).</strong>{' '}
         Mọi tỷ lệ trong hồ sơ cũ (5%/6%/8%/12% F1, Member→Super VIP) chỉ lưu ở trạng thái DRAFT_PENDING_APPROVAL — không cộng dồn và không có hiệu lực tài chính.
       </div>
     </div>

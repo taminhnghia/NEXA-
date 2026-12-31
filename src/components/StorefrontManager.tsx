@@ -20,6 +20,7 @@ import { StoreSupplyPoTab } from './StoreSupplyPoTab.tsx';
 import { StoreMarginMarketingTab } from './StoreMarginMarketingTab.tsx';
 import type {
   BusinessModeResponsibility,
+  CreatorCollection,
   NexaShop,
   Product,
   ResolvedStorefrontItem,
@@ -73,7 +74,7 @@ interface DashboardResponse {
   policies: StorePolicySnapshot[];
 }
 
-type ManagerTab = 'overview' | 'selected' | 'hub' | 'custom' | 'supply_po' | 'inventory' | 'margin_marketing' | 'policies';
+type ManagerTab = 'overview' | 'selected' | 'hub' | 'custom' | 'collections' | 'supply_po' | 'inventory' | 'margin_marketing' | 'policies';
 
 export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
   const { api, notify, locale } = useNexa();
@@ -85,6 +86,11 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
   const [hubResults, setHubResults] = useState<Product[]>([]);
   const [bulkPicked, setBulkPicked] = useState<string[]>([]);
   const [templateChoice, setTemplateChoice] = useState<StoreTemplateId>('general_grocery');
+  const [collections, setCollections] = useState<Array<CreatorCollection & { products?: Array<{ id: string; nameVi: string; brandId: string; categorySlug: string; imageUrl?: string; glyphType: Product['glyphType']; accentColor: string; isDemo: boolean; fromPriceVnd: number }> }>>([]);
+  const [colTitle, setColTitle] = useState('');
+  const [colDesc, setColDesc] = useState('');
+  const [colDisclosure, setColDisclosure] = useState('');
+  const [colPicked, setColPicked] = useState<string[]>([]);
 
   const [cp, setCp] = useState({
     nameVi: '',
@@ -102,9 +108,10 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
   });
 
   const load = async () => {
-    const [mRes, dRes] = await Promise.all([
+    const [mRes, dRes, cRes] = await Promise.all([
       api<ManageResponse>(`/api/shops/${shopId}/manage`),
       api<DashboardResponse>(`/api/shops/${shopId}/dashboard`),
+      api<{ collections: typeof collections }>(`/api/shops/${shopId}/creator-collections`),
     ]);
     if (mRes.ok) {
       setData(mRes.data);
@@ -112,6 +119,9 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
     }
     if (dRes.ok) {
       setDashboard(dRes.data);
+    }
+    if (cRes.ok) {
+      setCollections(cRes.data.collections || []);
     }
   };
 
@@ -216,24 +226,59 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
     }
   };
 
+  const saveCollection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data || colPicked.length === 0) {
+      notify('Chọn ít nhất 1 sản phẩm từ Product Hub đã liên kết.', 'error');
+      return;
+    }
+    const res = await api(`/api/shops/${data.shop.id}/creator-collections`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title: colTitle,
+        description: colDesc,
+        productIds: colPicked,
+        disclosureText: colDisclosure || undefined,
+      }),
+    });
+    if (res.ok) {
+      setColTitle('');
+      setColDesc('');
+      setColDisclosure('');
+      setColPicked([]);
+      notify('Đã lưu bộ sưu tập Creator (chỉ tham chiếu ID Product Hub, không nhân bản).', 'success');
+      await load();
+    } else {
+      notify('Không thể lưu bộ sưu tập.', 'error');
+    }
+  };
+
   const tabs: Array<{ k: ManagerTab; label: string }> = [
     { k: 'overview', label: 'Tổng quan' },
     { k: 'selected', label: `Đang bày (${data.items.length})` },
     { k: 'hub', label: 'Chọn từ Product Hub' },
     { k: 'custom', label: 'Sản phẩm riêng' },
+    { k: 'collections', label: `Creator / Bộ sưu tập (${collections.length})` },
     { k: 'supply_po', label: 'Kho nguồn & PO' },
     { k: 'inventory', label: 'Tồn kho & Lô/HSD' },
     { k: 'margin_marketing', label: 'Lợi nhuận & Tiếp thị' },
     { k: 'policies', label: 'Mẫu & Chính sách' },
   ];
 
+  const storeTypeLabel = data.shop.universalStoreType || 'PHYSICAL_STORE';
+
   return (
     <div className="space-y-5 overflow-hidden rounded-2xl border border-[#E4E8F0] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E8F0] pb-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#168744]">
-            Quản lý gian hàng Tạp hóa 0đ · {data.shop.status}
-          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#168744]">
+              Gian hàng 0đ · {data.shop.status}
+            </p>
+            <span className="rounded bg-[#174A91]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#174A91]">
+              {storeTypeLabel}
+            </span>
+          </div>
           <h3 className="truncate text-lg font-extrabold text-[#0A1D4F]">{data.shop.name}</h3>
           <p className="text-xs text-[#55627A]">
             Cơ cấu hiện tại: <strong>{data.mixSummary.ecosystemCount}</strong> Hệ sinh thái ({data.mixSummary.ecosystemPct}%) ·{' '}
@@ -531,6 +576,81 @@ export const StorefrontManager: React.FC<{ shopId: string }> = ({ shopId }) => {
             <PackagePlus className="h-4 w-4" /> Lưu sản phẩm riêng
           </button>
         </form>
+      )}
+
+      {/* V3.7 Creator Commerce Collections (Hub References Only — Zero Fake Reviews) */}
+      {activeTab === 'collections' && (
+        <div className="space-y-4 text-xs">
+          <p className="rounded-xl border border-[#174A91]/20 bg-[#174A91]/5 p-3 text-[#0A1D4F]">
+            <strong>Everyone Is A Store · Creator Commerce:</strong> Bộ sưu tập chỉ tham chiếu ID sản phẩm gốc từ Product Hub (không nhân bản dữ liệu, không tạo đánh giá giả). Bắt buộc minh bạch liên kết/tài trợ khi chia sẻ.
+          </p>
+          <form onSubmit={saveCollection} className="space-y-2.5 rounded-xl border border-[#E4E8F0] p-3.5">
+            <input required placeholder="Tên bộ sưu tập (vd: Góc cà phê sáng tại nhà) *" value={colTitle} onChange={(e) => setColTitle(e.target.value)} className="min-h-[38px] w-full rounded-lg border border-[#D4DBE7] px-3" />
+            <input placeholder="Mô tả ngắn nội dung chia sẻ" value={colDesc} onChange={(e) => setColDesc(e.target.value)} className="min-h-[38px] w-full rounded-lg border border-[#D4DBE7] px-3" />
+            <input placeholder="Minh bạch liên kết / tài trợ (mặc định nếu để trống)" value={colDisclosure} onChange={(e) => setColDisclosure(e.target.value)} className="min-h-[38px] w-full rounded-lg border border-[#D4DBE7] px-3" />
+            <div className="space-y-1.5">
+              <p className="font-semibold text-[#0A1D4F]">Chọn sản phẩm từ Product Hub đã liên kết ({colPicked.length} đã chọn)</p>
+              <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                {data.items.filter((i) => i.sourceType === 'ECOSYSTEM').map((item) => {
+                  const checked = colPicked.includes(item.productId);
+                  return (
+                    <label key={item.productId} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E4E8F0] p-2">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setColPicked((prev) =>
+                            e.target.checked ? [...prev, item.productId] : prev.filter((id) => id !== item.productId),
+                          )
+                        }
+                        className="accent-[#0A1D4F]"
+                      />
+                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded border border-[#E4E8F0]">
+                        <ProductVisual
+                          product={{
+                            nameVi: item.nameVi,
+                            imageUrl: item.imageUrl,
+                            brandId: item.brandName.includes('ROAR') ? 'br-roar' : item.brandName.includes('ONLIN') ? 'br-onlin' : item.brandName.includes('PURE') ? 'br-pure' : item.brandName.includes('Dalat') ? 'br-dnf' : 'demo-seed',
+                            glyphType: 'coffee',
+                            accentColor: '#174A91',
+                            isDemo: false,
+                            categorySlug: item.categorySlug,
+                          }}
+                          className="h-full w-full"
+                          compact
+                        />
+                      </div>
+                      <span className="truncate font-semibold text-[#0A1D4F]">{item.nameVi}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <button type="submit" className="min-h-[38px] rounded-xl bg-[#0A1D4F] px-4 font-semibold text-white">
+              Lưu bộ sưu tập
+            </button>
+          </form>
+
+          <div className="space-y-2.5">
+            {collections.map((col) => (
+              <div key={col.id} className="rounded-xl border border-[#E4E8F0] p-3.5">
+                <p className="font-bold text-[#0A1D4F]">{col.title}</p>
+                {col.description && <p className="mt-0.5 text-[#55627A]">{col.description}</p>}
+                {col.disclosureText && <p className="mt-1 text-[10px] text-[#92400E]">{col.disclosureText}</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(col.products || []).map((p) => (
+                    <div key={p.id} className="flex items-center gap-1.5 rounded-lg border border-[#E4E8F0] bg-[#F7F8FA] p-1.5">
+                      <div className="h-8 w-8 shrink-0 overflow-hidden rounded">
+                        <ProductVisual product={p} className="h-full w-full" compact />
+                      </div>
+                      <span className="max-w-[140px] truncate text-[11px] font-semibold text-[#0A1D4F]">{p.nameVi}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* V3.4 Supply & PO */}

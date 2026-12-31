@@ -118,6 +118,10 @@ export const ONLIN_CATALOG_PRODUCTS: Product[] = RAW.items.map((item) => {
         label: `${item.unit} ${item.sizeLabel}`,
         priceVnd: item.priceVnd,
         referencePriceVnd: item.priceVnd,
+        historicalPriceVnd: item.priceVnd,
+        historicalQuoteRef: RAW.source.quoteNumber,
+        historicalQuoteDate: RAW.source.quoteDate,
+        currentCommercialPriceVnd: null, // Never auto-activate historical PDF quote prices!
         unitType,
         unitQuantity,
         weightGrams: item.weightGrams,

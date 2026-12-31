@@ -1,6 +1,6 @@
-# NEXA MASTER RELEASE REPORT — V3.7 (Kế thừa V3.0–V3.6)
+# NEXA MASTER RELEASE REPORT — V3.9 (Kế thừa V3.0–V3.8)
 
-**Ngày tổng hợp:** `2026-12-31` · **Phiên bản API:** `3.7.0-universal-legacy-store` · **Môi trường:** `PREVIEW_DEMO` (`MEMORY_PREVIEW_ONLY`)
+**Ngày tổng hợp:** `2026-12-31` · **Phiên bản API:** `3.9.0-real-commerce-one-id` · **Môi trường:** `PREVIEW_DEMO` (`MEMORY_PREVIEW_ONLY`)
 **GitHub Commit SHA trong AIS workspace:** `LOCAL_NO_GIT` (không có `.git` trong container để push/pull trực tiếp)
 **CI / Production deployment:** `NOT RUN` từ AIS workspace (cần đồng bộ sang repo chính `https://github.com/taminhnghia/NEXA-` và kiểm chứng Vercel `https://nexalife-nine.vercel.app/`).
 
@@ -19,10 +19,15 @@
 | V3.7 Universal Store (`PHYSICAL`/`PERSONAL`/`CREATOR`/`BUSINESS`) | `PASS` | Hỗ trợ gian hàng trực tuyến không cần mặt bằng vật lý; chung Shared Hub |
 | V3.7 Creator Commerce Collections & Disclosure | `PASS` | Chỉ tham chiếu Hub ID gốc, `ProductVisual` thật, cấm đánh giá giả |
 | V3.7 Legacy Rights Engine (`DRAFT_DISABLED`) | `PASS` | 9 trạng thái, khóa `DISPUTED`, chặn `TRANSFER_COMPLETED`, 0 PII/mật khẩu |
+| V3.9 Real Product Master (80 mã `ONL-01`..`ONL-80`) | `PASS` | Đủ 80 mã duy nhất từ PDF `019/BBG-HP-ONLIN/2025`, tách giá VAT lịch sử (`currentCommercialPriceVnd=null`) |
+| V3.9 Legal Entity (`ROAR Coffee` & `ONLIN` → `CTCP Đầu tư AG`) | `PASS` | Tách biệt pháp nhân/thương hiệu/NCC/gian hàng/kho, `taxCode=null` (0 MST giả) |
+| V3.8/V3.9 One ID, F1/F2 tách biệt & Per-SKU Reward Budget | `PASS` | 1 tài khoản nhiều vai trò, `F2_COMMERCIAL_ENABLED=false`, chặn đơn hủy/giả & biên âm |
+| V3.9 Wallet Audit & Owner Control Center (12 miền) | `PASS` | 4 rổ nội bộ (`isEWallet=false`), chặn duyệt công bố SP thật thiếu thumbnail |
+| V3.9 Mobile 5-Tab Bottom Navigation | `PASS` | `Trang chủ \| Danh mục \| Gian hàng \| Giỏ hàng \| Tài khoản` |
 | Network KPI Dashboard & Fair Platform Governance | `PASS` | Tách rõ số DEMO vs REAL (`null`), không dùng DEMO làm doanh thu thật |
 | Pagination (`/api/shops`, `/api/hub/products`) | `PASS` | Hỗ trợ `page`/`limit` và lọc theo quận/tỉnh/sản phẩm |
 | Multi-tenant 403 & che `costVnd` / Owner email | `PASS` | Chặn truy cập chéo gian hàng & audit log đầy đủ |
-| Kiểm thử tự động (`scripts/run-tests.ts`) | `PASS` | 49/49 business-rule tests pass |
+| Kiểm thử tự động (`scripts/run-tests.ts`) | `PASS` | 54/54 business-rule tests pass |
 | Synthetic Scalability Benchmark (1,000 stores) | `PASS` | 1.0x duplication, 0.003ms/store resolve (xem `SCALABILITY_TEST_REPORT.md`) |
 | Supabase DB bền vững & RLS đọc/ghi thật | `BLOCKED` | Chưa kết nối biến môi trường & chưa xác minh DB thật |
 | Thẩm định Nghị định 137/2026/NĐ-CP, thuế payout & pháp lý thừa kế | `BLOCKED` | Giữ `payoutEnabled = false`, `f2Enabled = false`, `nexaCoinEnabled = false`, `legacyTransferEnabled = false` |

@@ -12,6 +12,7 @@ import {
   SEED_FUND_REQUESTS,
   SEED_GROWTH_CAMPAIGNS,
   SEED_GROWTH_METRICS,
+  SEED_LEGAL_ENTITIES,
   SEED_MOVEMENTS,
   SEED_NOTIFICATION_LOGS,
   SEED_ORDERS,
@@ -61,11 +62,13 @@ import type {
   LegacyRightsProfile,
   LegacyTransferClaim,
   LegacyWorkflowStatus,
+  LegalEntity,
   MarginCalcInput,
   MarginCalcResult,
   MembershipTierDraft,
   NexaShop,
   NotificationLogEntry,
+  OneIdCapabilityRole,
   Order,
   PartnerApplication,
   Product,
@@ -82,6 +85,8 @@ import type {
   ServiceBooking,
   ServiceCategory,
   ServiceProvider,
+  SkuRewardBudgetInput,
+  SkuRewardBudgetResult,
   StoreBusinessMode,
   StoreCustomProduct,
   StoreInventoryBucket,
@@ -99,6 +104,7 @@ import type {
   UserProfile,
   UserRole,
   VoucherDef,
+  WalletAuditSummary,
   WarehouseHub,
   ZaloTemplateTag,
 } from '../src/shared/types.ts';
@@ -202,6 +208,8 @@ export interface NexaState {
   // V3.7 Legacy Rights Engine (DRAFT_DISABLED)
   legacyProfiles: LegacyRightsProfile[];
   legacyClaims: LegacyTransferClaim[];
+  // V3.9 Legal Entities (distinct from brands/suppliers/stores/warehouses)
+  legalEntities: LegalEntity[];
 }
 
 const OWNER_EMAIL = (process.env.NEXA_OWNER_EMAIL || 'taminhnghia.com@gmail.com').toLowerCase();
@@ -410,6 +418,7 @@ function createInitialState(): NexaState {
     referralDisputes: [],
     legacyProfiles: [],
     legacyClaims: [],
+    legalEntities: clone(SEED_LEGAL_ENTITIES),
   };
 }
 
@@ -2423,6 +2432,204 @@ class NexaStore {
       `transferred=false,autoApprovedByAI=false`,
     );
     return { ok: true, claim, profile };
+  }
+
+  // ============================================================================
+  // V3.9 One ID, F1/F2 Relationship Separation, Per-SKU Budget, Wallet Audit & Gate
+  // ============================================================================
+  getOneIdCapabilities(user: UserProfile): {
+    nexaId: string;
+    capabilities: OneIdCapabilityRole[];
+    requiresAffiliateForBuying: false;
+    hasDuplicateAccounts: false;
+  } {
+    const caps = new Set<OneIdCapabilityRole>(['BUYER']);
+    const myShops = this.state.shops.filter((s) => s.ownerUserId === user.id);
+    if (user.roles.includes('nexa_shop') || myShops.length > 0) caps.add('STORE');
+    if (user.roles.includes('creator') || myShops.some((s) => s.universalStoreType === 'CREATOR_STORE')) caps.add('CREATOR');
+    if (user.roles.includes('sr') || user.roles.includes('leader') || user.consents.referralAttribution) caps.add('AFFILIATE');
+    if (user.roles.includes('supplier') || user.roles.includes('warehouse')) caps.add('PARTNER');
+    return {
+      nexaId: user.nexaId,
+      capabilities: Array.from(caps),
+      requiresAffiliateForBuying: false,
+      hasDuplicateAccounts: false,
+    };
+  }
+
+  getAttributionRelationships(userId: string) {
+    const f1Edges = this.state.referralEdges.filter((e) => e.parentUserId === userId);
+    const f1ChildIds = new Set(f1Edges.map((e) => e.childUserId));
+    // F2 is strictly a data relationship — NEVER eligible for commercial commission while F2_COMMERCIAL_ENABLED=false
+    const f2DataOnlyEdges = this.state.referralEdges
+      .filter((e) => f1ChildIds.has(e.parentUserId) && e.childUserId !== userId)
+      .map((e) => ({
+        childUserId: e.childUserId,
+        viaF1UserId: e.parentUserId,
+        channel: e.channel,
+        relationshipTier: 'F2_DATA_ONLY' as const,
+        f2CommercialEligible: false as const,
+        f2CommissionVnd: 0 as const,
+      }));
+    const history = this.state.referralDisputes.filter((d) => d.userId === userId);
+    return {
+      f1DirectEdges: f1Edges,
+      f2DataOnlyEdges,
+      f2CommercialEnabled: false as const,
+      history,
+      policyNoteVi: 'F1 và F2 là quan hệ dữ liệu tách biệt hoàn toàn với quyền hưởng hoa hồng. F2_COMMERCIAL_ENABLED=false cho đến khi hoàn tất thẩm định pháp lý.',
+    };
+  }
+
+  calculateSkuRewardBudget(input: SkuRewardBudgetInput): SkuRewardBudgetResult {
+    const found = this.findSku(input.skuId);
+    const sellingPriceVnd = Math.round(
+      input.sellingPriceVnd !== undefined ? input.sellingPriceVnd : (found?.sku.priceVnd ?? 0),
+    );
+    const skuCode = found?.sku.skuCode || input.skuId;
+    const status = input.orderStatus || 'ELIGIBLE';
+
+    if (status !== 'ELIGIBLE') {
+      return {
+        skuId: input.skuId,
+        skuCode,
+        eligible: false,
+        ineligibleReason:
+          status === 'CANCELLED'
+            ? 'Đơn đã hủy — không tính thưởng.'
+            : status === 'FAKE_FLAGGED'
+              ? 'Giao dịch nghi vấn gian lận — khóa tính thưởng.'
+              : 'Giao dịch không đủ điều kiện hưởng quyền lợi.',
+        sellingPriceVnd,
+        cogsVnd: Math.round(input.cogsVnd),
+        commercialDiscountVnd: 0,
+        storeBenefitVnd: 0,
+        referralCommissionVnd: 0,
+        f2CommercialCommissionVnd: 0,
+        customerPointsVnd: 0,
+        promotionVnd: 0,
+        operatingCostVnd: Math.round(input.operatingCostVnd),
+        totalAllocatedBudgetVnd: 0,
+        contributionMarginVnd: 0,
+        contributionMarginPct: 0,
+        minMarginViolated: false,
+        f2CommercialEnabled: false,
+        mode: 'PER_SKU_BUDGET_CHECK_DRAFT',
+      };
+    }
+
+    const cogsVnd = Math.round(Math.max(0, input.cogsVnd));
+    const commercialDiscountVnd = Math.round(Math.max(0, input.commercialDiscountVnd));
+    const storeBenefitVnd = Math.round(Math.max(0, input.storeBenefitVnd));
+    const referralCommissionVnd = Math.round(Math.max(0, input.referralCommissionVnd));
+    const customerPointsVnd = Math.round(Math.max(0, input.customerPointsVnd));
+    const promotionVnd = Math.round(Math.max(0, input.promotionVnd));
+    const operatingCostVnd = Math.round(Math.max(0, input.operatingCostVnd));
+
+    const totalAllocatedBudgetVnd =
+      commercialDiscountVnd + storeBenefitVnd + referralCommissionVnd + customerPointsVnd + promotionVnd;
+    const contributionMarginVnd = sellingPriceVnd - cogsVnd - operatingCostVnd - totalAllocatedBudgetVnd;
+    const contributionMarginPct =
+      sellingPriceVnd > 0 ? Math.round((contributionMarginVnd / sellingPriceVnd) * 10000) / 100 : 0;
+    const minPct = input.minContributionMarginPct ?? 5;
+    const minMarginViolated = contributionMarginVnd < 0 || contributionMarginPct < minPct;
+
+    return {
+      skuId: input.skuId,
+      skuCode,
+      eligible: true,
+      sellingPriceVnd,
+      cogsVnd,
+      commercialDiscountVnd,
+      storeBenefitVnd,
+      referralCommissionVnd,
+      f2CommercialCommissionVnd: 0,
+      customerPointsVnd,
+      promotionVnd,
+      operatingCostVnd,
+      totalAllocatedBudgetVnd,
+      contributionMarginVnd,
+      contributionMarginPct,
+      minMarginViolated,
+      f2CommercialEnabled: false,
+      mode: 'PER_SKU_BUDGET_CHECK_DRAFT',
+    };
+  }
+
+  getWalletAuditSummary(userId: string): WalletAuditSummary {
+    const myComm = this.state.commissionLedger.filter((c) => c.referrerUserId === userId);
+    const pendingVnd = myComm
+      .filter((c) => c.direction === 'CREDIT' && c.status === 'PENDING')
+      .reduce((s, c) => s + c.commissionVnd, 0);
+    const availableVnd = myComm
+      .filter((c) => c.direction === 'CREDIT' && ['CONFIRMED', 'AVAILABLE'].includes(c.status))
+      .reduce((s, c) => s + c.commissionVnd, 0);
+    const settledVnd = myComm
+      .filter((c) => c.direction === 'CREDIT' && c.status === 'SETTLED')
+      .reduce((s, c) => s + c.commissionVnd, 0);
+    const adjustedVnd = myComm
+      .filter((c) => c.direction === 'DEBIT_REVERSAL' || c.status === 'REVERSED' || c.status === 'CANCELLED')
+      .reduce((s, c) => s + c.commissionVnd, 0);
+
+    const bal = this.getRewardSummary(userId);
+    return {
+      userId,
+      pendingVnd,
+      availableVnd,
+      settledVnd,
+      adjustedVnd,
+      pointPending: bal.pending,
+      pointAvailable: bal.available,
+      pointRedeemed: bal.redeemed,
+      pointReversed: bal.reversed,
+      isEWallet: false,
+      isPaymentInstrument: false,
+      tokenIssued: 0,
+      coinIssued: 0,
+      legacyTransferEnabled: false,
+      disclaimerVi:
+        'Sổ cái nội bộ có thể kiểm toán — KHÔNG phải ví điện tử hay phương tiện thanh toán. Không phát hành token/coin. LEGACY_TRANSFER_ENABLED=false.',
+    };
+  }
+
+  approveProductPublication(
+    actor: UserProfile,
+    productId: string,
+    decision: 'APPROVE' | 'HOLD',
+  ): { ok: true; product: Product } | { ok: false; code: string; error: string } {
+    const product = this.state.products.find((p) => p.id === productId);
+    if (!product) {
+      return { ok: false, code: 'PRODUCT_NOT_FOUND', error: 'Không tìm thấy sản phẩm.' };
+    }
+    if (decision === 'APPROVE' && !product.isDemo && !product.imageUrl) {
+      this.recordAudit(
+        actor.id,
+        actor.name,
+        actor.activeRole,
+        'PRODUCT_PUBLISH_BLOCKED',
+        product.id,
+        'DENIED',
+        'missing_verified_thumbnail',
+      );
+      return {
+        ok: false,
+        code: 'THUMBNAIL_REQUIRED_BEFORE_PUBLISH',
+        error: 'Chưa thể công bố sản phẩm thật khi chưa có hình ảnh thumbnail chính thức (không tạo ảnh giả).',
+      };
+    }
+    product.lifecycleStatus = decision === 'APPROVE' ? 'REAL_VERIFIED' : 'REAL_PENDING_REVIEW';
+    product.passport.revision += 1;
+    product.passport.lastUpdatedAt = new Date().toISOString();
+    this.recordAudit(
+      actor.id,
+      actor.name,
+      actor.activeRole,
+      decision === 'APPROVE' ? 'PRODUCT_PUBLISHED' : 'PRODUCT_HELD',
+      product.id,
+      'SUCCESS',
+      `status=${product.lifecycleStatus}`,
+    );
+    return { ok: true, product };
   }
 }
 

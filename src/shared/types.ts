@@ -177,6 +177,7 @@ export interface Brand {
   accentColor: string;
   productLines?: ProductLine[];
   companyCertifications?: string[];
+  legalEntityId?: string;
 }
 
 export interface ProductPassport {
@@ -260,6 +261,11 @@ export interface ProductSKU {
   nexaInternalCode?: string | null;
   supplierReferencePriceVnd?: number | null;
   wholesalePriceVnd?: number | null;
+  // V3.9 Historical vs Current Commercial Price separation
+  historicalPriceVnd?: number | null;
+  historicalQuoteRef?: string | null;
+  historicalQuoteDate?: string | null;
+  currentCommercialPriceVnd?: number | null;
 }
 
 export type RoarCatalogGroup = 'ground-coffee' | 'instant-coffee' | 'drip-bag' | 'nuts' | 'pepper';
@@ -671,6 +677,7 @@ export interface SupplierRecord {
   skuCount: number;
   // V3.4 Supplier Hub fields (never invent unverified values!)
   legalEntity?: string;
+  legalEntityId?: string;
   brandIds?: string[];
   contactSummary?: string;
   website?: string;
@@ -690,6 +697,7 @@ export interface WarehouseHub {
   region: string;
   type: 'central_hub' | 'regional_hub' | 'micro_hub';
   capacityPct: number;
+  legalEntityId?: string;
 }
 
 export interface InventoryMovement {
@@ -859,6 +867,9 @@ export interface FeatureFlags {
   communityDisbursementEnabled: boolean;
   realCommunityEventPublishingEnabled: boolean;
   lifecycleOutboundEnabled: boolean;
+  // V3.9 Explicit fail-closed gates
+  f2CommercialEnabled: boolean;
+  legacyTransferEnabled: boolean;
 }
 
 export interface AuditEvent {
@@ -1358,3 +1369,78 @@ export interface LegacyTransferClaim {
   createdAt: string;
   updatedAt: string;
 }
+
+// ============================================================================
+// V3.9 Real Commerce, Legal Entity, One ID, Per-SKU Reward & Wallet Audit
+// ============================================================================
+export interface LegalEntity {
+  id: string;
+  legalName: string;
+  shortName: string;
+  entityType: 'JOINT_STOCK_COMPANY' | 'COOPERATIVE' | 'DEMO_ENTITY';
+  /** Strictly null until officially verified — zero fabricated tax codes */
+  taxCode: string | null;
+  addressLabel: string;
+  website?: string;
+  brandIds: string[];
+  supplierIds: string[];
+  verificationStatus: 'PENDING_VERIFICATION' | 'DEMO_ONLY';
+  sourceNoteVi: string;
+}
+
+export type OneIdCapabilityRole = 'BUYER' | 'AFFILIATE' | 'STORE' | 'CREATOR' | 'PARTNER';
+
+export interface SkuRewardBudgetInput {
+  skuId: string;
+  orderStatus?: 'ELIGIBLE' | 'CANCELLED' | 'FAKE_FLAGGED' | 'INELIGIBLE';
+  sellingPriceVnd?: number;
+  cogsVnd: number;
+  commercialDiscountVnd: number;
+  storeBenefitVnd: number;
+  referralCommissionVnd: number;
+  customerPointsVnd: number;
+  promotionVnd: number;
+  operatingCostVnd: number;
+  minContributionMarginPct?: number;
+}
+
+export interface SkuRewardBudgetResult {
+  skuId: string;
+  skuCode: string;
+  eligible: boolean;
+  ineligibleReason?: string;
+  sellingPriceVnd: number;
+  cogsVnd: number;
+  commercialDiscountVnd: number;
+  storeBenefitVnd: number;
+  referralCommissionVnd: number;
+  f2CommercialCommissionVnd: 0;
+  customerPointsVnd: number;
+  promotionVnd: number;
+  operatingCostVnd: number;
+  totalAllocatedBudgetVnd: number;
+  contributionMarginVnd: number;
+  contributionMarginPct: number;
+  minMarginViolated: boolean;
+  f2CommercialEnabled: false;
+  mode: 'PER_SKU_BUDGET_CHECK_DRAFT';
+}
+
+export interface WalletAuditSummary {
+  userId: string;
+  pendingVnd: number;
+  availableVnd: number;
+  settledVnd: number;
+  adjustedVnd: number;
+  pointPending: number;
+  pointAvailable: number;
+  pointRedeemed: number;
+  pointReversed: number;
+  isEWallet: false;
+  isPaymentInstrument: false;
+  tokenIssued: 0;
+  coinIssued: 0;
+  legacyTransferEnabled: false;
+  disclaimerVi: string;
+}
+

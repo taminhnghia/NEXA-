@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import {
+  Grid2x2,
   Home,
-  MapPin,
   RefreshCw,
   ShoppingBag,
+  Store,
   User,
   WifiOff,
   X,
@@ -58,13 +59,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [bannerOpen, setBannerOpen] = useState(true);
 
   const isAdminRoute = path.startsWith('/admin');
-  const isHome =
-    path === '/' ||
-    path.startsWith('/market') ||
-    path.startsWith('/products') ||
-    path.startsWith('/smart-basket') ||
-    path.startsWith('/assistant');
   const isAround = path.startsWith('/around-me') || path.startsWith('/services');
+  const isHome = path === '/' || path.startsWith('/smart-basket') || path.startsWith('/assistant');
+  const isCatalog = path.startsWith('/market') || path.startsWith('/products') || path.startsWith('/shop/');
+  const isStores = path.startsWith('/nexa-shop') || path.startsWith('/partners') || path.startsWith('/s/') || isAround;
   const isCart = path.startsWith('/cart') || path.startsWith('/checkout');
   const isAccount =
     path.startsWith('/account') ||
@@ -263,60 +261,71 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </footer>
 
-      {/* Mobile 4-Tab Fixed Bottom Navigation (min 44px touch targets + safe area) */}
+      {/* Mobile 5-Tab Fixed Bottom Navigation (V3.9: Trang chủ | Danh mục | Gian hàng | Giỏ hàng | Tài khoản) */}
       <nav
         aria-label="Điều hướng di động"
         className="nexa-tabbar fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E8F0] bg-white/95 backdrop-blur-md pb-safe md:hidden"
       >
-        <div className="grid h-[64px] grid-cols-4 items-center">
+        <div className="grid h-[64px] grid-cols-5 items-center">
           <Link
             to="/"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
               isHome ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
             <span className="nexa-tab-icon">
-              <Home className="h-5 w-5" strokeWidth={isHome ? 2.3 : 1.8} />
+              <Home className="h-[19px] w-[19px]" strokeWidth={isHome ? 2.3 : 1.8} />
             </span>
-            <span>{t.nav.home}</span>
+            <span className="truncate">{t.nav.home}</span>
           </Link>
           <Link
-            to="/around-me"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              isAround ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
+            to="/market"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+              isCatalog ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
             <span className="nexa-tab-icon">
-              <MapPin className="h-5 w-5" strokeWidth={isAround ? 2.3 : 1.8} />
+              <Grid2x2 className="h-[19px] w-[19px]" strokeWidth={isCatalog ? 2.3 : 1.8} />
             </span>
-            <span>{t.nav.aroundMe}</span>
+            <span className="truncate">{locale === 'en' ? 'Catalog' : 'Danh mục'}</span>
+          </Link>
+          <Link
+            to="/nexa-shop"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+              isStores ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
+            }`}
+          >
+            <span className="nexa-tab-icon">
+              <Store className="h-[19px] w-[19px]" strokeWidth={isStores ? 2.3 : 1.8} />
+            </span>
+            <span className="truncate">{locale === 'en' ? 'Stores' : 'Gian hàng'}</span>
           </Link>
           <Link
             to="/cart"
-            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
               isCart ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
             <span className="relative nexa-tab-icon">
-              <ShoppingBag className="h-5 w-5" strokeWidth={isCart ? 2.3 : 1.8} />
+              <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={isCart ? 2.3 : 1.8} />
               {cartCount > 0 && (
-                <span className="absolute right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ED2532] px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ED2532] px-1 text-[10px] font-bold text-white tabular-nums">
                   {cartCount}
                 </span>
               )}
             </span>
-            <span>{t.nav.cart}</span>
+            <span className="truncate">{t.nav.cart}</span>
           </Link>
           <Link
             to="/account"
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
               isAccount ? 'nexa-tab-active text-[#0A1D4F]' : 'text-[#55627A]'
             }`}
           >
             <span className="nexa-tab-icon">
-              <User className="h-5 w-5" strokeWidth={isAccount ? 2.3 : 1.8} />
+              <User className="h-[19px] w-[19px]" strokeWidth={isAccount ? 2.3 : 1.8} />
             </span>
-            <span>{t.nav.account}</span>
+            <span className="truncate">{locale === 'en' ? 'Account' : 'Tài khoản'}</span>
           </Link>
         </div>
       </nav>

@@ -52,6 +52,31 @@ interface LegacyProfileResp {
   disclaimerVi: string;
 }
 
+interface OneIdResp {
+  oneId: {
+    nexaId: string;
+    capabilities: string[];
+    requiresAffiliateForBuying: false;
+  };
+  attribution: {
+    f1DirectEdges: unknown[];
+    f2DataOnlyEdges: unknown[];
+    f2CommercialEnabled: false;
+    policyNoteVi: string;
+  };
+  wallet: {
+    pendingVnd: number;
+    availableVnd: number;
+    settledVnd: number;
+    adjustedVnd: number;
+    isEWallet: false;
+    isPaymentInstrument: false;
+    tokenIssued: 0;
+    coinIssued: 0;
+    disclaimerVi: string;
+  };
+}
+
 export const RewardsPage: React.FC = () => {
   const { user, api, notify, locale } = useNexa();
   const [data, setData] = useState<RewardResp | null>(null);
@@ -67,6 +92,7 @@ export const RewardsPage: React.FC = () => {
   const [legRel, setLegRel] = useState('Người thân');
   const [legContact, setLegContact] = useState('');
   const [legAccepted, setLegAccepted] = useState(false);
+  const [oneId, setOneId] = useState<OneIdResp | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -78,6 +104,9 @@ export const RewardsPage: React.FC = () => {
     });
     void api<LegacyProfileResp>('/api/legacy/profile').then((res) => {
       if (res.ok) setLegacy(res.data);
+    });
+    void api<OneIdResp>('/api/account/one-id').then((res) => {
+      if (res.ok) setOneId(res.data);
     });
   }, [user, api]);
 
@@ -304,6 +333,44 @@ export const RewardsPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* V3.9 ONE ID, F1/F2 Separation & NEXA Wallet Audit Ledger */}
+      {user && oneId && (
+        <section className="mt-8 rounded-2xl border border-[#E4E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#0A1D4F]">NEXA ONE ID &amp; Sổ cái quyền lợi nội bộ ({oneId.oneId.nexaId})</h2>
+              <p className="mt-0.5 text-xs text-[#55627A]">
+                Vai trò đồng thời: <strong>{oneId.oneId.capabilities.join(' · ')}</strong> (không bắt buộc đăng ký Affiliate để mua sắm)
+              </p>
+            </div>
+            <span className="rounded bg-[#174A91]/10 px-2 py-0.5 text-[10px] font-bold text-[#174A91]">
+              F2_COMMERCIAL_ENABLED=false
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-[#55627A]">Chờ xác nhận</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#0A1D4F]">{formatVnd(oneId.wallet.pendingVnd, locale)}</p>
+            </div>
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-[#55627A]">Khả dụng (nội bộ)</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#168744]">{formatVnd(oneId.wallet.availableVnd, locale)}</p>
+            </div>
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-[#55627A]">Đã thanh toán</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#0A1D4F]">{formatVnd(oneId.wallet.settledVnd, locale)}</p>
+            </div>
+            <div className="rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-[#55627A]">Đã điều chỉnh / hoàn</p>
+              <p className="mt-1 font-mono-tabular font-bold text-[#ED2532]">{formatVnd(oneId.wallet.adjustedVnd, locale)}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-[#55627A]">
+            Quan hệ dữ liệu: <strong>{oneId.attribution.f1DirectEdges.length}</strong> F1 trực tiếp · <strong>{oneId.attribution.f2DataOnlyEdges.length}</strong> F2 (chỉ lưu quan hệ, không hưởng hoa hồng thương mại). {oneId.wallet.disclaimerVi}
+          </p>
         </section>
       )}
 

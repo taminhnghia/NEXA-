@@ -94,6 +94,21 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
       unresolvedImages?: number;
     }>;
   } | null>(null);
+  const [controlCenter, setControlCenter] = useState<{
+    version: string;
+    domains: {
+      products: { totalProducts: number; totalSkus: number; onlinPdfSkuCount: number; onlinHistoricalPriceSeparated: boolean; realMissingThumbnailCount: number };
+      legalEntities: Array<{ id: string; legalName: string; taxCode: string | null; brandIds: string[]; supplierIds: string[]; verificationStatus: string }>;
+      suppliersCount: number;
+      stores: { totalShops: number; pendingReview: number };
+      referrals: { f1EdgesCount: number; disputesOpenCount: number; f2CommercialEnabled: boolean };
+      orders: { retailOrdersDemoCount: number; purchaseOrdersDraftCount: number };
+      inventory: { warehousesCount: number; movementsCount: number };
+      rewardsAndReconciliation: { commissionLedgerCount: number; rewardPoliciesDraftCount: number; realPayoutVnd: number };
+      complianceGates: Record<string, boolean>;
+      auditLogsCount: number;
+    };
+  } | null>(null);
   const [denied, setDenied] = useState<string | null>(null);
 
   // Token Lab sim form
@@ -114,16 +129,18 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
     }
     setOverview(res.data);
 
-    const [gRes, fRes, tRes, cRes] = await Promise.all([
+    const [gRes, fRes, tRes, cRes, ccRes] = await Promise.all([
       api<{ metrics: GrowthMetricDef[]; campaigns: GrowthCampaign[]; connectAnalytics?: ConnectAnalytics; modeLabel: string }>('/api/admin/growth'),
       api<{ balance: { allocated: number; committed: number; disbursed: number; available: number }; ledger: CommunityFundLedgerEntry[]; requests: CommunityFundRequest[]; policyNote: string }>('/api/community/fund'),
       api<TokenLabState>('/api/admin/token-lab'),
       api<NonNullable<typeof catalogSync>>('/api/catalog/sync-status'),
+      api<NonNullable<typeof controlCenter>>('/api/admin/control-center'),
     ]);
     if (gRes.ok) setGrowth(gRes.data);
     if (fRes.ok) setFund(fRes.data);
     if (tRes.ok) setTokenLab(tRes.data);
     if (cRes.ok) setCatalogSync(cRes.data);
+    if (ccRes.ok) setControlCenter(ccRes.data);
 
     if (user?.roles.includes('superadmin')) {
       const rRes = await api<ReadinessData>('/api/admin/setup');
@@ -339,6 +356,66 @@ export const AdminPage: React.FC<{ subRoute: string }> = ({ subRoute }) => {
               </div>
             ))}
           </div>
+
+          {controlCenter && (
+            <section className="rounded-2xl border border-[#E4E8F0] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-[#0A1D4F]">Owner Control Center (V3.9 · 12 miền quản trị)</h2>
+                  <p className="text-xs text-[#55627A]">
+                    Phiên bản: <strong className="font-mono-tabular text-[#0A1D4F]">{controlCenter.version}</strong> · F2_COMMERCIAL_ENABLED=<strong>false</strong> · LEGACY_TRANSFER_ENABLED=<strong>false</strong>
+                  </p>
+                </div>
+                <span className="rounded bg-[#ED2532]/10 px-2.5 py-1 text-[10px] font-bold text-[#ED2532]">
+                  PAYOUT / COIN / F2: LOCKED
+                </span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">ONLIN/KITTDY/YURI PDF</p>
+                  <p className="mt-1 font-mono-tabular font-extrabold text-[#0A1D4F]">{controlCenter.domains.products.onlinPdfSkuCount} / 80 SKU</p>
+                  <p className="text-[10px] text-[#168744]">{controlCenter.domains.products.onlinHistoricalPriceSeparated ? 'Giá lịch sử đã tách riêng' : 'Chưa tách'}</p>
+                </div>
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">Gian hàng / Nhà cung cấp</p>
+                  <p className="mt-1 font-mono-tabular font-extrabold text-[#0A1D4F]">{controlCenter.domains.stores.totalShops} / {controlCenter.domains.suppliersCount}</p>
+                  <p className="text-[10px] text-[#55627A]">{controlCenter.domains.stores.pendingReview} gian hàng chờ duyệt</p>
+                </div>
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">F1 Attribution / Tranh chấp</p>
+                  <p className="mt-1 font-mono-tabular font-extrabold text-[#0A1D4F]">{controlCenter.domains.referrals.f1EdgesCount} / {controlCenter.domains.referrals.disputesOpenCount}</p>
+                  <p className="text-[10px] text-[#ED2532]">F2 thương mại: OFF</p>
+                </div>
+                <div className="rounded-xl bg-[#F7F8FA] p-3">
+                  <p className="text-[#55627A]">Đơn lẻ / PO / Audit Log</p>
+                  <p className="mt-1 font-mono-tabular font-extrabold text-[#0A1D4F]">{controlCenter.domains.orders.retailOrdersDemoCount} / {controlCenter.domains.orders.purchaseOrdersDraftCount} / {controlCenter.domains.auditLogsCount}</p>
+                  <p className="text-[10px] text-[#55627A]">Real payout: {formatVnd(controlCenter.domains.rewardsAndReconciliation.realPayoutVnd, locale)}</p>
+                </div>
+              </div>
+              <div className="mt-4 overflow-x-auto rounded-xl border border-[#E4E8F0]">
+                <table className="w-full min-w-[540px] text-left text-xs">
+                  <thead className="border-b border-[#E4E8F0] bg-[#F7F8FA] text-[#55627A]">
+                    <tr>
+                      <th className="px-3 py-2">Pháp nhân (Legal Entity)</th>
+                      <th className="px-3 py-2">Thương hiệu trực thuộc</th>
+                      <th className="px-3 py-2">Mã số thuế</th>
+                      <th className="px-3 py-2">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4E8F0]">
+                    {controlCenter.domains.legalEntities.map((le) => (
+                      <tr key={le.id}>
+                        <td className="px-3 py-2 font-semibold text-[#0A1D4F]">{le.legalName}</td>
+                        <td className="px-3 py-2 text-[#2D384C]">{le.brandIds.join(', ')}</td>
+                        <td className="px-3 py-2 font-mono-tabular text-[#55627A]">{le.taxCode || 'Chưa xác minh (null)'}</td>
+                        <td className="px-3 py-2 text-[#92400E]">{le.verificationStatus}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {catalogSync && (
             <section className="rounded-2xl border border-[#E4E8F0] bg-white p-6">

@@ -1,14 +1,15 @@
-# GO LIVE CHECKLIST — NEXA LIFE V3.7
+# GO LIVE CHECKLIST — NEXA LIFE V3.9
 
 ## A. Mã nguồn & Bảo mật (`CODE FIRST`)
-- [x] Shared Product Hub 198 SP / 288 SKU không trùng ID/SKU.
+- [x] Shared Product Hub 198 SP / 288 SKU không trùng ID/SKU; đủ 80 mã `ONL-01`..`ONL-80` (tách giá lịch sử PDF).
+- [x] Phân biệt `LegalEntity` (`ROAR Coffee` & `ONLIN` cùng thuộc `CTCP Đầu tư AG`, 0 MST giả).
 - [x] Hierarchy ONLIN đúng chuẩn (`pl-onlin` 77, `pl-kittdy` 2, `pl-yuri` 1).
-- [x] 49/49 unit & business-rule tests PASS (`scripts/run-tests.ts`).
-- [x] Multi-tenant cross-store `403 Forbidden` & audit log trên toàn bộ API gian hàng và Legacy.
+- [x] 54/54 unit & business-rule tests PASS (`scripts/run-tests.ts`).
+- [x] Multi-tenant cross-store `403 Forbidden`, One ID, Wallet Audit (`isEWallet=false`), Owner Control Center 12 miền.
 - [x] Không lộ `costVnd`, email Owner, mật khẩu hoặc PII khách hàng ở endpoint công khai/affiliate/legacy.
-- [x] Pagination ở `/api/shops` và `/api/hub/products`.
-- [x] `sentToRealSupplier === false`, `autoPublished === false`, `autoExecuted === false`, `autoApprovedByAI === false`.
-- [x] Toàn bộ cờ thương mại, thanh toán, gửi tin ngoài, AI trả phí, F1/F2, Coin, Token, NEXO, quỹ cộng đồng, Legacy Transfer (`legacyTransferEnabled = false`), SEO indexing giữ `OFF`.
+- [x] Chặn công bố sản phẩm thật thiếu thumbnail (`THUMBNAIL_REQUIRED_BEFORE_PUBLISH`).
+- [x] `F2_COMMERCIAL_ENABLED=false`, `LEGACY_TRANSFER_ENABLED=false`, `sentToRealSupplier=false`, `autoApprovedByAI=false`.
+- [x] Toàn bộ cờ thương mại, thanh toán, gửi tin ngoài, AI trả phí, F1/F2, Coin, Token, NEXO, quỹ cộng đồng, SEO indexing giữ `OFF`.
 - [ ] **BLOCKER**: Gỡ `/public/assets/aistudio/` khỏi thư mục public trước khi deploy production.
 
 ## B. Hạ tầng & Dịch vụ ngoài (`SERVICES LAST`)

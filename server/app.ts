@@ -112,7 +112,7 @@ app.get('/api/version', (_req, res) => {
   const demoProducts = store.state.products.filter((p) => p.isDemo !== false);
   res.json({
     app: 'NEXA-LIFE',
-    version: '3.7.0-universal-legacy-store',
+    version: '3.9.0-real-commerce-one-id',
     mode: store.state.appMode,
     commitSha,
     deploymentEnv: process.env.VERCEL_ENV || (process.env.VERCEL ? 'vercel' : 'local-preview'),
@@ -1267,6 +1267,60 @@ app.post('/api/rewards/budget-check', (req, res) => {
     .safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'INVALID_BUDGET_INPUT' });
   return res.json(store.calculateRewardBudget(parsed.data));
+});
+
+// V3.9 Public Legal Entities (distinct from brands/suppliers/stores/warehouses — zero fake tax IDs)
+app.get('/api/catalog/legal-entities', (_req, res) => {
+  return res.json({
+    legalEntities: store.state.legalEntities,
+    governanceNoteVi:
+      'ROAR Coffee và ONLIN (gồm KITTDY, YURI) cùng trực thuộc Công ty Cổ phần Đầu tư AG. Không tạo mã số thuế giả hoặc pháp nhân trùng lặp.',
+  });
+});
+
+// V3.9 NEXA One ID (single account, multi-role, F1/F2 data separation, internal Wallet Audit)
+app.get('/api/account/one-id', (req, res) => {
+  const user = requireAuth(req, res);
+  if (!user) return;
+  return res.json({
+    oneId: store.getOneIdCapabilities(user),
+    attribution: store.getAttributionRelationships(user.id),
+    wallet: store.getWalletAuditSummary(user.id),
+    gates: {
+      f2CommercialEnabled: false,
+      legacyTransferEnabled: false,
+      realPaymentsEnabled: false,
+      tokenEnabled: false,
+      coinConversionEnabled: false,
+    },
+  });
+});
+
+// V3.9 Per-SKU Reward Budget Engine (server-side validation; rejects cancelled/fake orders)
+app.post('/api/rewards/sku-budget', (req, res) => {
+  const parsed = z
+    .object({
+      skuId: z.string().trim().min(1).max(80),
+      orderStatus: z.enum(['ELIGIBLE', 'CANCELLED', 'FAKE_FLAGGED', 'INELIGIBLE']).optional(),
+      sellingPriceVnd: z.number().min(0).max(500000000).optional(),
+      cogsVnd: z.number().min(0).max(500000000),
+      commercialDiscountVnd: z.number().min(0).max(500000000),
+      storeBenefitVnd: z.number().min(0).max(500000000),
+      referralCommissionVnd: z.number().min(0).max(500000000),
+      customerPointsVnd: z.number().min(0).max(500000000),
+      promotionVnd: z.number().min(0).max(500000000),
+      operatingCostVnd: z.number().min(0).max(500000000),
+      minContributionMarginPct: z.number().min(0).max(100).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_SKU_BUDGET_INPUT' });
+  const viewer = getBearerUser(req);
+  const result = store.calculateSkuRewardBudget(parsed.data);
+  if (!canViewCostPrice(viewer)) {
+    const { cogsVnd: _c, ...publicSafe } = result;
+    return res.json(publicSafe);
+  }
+  return res.json(result);
 });
 
 // V3.7 Legacy Rights Engine (DRAFT_DISABLED — zero password/customer PII transfer)
@@ -2632,6 +2686,85 @@ app.get('/api/admin/overview', (req, res) => {
     rewardPolicies: store.state.rewardPolicies,
     tickets: store.state.tickets,
   });
+});
+
+// V3.9 Owner Control Center (centralized 12-domain governance & approval dashboard)
+app.get('/api/admin/control-center', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'finance', 'compliance', 'catalog_manager']);
+  if (!user) return;
+  const onlinSkus = store.state.products
+    .filter((p) => p.brandId === 'br-onlin')
+    .flatMap((p) => p.skus);
+  const realMissingThumb = store.state.products.filter((p) => !p.isDemo && !p.imageUrl).length;
+  return res.json({
+    version: '3.9.0-real-commerce-one-id',
+    mode: store.state.appMode,
+    domains: {
+      products: {
+        totalProducts: store.state.products.length,
+        totalSkus: store.state.products.reduce((s, p) => s + p.skus.length, 0),
+        onlinPdfSkuCount: onlinSkus.length,
+        onlinHistoricalPriceSeparated: onlinSkus.every((s) => s.currentCommercialPriceVnd === null),
+        realMissingThumbnailCount: realMissingThumb,
+      },
+      legalEntities: store.state.legalEntities,
+      suppliersCount: store.state.suppliers.length,
+      pricingAndPromos: {
+        vouchersCount: store.state.vouchers.length,
+        autoActivateHistoricalPrices: false,
+      },
+      customers: {
+        demoUsersCount: store.state.users.length,
+        realUsersConnected: null,
+      },
+      stores: {
+        totalShops: store.state.shops.length,
+        pendingReview: store.state.shops.filter((s) => s.status === 'PENDING_REVIEW').length,
+      },
+      referrals: {
+        f1EdgesCount: store.state.referralEdges.length,
+        disputesOpenCount: store.state.referralDisputes.filter((d) => d.status === 'PENDING_REVIEW').length,
+        f2CommercialEnabled: false,
+      },
+      orders: {
+        retailOrdersDemoCount: store.state.orders.length,
+        purchaseOrdersDraftCount: store.state.purchaseOrders.length,
+      },
+      inventory: {
+        warehousesCount: store.state.warehouses.length,
+        movementsCount: store.state.movements.length,
+      },
+      rewardsAndReconciliation: {
+        commissionLedgerCount: store.state.commissionLedger.length,
+        rewardPoliciesDraftCount: store.state.rewardPolicies.length,
+        realPayoutVnd: 0,
+      },
+      complianceGates: {
+        f2CommercialEnabled: false,
+        legacyTransferEnabled: false,
+        realPaymentsEnabled: false,
+        tokenEnabled: false,
+        coinConversionEnabled: false,
+        indexingEnabled: false,
+      },
+      auditLogsCount: store.state.auditEvents.length,
+    },
+  });
+});
+
+app.post('/api/admin/catalog/:productId/approve-publication', (req, res) => {
+  const user = requireRole(req, res, ['superadmin', 'admin', 'catalog_manager']);
+  if (!user) return;
+  const parsed = z.object({ decision: z.enum(['APPROVE', 'HOLD']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_DECISION' });
+  const result = store.approveProductPublication(user, req.params.productId, parsed.data.decision);
+  if (!result.ok) {
+    return res.status(result.code === 'PRODUCT_NOT_FOUND' ? 404 : 409).json({
+      error: result.code,
+      message: result.error,
+    });
+  }
+  return res.json({ product: result.product });
 });
 
 app.get('/api/admin/growth', (req, res) => {

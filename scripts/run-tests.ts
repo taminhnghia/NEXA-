@@ -948,4 +948,138 @@ test('V3.7 Revenue & Reward separation prevents duplicate commission / negative 
   assert.equal(budget.negativeBudgetBlocked, false);
 });
 
+test('V3.9 Real Product Master verifies all 80 ONL-01..ONL-80 SKUs with zero duplicates and separated historical VAT prices', () => {
+  assert.equal(ONLIN_CATALOG_PRODUCTS.length, 80);
+  const pdfCodes = new Set(ONLIN_CATALOG_PRODUCTS.map((p) => p.skus[0]?.sourcePdfCode));
+  assert.equal(pdfCodes.size, 80, 'Duplicate PDF codes in ONLIN catalog');
+  for (let i = 1; i <= 80; i++) {
+    const expected = `ONL-${String(i).padStart(2, '0')}`;
+    assert.ok(pdfCodes.has(expected), `Missing ${expected}`);
+  }
+  for (const p of ONLIN_CATALOG_PRODUCTS) {
+    const sku = p.skus[0];
+    assert.equal(sku.historicalQuoteRef, '019/BBG-HP-ONLIN/2025');
+    assert.equal(sku.historicalPriceVnd, sku.priceVnd);
+    assert.equal(sku.currentCommercialPriceVnd, null, `Historical price must NOT auto-activate on ${sku.skuCode}`);
+  }
+});
+
+test('V3.9 Legal Entity separates ROAR Coffee & ONLIN under single AG Invest JSC with zero fake tax codes', () => {
+  const ag = store.state.legalEntities.find((e) => e.id === 'le-ag-invest')!;
+  assert.ok(ag, 'Missing le-ag-invest');
+  assert.equal(ag.legalName, 'Công ty Cổ phần Đầu tư AG');
+  assert.ok(ag.brandIds.includes('br-roar') && ag.brandIds.includes('br-onlin'));
+  assert.equal(store.state.legalEntities.filter((e) => e.legalName === 'Công ty Cổ phần Đầu tư AG').length, 1);
+
+  for (const le of store.state.legalEntities) {
+    assert.equal(le.taxCode, null, `Fake tax code not allowed on ${le.id}`);
+  }
+  const roarBrand = store.state.brands.find((b) => b.id === 'br-roar')!;
+  const roarSup = store.state.suppliers.find((s) => s.id === 'sup-roar-official')!;
+  assert.equal(roarBrand.legalEntityId, 'le-ag-invest');
+  assert.equal(roarSup.legalEntityId, 'le-ag-invest');
+});
+
+test('V3.8/V3.9 NEXA One ID supports multi-role without forcing affiliate, and strictly separates F1 vs F2 data relationships', () => {
+  store.resetDemo();
+  const userA = store.state.users.find((u) => u.id === 'usr-customer-a')!;
+  const userB = store.state.users.find((u) => u.id === 'usr-customer-b')!;
+  const userC = store.state.users.find((u) => u.id === 'usr-guest-c' || (u.id !== userA.id && u.id !== userB.id && u.roles.includes('customer')))!;
+
+  // Buyer without affiliate still has BUYER capability cleanly
+  const capA = store.getOneIdCapabilities(userA);
+  assert.ok(capA.capabilities.includes('BUYER'));
+  assert.equal(capA.requiresAffiliateForBuying, false);
+  assert.equal(capA.hasDuplicateAccounts, false);
+
+  // Add F2 edge: userC -> userB -> userA
+  userC.consents.referralAttribution = true;
+  store.state.referralEdges.push({
+    childUserId: userC.id,
+    parentUserId: userB.id,
+    channel: 'store_qr',
+    consentAccepted: true,
+    lockedAtAccountLevel: true,
+    createdAt: new Date().toISOString(),
+  });
+
+  const relA = store.getAttributionRelationships(userA.id);
+  assert.ok(relA.f1DirectEdges.some((e) => e.childUserId === userB.id));
+  const f2Edge = relA.f2DataOnlyEdges.find((e) => e.childUserId === userC.id);
+  assert.ok(f2Edge, 'F2 should be preserved as data relationship');
+  assert.equal(f2Edge!.f2CommercialEligible, false);
+  assert.equal(f2Edge!.f2CommissionVnd, 0);
+  assert.equal(relA.f2CommercialEnabled, false);
+  assert.equal(store.state.flags.f2CommercialEnabled, false);
+  assert.equal(store.state.flags.legacyTransferEnabled, false);
+});
+
+test('V3.8/V3.9 Per-SKU Reward Budget rejects cancelled/fake orders and guards minimum contribution margin', () => {
+  const cancelled = store.calculateSkuRewardBudget({
+    skuId: 'REF-ONL-01',
+    orderStatus: 'CANCELLED',
+    cogsVnd: 110000,
+    commercialDiscountVnd: 5000,
+    storeBenefitVnd: 10000,
+    referralCommissionVnd: 10000,
+    customerPointsVnd: 5000,
+    promotionVnd: 5000,
+    operatingCostVnd: 15000,
+  });
+  assert.equal(cancelled.eligible, false);
+  assert.equal(cancelled.totalAllocatedBudgetVnd, 0);
+  assert.equal(cancelled.f2CommercialCommissionVnd, 0);
+
+  const fakeFlag = store.calculateSkuRewardBudget({
+    skuId: 'REF-ONL-01',
+    orderStatus: 'FAKE_FLAGGED',
+    cogsVnd: 110000,
+    commercialDiscountVnd: 0,
+    storeBenefitVnd: 10000,
+    referralCommissionVnd: 10000,
+    customerPointsVnd: 0,
+    promotionVnd: 0,
+    operatingCostVnd: 15000,
+  });
+  assert.equal(fakeFlag.eligible, false);
+
+  const ok = store.calculateSkuRewardBudget({
+    skuId: 'REF-ONL-01',
+    sellingPriceVnd: 195000,
+    cogsVnd: 115000,
+    commercialDiscountVnd: 10000,
+    storeBenefitVnd: 15000,
+    referralCommissionVnd: 10000,
+    customerPointsVnd: 5000,
+    promotionVnd: 5000,
+    operatingCostVnd: 15000,
+    minContributionMarginPct: 5,
+  });
+  assert.equal(ok.eligible, true);
+  assert.equal(ok.contributionMarginVnd, 20000);
+  assert.equal(ok.minMarginViolated, false);
+  assert.equal(ok.f2CommercialEnabled, false);
+});
+
+test('V3.9 Wallet Audit stays strictly non-e-wallet and Owner publication gate blocks real products missing thumbnails', () => {
+  store.resetDemo();
+  const userA = store.state.users.find((u) => u.id === 'usr-customer-a')!;
+  const wallet = store.getWalletAuditSummary(userA.id);
+  assert.equal(wallet.isEWallet, false);
+  assert.equal(wallet.isPaymentInstrument, false);
+  assert.equal(wallet.tokenIssued, 0);
+  assert.equal(wallet.coinIssued, 0);
+  assert.equal(wallet.legacyTransferEnabled, false);
+
+  const admin = store.state.users.find((u) => u.roles.includes('superadmin') || u.roles.includes('admin'))!;
+  // ONL-01 has no verified real thumbnail yet -> MUST block publication
+  const blockedPub = store.approveProductPublication(admin, 'onlin-ref-onl-01', 'APPROVE');
+  assert.equal(blockedPub.ok, false);
+  if (!blockedPub.ok) assert.equal(blockedPub.code, 'THUMBNAIL_REQUIRED_BEFORE_PUBLISH');
+
+  // DNF-1016 has verified local image -> APPROVE allowed
+  const okPub = store.approveProductPublication(admin, 'dnf-1016', 'APPROVE');
+  assert.equal(okPub.ok, true);
+});
+
 console.log(`\nALL ${passed} NEXA BUSINESS-RULE TESTS PASSED.`);
